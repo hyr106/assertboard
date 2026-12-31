@@ -1,4 +1,4 @@
-# 统一缺陷注入基准（8 案例 / 100+ 缺陷）
+# 统一缺陷注入基准（9 案例 / 100+ 缺陷）
 
 > 本文件由 `python tools/run_defect_benchmark.py` 自动生成。所有变体均复制真实案例工程文件、
 > 用脚本精确改写导出文件或 PCB 文件后跑完整断言引擎；原始案例目录只读。
@@ -7,11 +7,11 @@
 
 | 指标 | 数值 |
 |---|---|
-| 覆盖案例 | 8 个（`breath-led`, `dfm-prod-min`, `eight-layer-hs`, `i2c-pullup-min`, `i2c-address-shared`, `ldo-3v3-min`, `power-snapshot-min`, `six-layer-hs`） |
-| 注入缺陷（非对照） | 113 |
-| 检出缺陷 | 113 |
+| 覆盖案例 | 9 个（`breath-led`, `dfm-prod-min`, `eight-layer-hs`, `i2c-pullup-min`, `i2c-address-shared`, `ldo-3v3-min`, `power-snapshot-min`, `schematic-blocks-min`, `six-layer-hs`） |
+| 注入缺陷（非对照） | 130 |
+| 检出缺陷 | 130 |
 | 缺陷检出率 | 100.0% |
-| 预期断言检查 / 命中 | 136 / 136（100.0%） |
+| 预期断言检查 / 命中 | 153 / 153（100.0%） |
 | 预期断言 UNVERIFIABLE 次数 | 0 |
 | 对照组误报案例数 | 0 |
 | 预期断言未命中缺陷 | 无 |
@@ -27,6 +27,7 @@
 | `i2c-address-shared` | 1 | 1 | 100.0% | 1/1 | 无 | 无 | 无（零误报） |
 | `ldo-3v3-min` | 30 | 30 | 100.0% | 30/30 | 无 | 无 | 无（零误报） |
 | `power-snapshot-min` | 8 | 8 | 100.0% | 8/8 | 无 | 无 | 无（零误报） |
+| `schematic-blocks-min` | 17 | 17 | 100.0% | 17/17 | 无 | 无 | 无（零误报） |
 | `six-layer-hs` | 8 | 8 | 100.0% | 8/8 | 无 | 无 | 无（零误报） |
 
 ## 按断言 kind 汇总（检出率 / UNVERIFIABLE 原因）
@@ -34,9 +35,13 @@
 | kind | 覆盖缺陷数 | 预期检查 | 命中 | 命中率 | UNVERIFIABLE（缺陷:原因） | 未命中 |
 |---|---|---|---|---|---|---|
 | `all_components_lcsc` | 2 | 2 | 2 | 100.0% | 无 | 无 |
+| `audio_rf_ac_coupling_cap` | 1 | 1 | 1 | 100.0% | 无 | 无 |
+| `battery_charger_safety_network` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `bom_footprint_match` | 3 | 3 | 3 | 100.0% | 无 | 无 |
 | `bom_netlist_match` | 2 | 2 | 2 | 100.0% | 无 | 无 |
 | `bom_supplier_part_present` | 2 | 2 | 2 | 100.0% | 无 | 无 |
+| `buck_boost_inductor_and_diode` | 1 | 1 | 1 | 100.0% | 无 | 无 |
+| `can_rs485_termination_present` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `component_attribute_present` | 2 | 2 | 2 | 100.0% | 无 | 无 |
 | `component_count` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `component_derating` | 2 | 2 | 2 | 100.0% | 无 | 无 |
@@ -49,16 +54,23 @@
 | `cpl_designator_unique` | 2 | 2 | 2 | 100.0% | 无 | 无 |
 | `cpl_excludes_dnp` | 2 | 2 | 2 | 100.0% | 无 | 无 |
 | `cpl_netlist_match` | 2 | 2 | 2 | 100.0% | 无 | 无 |
+| `crystal_load_network` | 1 | 1 | 1 | 100.0% | 无 | 无 |
+| `current_sense_kelvin_and_shunt` | 1 | 1 | 1 | 100.0% | 无 | 无 |
+| `debug_swd_jtag_header_present` | 1 | 1 | 1 | 100.0% | 无 | 无 |
+| `esd_tvs_protection_present` | 1 | 1 | 1 | 100.0% | 无 | 无 |
+| `ethernet_usb_differential_termination` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `gerber_members_nonempty` | 2 | 2 | 2 | 100.0% | 无 | 无 |
 | `i2c_address_unique` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `lcsc_reselection` | 2 | 2 | 2 | 100.0% | 无 | 无 |
 | `lcsc_supply_status` | 3 | 5 | 5 | 100.0% | 无 | 无 |
 | `led_current_limit_resistor` | 1 | 1 | 1 | 100.0% | 无 | 无 |
+| `mosfet_gate_drive_network` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `net_connectivity` | 6 | 6 | 6 | 100.0% | 无 | 无 |
 | `net_exists` | 6 | 6 | 6 | 100.0% | 无 | 无 |
 | `net_forbidden_members` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `net_no_short_between_rails` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `netlist_designators_valid` | 2 | 2 | 2 | 100.0% | 无 | 无 |
+| `opamp_feedback_stability` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `pcb_board_outline_valid` | 2 | 2 | 2 | 100.0% | 无 | 无 |
 | `pcb_board_size` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `pcb_component_footprint` | 3 | 3 | 3 | 100.0% | 无 | 无 |
@@ -96,12 +108,18 @@
 | `pcb_via_track_clearance` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `pin_floating` | 3 | 3 | 3 | 100.0% | 无 | 无 |
 | `pins_common_net` | 2 | 2 | 2 | 100.0% | 无 | 无 |
+| `power_sequencing_enable_pull` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `production_file` | 4 | 4 | 4 | 100.0% | 无 | 无 |
+| `reset_rc_and_boot_strap` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `same_name_pins` | 2 | 2 | 2 | 100.0% | 无 | 无 |
+| `sd_emmc_bus_pullups` | 1 | 1 | 1 | 100.0% | 无 | 无 |
+| `spi_bus_integrity` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `spice_operating_point` | 2 | 2 | 2 | 100.0% | 无 | 无 |
 | `thermal_margin` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `topology_isolated` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `topology_path` | 4 | 4 | 4 | 100.0% | 无 | 无 |
+| `uart_tx_rx_crossover` | 1 | 1 | 1 | 100.0% | 无 | 无 |
+| `voltage_divider_ratio` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 
 ## 全部变体明细
 
@@ -212,6 +230,23 @@
 | `power-snapshot-min` | P06 | U1 室温结温超限（RθJA 升至 250°C/W） | snapshot | 是 | PSM-TH-U1-AMBIENT25 | — | 1 |
 | `power-snapshot-min` | P07 | SPICE 节点电压越窗（3v3 跌至 3.05V） | snapshot | 是 | PSM-SP-NODES | — | 1 |
 | `power-snapshot-min` | P08 | SPICE 支路电流越窗（v_ldo 升至 -0.35A） | snapshot | 是 | PSM-SP-CURRENTS | — | 1 |
+| `schematic-blocks-min` | S01 | 充电 PROG 电阻误配（R1=10kΩ） | netlist | 是 | X-SCH-1 | — | 1 |
+| `schematic-blocks-min` | S02 | Buck 功率电感误配（L1=10uH） | netlist | 是 | X-SCH-2 | — | 1 |
+| `schematic-blocks-min` | S03 | EN 上拉断开（R2.2 改接 OPEN_EN） | netlist | 是 | X-SCH-3 | — | 1 |
+| `schematic-blocks-min` | S04 | 分压比偏移（R4=100kΩ） | netlist | 是 | X-SCH-4 | — | 1 |
+| `schematic-blocks-min` | S06 | 复位上拉阻值越窗（R6=100kΩ） | netlist | 是 | X-SCH-6 | — | 1 |
+| `schematic-blocks-min` | S07 | 晶振负载电容失配（C5=47pF） | netlist | 是 | X-SCH-7 | — | 1 |
+| `schematic-blocks-min` | S08 | SWD 时钟脚断线（J1.2 改接 NC_SWCLK） | netlist | 是 | X-SCH-8 | — | 1 |
+| `schematic-blocks-min` | S09 | UART TX/RX 未交叉（交换 J2.1/J2.2） | netlist | 是 | X-SCH-9 | — | 1 |
+| `schematic-blocks-min` | S10 | ESD TVS 断线（D2.1 改接 NC_ESD） | netlist | 是 | X-SCH-10 | — | 1 |
+| `schematic-blocks-min` | S11 | USB 差分串联匹配失配（R8=47Ω） | netlist | 是 | X-SCH-11 | — | 1 |
+| `schematic-blocks-min` | S12 | CAN 终端电阻错误（R10=10kΩ） | netlist | 是 | X-SCH-12 | — | 1 |
+| `schematic-blocks-min` | S13 | 音频耦合电容误配（C7=100nF） | netlist | 是 | X-SCH-13 | — | 1 |
+| `schematic-blocks-min` | S14 | 检流电阻误配（R11=100mΩ） | netlist | 是 | X-SCH-14 | — | 1 |
+| `schematic-blocks-min` | S15 | 运放负反馈开路（R12.2 改接 NC_OP） | netlist | 是 | X-SCH-15 | — | 1 |
+| `schematic-blocks-min` | S16 | MOSFET 栅极驱动电阻误配（R13=1kΩ） | netlist | 是 | X-SCH-16 | — | 1 |
+| `schematic-blocks-min` | S17 | SPI 片选冲突（U11.4 改接 SPI_CS0） | netlist | 是 | X-SCH-17 | — | 1 |
+| `schematic-blocks-min` | S18 | SD 上拉阻值越窗（R16=100kΩ） | netlist | 是 | X-SCH-18 | — | 1 |
 | `six-layer-hs` | S01 | 内层铜层停用退化为四层板 | pcb | 是 | SL-5 | — | 1 |
 | `six-layer-hs` | S02 | 高速差分改用通孔破坏盲埋孔跨层 | pcb | 是 | SL-12, SL-16 | — | 2 |
 | `six-layer-hs` | S03 | 差分换层过孔不对称拉远 | pcb | 是 | SL-16 | — | 3 |

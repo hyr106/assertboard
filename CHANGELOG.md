@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0] - 2026-12-31
+
+- **交互式 HTML 报告全面升级（`run --html` / `diff --html` / `gate --html`）**：`run --html` 新增「离线快照证据摘要」卡片（LCSC 供应、数据手册额定与 PDF SHA、SPICE 工作点）、覆铜（`layer-pours`）与丝印（`layer-silk`）独立图层开关及运行时取证来源条；新增 `render_diff_html` 与 `render_gate_html` 并接入 `assertboard diff --html` / `gate --html`（含单报告与 `--since` 增量模式、8 项 KPI 筛选、关键词检索、打印/导出 PDF 排版、XSS 转义与输出路径防覆盖）。
+- **统一缺陷注入基准扩面至 9 案例 / 130 缺陷（100% 检出、0 误报）**：新增 `power-snapshot-min`（`P00` 对照 + `P01–P08` 覆盖供应/降额/热余量/SPICE 快照缺陷）与 `schematic-blocks-min`（`S00` 对照 + `S01–S04/S06–S18` 覆盖 17 类原理图域缺陷；`X-SCH-5` 因已锁定断言集仅声明单条电源轨如实跳过并注明）；`DEFECT_BENCHMARK_GUARD: PASS (cases=9, injected=130, detected=130, expected=153/153, unv=0, false_alarm_cases=0)`。
+- **阶段 4 离线准备与 16 厂商兼容性规划工具**：新增零依赖 `tools/plan_stage4_compat.py`（支持 `--check` 防漂移）生成 `docs/stage4-compat-plan.md`，将剩余 49 类非 5 厂商断言收敛为 10 个最小批次（基础 74 次 / 最坏 148 次调用），并列出全部 16 家已注册厂商的同版本×同样例兼容性验证方案（对齐专家评审兼容性加分规则，2027-02-01 前不调用真实 API）。
+- **JLCEDA CLI 4.1.128 兼容性与赛事话题/合规同步**：核实原生正常工程在 CLI 4.1.128 lenient 模式下报字段级 `SCHEMA_TYPE` 错误时 `eval_pcb_format_crosscheck` 诚实返回 `UNVERIFIABLE`，更新 `TestRealCli` 覆盖两种合法分支（本机 40/40 全绿）；`README.md` 顶部补充官方无空格可跳转话题 `#嘉立创EDAAI生态热身赛`，并刷新 `docs/contest-compliance.md` 与 `docs/optimization-plan-2027-02-10.md`。
+
 ## [0.9.287] - 2026-12-31
 
 - **共享几何、连通性与圆弧基元溢出/NaN 吞没加固**：`connectivity.py`（`point_to_segment` / `segment_to_segment` / `sample_arc_segments`）、`geometry.py`（`point_rect_distance` / `segment_rect_distance` / `rect_rect_distance` / `segment_polygon_distance` / `rect_polygon_distance` / `arc_points` / `arc_rect_distance`）与 `pcb.py`（`PcbArc.length_mil` / `PcbArc.midpoint_mil`）统一在入口、旋转/插值与归约循环校验有限性：极端坐标（±1e308）与 NaN/inf 不再被 `min(...)` 吞没或返回 `inf`，而是显式返回 `NaN` / 空列表；`sample_arc_segments` 改为在计算采样步数前先校验 `max_step_deg` 有限性；`PcbArc.midpoint_mil` 改为 `x1/2 + x2/2` 避免大坐标求和溢出。`tests/test_geometry.py` 新增回归测试，19 个案例基线判定零变化。

@@ -8,16 +8,17 @@
     "i2c-address-shared",
     "ldo-3v3-min",
     "power-snapshot-min",
+    "schematic-blocks-min",
     "six-layer-hs"
   ],
   "summary": {
-    "case_count": 8,
-    "variants_total": 121,
-    "injected_defects": 113,
-    "detected": 113,
+    "case_count": 9,
+    "variants_total": 139,
+    "injected_defects": 130,
+    "detected": 130,
     "detection_rate": 1.0,
-    "expected_checks": 136,
-    "expected_hits": 136,
+    "expected_checks": 153,
+    "expected_hits": 153,
     "expected_hit_rate": 1.0,
     "unverifiable_expected_checks": 0,
     "missed_defects": [],
@@ -101,6 +102,17 @@
       "undetected": [],
       "false_alarm_in_control": [],
       "control_defect_id": "P00"
+    },
+    {
+      "case": "schematic-blocks-min",
+      "defects_total": 17,
+      "detected": 17,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 17,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "S00"
     },
     {
       "case": "six-layer-hs",
@@ -3069,6 +3081,425 @@
       ]
     },
     {
+      "case": "schematic-blocks-min",
+      "defects_total": 17,
+      "detected": 17,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 17,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "S00",
+      "results": [
+        {
+          "case": "schematic-blocks-min",
+          "defect_id": "S00",
+          "name": "对照组（未改动）",
+          "layer": "control",
+          "expected": [],
+          "expected_kinds": [],
+          "hit": [],
+          "missed": [],
+          "new_fail_ids": [],
+          "collateral": [],
+          "detected": false,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "schematic-blocks-min",
+          "defect_id": "S01",
+          "name": "充电 PROG 电阻误配（R1=10kΩ）",
+          "layer": "netlist",
+          "expected": [
+            "X-SCH-1"
+          ],
+          "expected_kinds": [
+            "battery_charger_safety_network"
+          ],
+          "hit": [
+            "X-SCH-1"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-SCH-1"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "schematic-blocks-min",
+          "defect_id": "S02",
+          "name": "Buck 功率电感误配（L1=10uH）",
+          "layer": "netlist",
+          "expected": [
+            "X-SCH-2"
+          ],
+          "expected_kinds": [
+            "buck_boost_inductor_and_diode"
+          ],
+          "hit": [
+            "X-SCH-2"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-SCH-2"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "schematic-blocks-min",
+          "defect_id": "S03",
+          "name": "EN 上拉断开（R2.2 改接 OPEN_EN）",
+          "layer": "netlist",
+          "expected": [
+            "X-SCH-3"
+          ],
+          "expected_kinds": [
+            "power_sequencing_enable_pull"
+          ],
+          "hit": [
+            "X-SCH-3"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-SCH-3"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "schematic-blocks-min",
+          "defect_id": "S04",
+          "name": "分压比偏移（R4=100kΩ）",
+          "layer": "netlist",
+          "expected": [
+            "X-SCH-4"
+          ],
+          "expected_kinds": [
+            "voltage_divider_ratio"
+          ],
+          "hit": [
+            "X-SCH-4"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-SCH-4"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "schematic-blocks-min",
+          "defect_id": "S06",
+          "name": "复位上拉阻值越窗（R6=100kΩ）",
+          "layer": "netlist",
+          "expected": [
+            "X-SCH-6"
+          ],
+          "expected_kinds": [
+            "reset_rc_and_boot_strap"
+          ],
+          "hit": [
+            "X-SCH-6"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-SCH-6"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "schematic-blocks-min",
+          "defect_id": "S07",
+          "name": "晶振负载电容失配（C5=47pF）",
+          "layer": "netlist",
+          "expected": [
+            "X-SCH-7"
+          ],
+          "expected_kinds": [
+            "crystal_load_network"
+          ],
+          "hit": [
+            "X-SCH-7"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-SCH-7"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "schematic-blocks-min",
+          "defect_id": "S08",
+          "name": "SWD 时钟脚断线（J1.2 改接 NC_SWCLK）",
+          "layer": "netlist",
+          "expected": [
+            "X-SCH-8"
+          ],
+          "expected_kinds": [
+            "debug_swd_jtag_header_present"
+          ],
+          "hit": [
+            "X-SCH-8"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-SCH-8"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "schematic-blocks-min",
+          "defect_id": "S09",
+          "name": "UART TX/RX 未交叉（交换 J2.1/J2.2）",
+          "layer": "netlist",
+          "expected": [
+            "X-SCH-9"
+          ],
+          "expected_kinds": [
+            "uart_tx_rx_crossover"
+          ],
+          "hit": [
+            "X-SCH-9"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-SCH-9"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "schematic-blocks-min",
+          "defect_id": "S10",
+          "name": "ESD TVS 断线（D2.1 改接 NC_ESD）",
+          "layer": "netlist",
+          "expected": [
+            "X-SCH-10"
+          ],
+          "expected_kinds": [
+            "esd_tvs_protection_present"
+          ],
+          "hit": [
+            "X-SCH-10"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-SCH-10"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "schematic-blocks-min",
+          "defect_id": "S11",
+          "name": "USB 差分串联匹配失配（R8=47Ω）",
+          "layer": "netlist",
+          "expected": [
+            "X-SCH-11"
+          ],
+          "expected_kinds": [
+            "ethernet_usb_differential_termination"
+          ],
+          "hit": [
+            "X-SCH-11"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-SCH-11"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "schematic-blocks-min",
+          "defect_id": "S12",
+          "name": "CAN 终端电阻错误（R10=10kΩ）",
+          "layer": "netlist",
+          "expected": [
+            "X-SCH-12"
+          ],
+          "expected_kinds": [
+            "can_rs485_termination_present"
+          ],
+          "hit": [
+            "X-SCH-12"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-SCH-12"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "schematic-blocks-min",
+          "defect_id": "S13",
+          "name": "音频耦合电容误配（C7=100nF）",
+          "layer": "netlist",
+          "expected": [
+            "X-SCH-13"
+          ],
+          "expected_kinds": [
+            "audio_rf_ac_coupling_cap"
+          ],
+          "hit": [
+            "X-SCH-13"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-SCH-13"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "schematic-blocks-min",
+          "defect_id": "S14",
+          "name": "检流电阻误配（R11=100mΩ）",
+          "layer": "netlist",
+          "expected": [
+            "X-SCH-14"
+          ],
+          "expected_kinds": [
+            "current_sense_kelvin_and_shunt"
+          ],
+          "hit": [
+            "X-SCH-14"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-SCH-14"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "schematic-blocks-min",
+          "defect_id": "S15",
+          "name": "运放负反馈开路（R12.2 改接 NC_OP）",
+          "layer": "netlist",
+          "expected": [
+            "X-SCH-15"
+          ],
+          "expected_kinds": [
+            "opamp_feedback_stability"
+          ],
+          "hit": [
+            "X-SCH-15"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-SCH-15"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "schematic-blocks-min",
+          "defect_id": "S16",
+          "name": "MOSFET 栅极驱动电阻误配（R13=1kΩ）",
+          "layer": "netlist",
+          "expected": [
+            "X-SCH-16"
+          ],
+          "expected_kinds": [
+            "mosfet_gate_drive_network"
+          ],
+          "hit": [
+            "X-SCH-16"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-SCH-16"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "schematic-blocks-min",
+          "defect_id": "S17",
+          "name": "SPI 片选冲突（U11.4 改接 SPI_CS0）",
+          "layer": "netlist",
+          "expected": [
+            "X-SCH-17"
+          ],
+          "expected_kinds": [
+            "spi_bus_integrity"
+          ],
+          "hit": [
+            "X-SCH-17"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-SCH-17"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "schematic-blocks-min",
+          "defect_id": "S18",
+          "name": "SD 上拉阻值越窗（R16=100kΩ）",
+          "layer": "netlist",
+          "expected": [
+            "X-SCH-18"
+          ],
+          "expected_kinds": [
+            "sd_emmc_bus_pullups"
+          ],
+          "hit": [
+            "X-SCH-18"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-SCH-18"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        }
+      ]
+    },
+    {
       "case": "six-layer-hs",
       "defects_total": 8,
       "detected": 8,
@@ -3311,6 +3742,28 @@
       "hit_rate": 1.0
     },
     {
+      "kind": "audio_rf_ac_coupling_cap",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "S13"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "battery_charger_safety_network",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "S01"
+      ],
+      "hit_rate": 1.0
+    },
+    {
       "kind": "bom_footprint_match",
       "expected_checks": 3,
       "hit": 3,
@@ -3344,6 +3797,28 @@
       "defects": [
         "G06",
         "G24"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "buck_boost_inductor_and_diode",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "S02"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "can_rs485_termination_present",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "S12"
       ],
       "hit_rate": 1.0
     },
@@ -3487,6 +3962,61 @@
       "hit_rate": 1.0
     },
     {
+      "kind": "crystal_load_network",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "S07"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "current_sense_kelvin_and_shunt",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "S14"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "debug_swd_jtag_header_present",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "S08"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "esd_tvs_protection_present",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "S10"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "ethernet_usb_differential_termination",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "S11"
+      ],
+      "hit_rate": 1.0
+    },
+    {
       "kind": "gerber_members_nonempty",
       "expected_checks": 2,
       "hit": 2,
@@ -3542,6 +4072,17 @@
       "unverifiable_checks": [],
       "defects": [
         "F27"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "mosfet_gate_drive_network",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "S16"
       ],
       "hit_rate": 1.0
     },
@@ -3608,6 +4149,17 @@
       "defects": [
         "G03",
         "G21"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "opamp_feedback_stability",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "S15"
       ],
       "hit_rate": 1.0
     },
@@ -4049,6 +4601,17 @@
       "hit_rate": 1.0
     },
     {
+      "kind": "power_sequencing_enable_pull",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "S03"
+      ],
+      "hit_rate": 1.0
+    },
+    {
       "kind": "production_file",
       "expected_checks": 4,
       "hit": 4,
@@ -4063,6 +4626,17 @@
       "hit_rate": 1.0
     },
     {
+      "kind": "reset_rc_and_boot_strap",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "S06"
+      ],
+      "hit_rate": 1.0
+    },
+    {
       "kind": "same_name_pins",
       "expected_checks": 2,
       "hit": 2,
@@ -4071,6 +4645,28 @@
       "defects": [
         "D04",
         "F02"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "sd_emmc_bus_pullups",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "S18"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "spi_bus_integrity",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "S17"
       ],
       "hit_rate": 1.0
     },
@@ -4119,6 +4715,28 @@
         "F01",
         "F20",
         "F21"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "uart_tx_rx_crossover",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "S09"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "voltage_divider_ratio",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "S04"
       ],
       "hit_rate": 1.0
     }

@@ -273,6 +273,7 @@ def _cmd_diff(args: argparse.Namespace) -> int:
     out_flags = (
         ("--json", args.json),
         ("--md", args.md),
+        ("--html", args.html),
         ("--sarif", args.sarif),
         ("--junit", args.junit),
     )
@@ -299,6 +300,7 @@ def _cmd_diff(args: argparse.Namespace) -> int:
     for target, label in (
         (args.json, "增量 JSON"),
         (args.md, "增量 Markdown"),
+        (args.html, "增量 HTML"),
         (args.sarif, "SARIF"),
         (args.junit, "JUnit"),
     ):
@@ -323,6 +325,11 @@ def _cmd_diff(args: argparse.Namespace) -> int:
         if args.md:
             write_text(args.md, render_diff_markdown(diff))
             print(f"增量 Markdown 已写入: {args.md}")
+        if args.html:
+            from .html_report import render_diff_html
+
+            write_text(args.html, render_diff_html(diff))
+            print(f"增量 HTML 已写入: {args.html}")
         if args.sarif:
             write_text(args.sarif, json.dumps(diff_to_sarif(diff), ensure_ascii=False, indent=2) + "\n")
             print(f"SARIF 已写入: {args.sarif}")
@@ -362,6 +369,7 @@ def _cmd_gate(args: argparse.Namespace) -> int:
     seen_gate_out: dict[str, str] = {}
     for out_flag, out_val in (
         ("--json", args.json),
+        ("--html", args.html),
         ("--sarif", args.sarif),
         ("--junit", args.junit),
     ):
@@ -385,6 +393,7 @@ def _cmd_gate(args: argparse.Namespace) -> int:
 
     for target, label in (
         (args.json, "门禁 JSON"),
+        (args.html, "门禁 HTML"),
         (args.sarif, "SARIF"),
         (args.junit, "JUnit"),
     ):
@@ -394,12 +403,14 @@ def _cmd_gate(args: argparse.Namespace) -> int:
             except OSError as exc:
                 print(f"错误: {exc}", file=sys.stderr)
                 return 2
+    diff_for_html: dict | None = None
     try:
         new = load_report(args.report)
         if args.since:
             old = load_report(args.since)
             policy = args.fail_on or "new-fail"
             diff = compare_reports(old, new, fail_on=policy)
+            diff_for_html = diff
             payload = {
                 "schema": 1,
                 "case": new.get("case", ""),
@@ -422,6 +433,10 @@ def _cmd_gate(args: argparse.Namespace) -> int:
     try:
         if args.json:
             write_text(args.json, json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
+        if args.html:
+            from .html_report import render_gate_html
+
+            write_text(args.html, render_gate_html(payload, report=new, diff=diff_for_html))
         if args.sarif:
             write_text(args.sarif, json.dumps(sarif_obj, ensure_ascii=False, indent=2) + "\n")
         if args.junit:
@@ -2248,6 +2263,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_diff.add_argument("--json", help="输出增量 JSON 路径")
     p_diff.add_argument("--md", help="输出增量 Markdown 路径")
+    p_diff.add_argument("--html", help="输出零依赖单文件交互式增量对比 HTML 报告路径")
     p_diff.add_argument("--sarif", help="输出 SARIF 2.1.0 路径")
     p_diff.add_argument("--junit", help="输出 JUnit XML 路径")
     p_diff.set_defaults(func=_cmd_diff)
@@ -2262,6 +2278,7 @@ def main(argv: list[str] | None = None) -> int:
         help="阻断策略（无 --since 默认 any-fail；有 --since 默认 new-fail）",
     )
     p_gate.add_argument("--json", help="输出门禁结论 JSON 路径")
+    p_gate.add_argument("--html", help="输出零依赖单文件交互式门禁 HTML 报告路径")
     p_gate.add_argument("--sarif", help="输出 SARIF 2.1.0 路径")
     p_gate.add_argument("--junit", help="输出 JUnit XML 路径")
     p_gate.add_argument("--quiet", action="store_true", help="不打印控制台摘要")

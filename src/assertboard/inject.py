@@ -2338,6 +2338,110 @@ POWER_SNAPSHOT_DEFECTS: list[Defect] = [
 ]
 
 
+# --------------------------------------------------------------------------
+# 多模块原理图夹具（schematic-blocks-min）：17 类原理图域缺陷（S00 对照 + S01-S04, S06-S18）
+# 注：X-SCH-5（pin_voltage_window）因已锁定的 assertions.json 仅声明单条电源轨
+# VOUT_3V3，改接他轨会诚实返回 UNVERIFIABLE 而非 FAIL，故不计入 FAIL 预期缺陷池。
+# --------------------------------------------------------------------------
+
+SCHEMATIC_BLOCKS_CASE = "schematic-blocks-min"
+
+
+def _sch_nl(case_dir: str) -> str:
+    return os.path.join(case_dir, "export", "schematic-blocks-min-netlist.net")
+
+
+def _sch_set_value(case_dir: str, des: str, new_val: str) -> None:
+    def _mut(data: dict) -> None:
+        _comp(data, des)["props"]["Value"] = new_val
+
+    _edit_netlist(_sch_nl(case_dir), _mut)
+
+
+def _sch_verify_value(case_dir: str, des: str, expected: str) -> bool:
+    try:
+        with open(_sch_nl(case_dir), encoding="utf-8-sig") as f:
+            data = json.load(f)
+        return _comp(data, des)["props"].get("Value") == expected
+    except (OSError, UnicodeDecodeError, ValueError, KeyError, TypeError, RecursionError):
+        return False
+
+
+def _sch_set_pin_net(case_dir: str, des: str, pin: str, new_net: str) -> None:
+    def _mut(data: dict) -> None:
+        _comp(data, des)["pinInfoMap"][pin]["net"] = new_net
+
+    _edit_netlist(_sch_nl(case_dir), _mut)
+
+
+def _sch_verify_pin_net(case_dir: str, des: str, pin: str, expected: str) -> bool:
+    try:
+        with open(_sch_nl(case_dir), encoding="utf-8-sig") as f:
+            data = json.load(f)
+        return _comp(data, des)["pinInfoMap"][pin].get("net") == expected
+    except (OSError, UnicodeDecodeError, ValueError, KeyError, TypeError, RecursionError):
+        return False
+
+
+def _sch_swap_pins(case_dir: str, des: str, pin_a: str, pin_b: str) -> None:
+    def _mut(data: dict) -> None:
+        pm = _comp(data, des)["pinInfoMap"]
+        pm[pin_a]["net"], pm[pin_b]["net"] = pm[pin_b]["net"], pm[pin_a]["net"]
+
+    _edit_netlist(_sch_nl(case_dir), _mut)
+
+
+def _sch_make_val_defect(did: str, name: str, desc: str, des: str, new_val: str, expected: str) -> Defect:
+    return Defect(
+        did, name, "netlist", desc,
+        lambda c, d=des, v=new_val: _sch_set_value(c, d, v),
+        [expected],
+        verify=lambda c, d=des, v=new_val: _sch_verify_value(c, d, v),
+        case=SCHEMATIC_BLOCKS_CASE,
+    )
+
+
+def _sch_make_pin_defect(did: str, name: str, desc: str, des: str, pin: str, new_net: str, expected: str) -> Defect:
+    return Defect(
+        did, name, "netlist", desc,
+        lambda c, d=des, p=pin, n=new_net: _sch_set_pin_net(c, d, p, n),
+        [expected],
+        verify=lambda c, d=des, p=pin, n=new_net: _sch_verify_pin_net(c, d, p, n),
+        case=SCHEMATIC_BLOCKS_CASE,
+    )
+
+
+SCHEMATIC_BLOCKS_DEFECTS: list[Defect] = [
+    Defect(
+        "S00", "对照组（未改动）", "control", "复制工程但未注入任何缺陷，用于检验零误报",
+        lambda c: None, [], case=SCHEMATIC_BLOCKS_CASE,
+    ),
+    _sch_make_val_defect("S01", "充电 PROG 电阻误配（R1=10kΩ）", "将 U3 充电电流设定电阻 R1 由 2kΩ 改为 10kΩ", "R1", "10kΩ", "X-SCH-1"),
+    _sch_make_val_defect("S02", "Buck 功率电感误配（L1=10uH）", "将 L1 由 4.7uH 改为 10uH", "L1", "10uH", "X-SCH-2"),
+    _sch_make_pin_defect("S03", "EN 上拉断开（R2.2 改接 OPEN_EN）", "将 R2 pin2 从 VIN_5V 改接 OPEN_EN", "R2", "2", "OPEN_EN", "X-SCH-3"),
+    _sch_make_val_defect("S04", "分压比偏移（R4=100kΩ）", "将分压上电阻 R4 由 10kΩ 改为 100kΩ", "R4", "100kΩ", "X-SCH-4"),
+    _sch_make_val_defect("S06", "复位上拉阻值越窗（R6=100kΩ）", "将 NRST 上拉电阻 R6 由 10kΩ 改为 100kΩ", "R6", "100kΩ", "X-SCH-6"),
+    _sch_make_val_defect("S07", "晶振负载电容失配（C5=47pF）", "将晶振负载电容 C5 由 22pF 改为 47pF", "C5", "47pF", "X-SCH-7"),
+    _sch_make_pin_defect("S08", "SWD 时钟脚断线（J1.2 改接 NC_SWCLK）", "将 J1 pin2 从 SWCLK 改接 NC_SWCLK", "J1", "2", "NC_SWCLK", "X-SCH-8"),
+    Defect(
+        "S09", "UART TX/RX 未交叉（交换 J2.1/J2.2）", "netlist", "交换 J2 pin1 与 pin2 网络导致 TX-TX / RX-RX",
+        lambda c: _sch_swap_pins(c, "J2", "1", "2"),
+        ["X-SCH-9"],
+        verify=lambda c: _sch_verify_pin_net(c, "J2", "1", "UART_RX") and _sch_verify_pin_net(c, "J2", "2", "UART_TX"),
+        case=SCHEMATIC_BLOCKS_CASE,
+    ),
+    _sch_make_pin_defect("S10", "ESD TVS 断线（D2.1 改接 NC_ESD）", "将 D2 pin1 从 UART_TX 改接 NC_ESD", "D2", "1", "NC_ESD", "X-SCH-10"),
+    _sch_make_val_defect("S11", "USB 差分串联匹配失配（R8=47Ω）", "将 R8 由 22Ω 改为 47Ω", "R8", "47Ω", "X-SCH-11"),
+    _sch_make_val_defect("S12", "CAN 终端电阻错误（R10=10kΩ）", "将 CANH/CANL 终端电阻 R10 由 120Ω 改为 10kΩ", "R10", "10kΩ", "X-SCH-12"),
+    _sch_make_val_defect("S13", "音频耦合电容误配（C7=100nF）", "将耦合电容 C7 由 1uF 改为 100nF", "C7", "100nF", "X-SCH-13"),
+    _sch_make_val_defect("S14", "检流电阻误配（R11=100mΩ）", "将 R11 由 10mΩ 改为 100mΩ", "R11", "100mΩ", "X-SCH-14"),
+    _sch_make_pin_defect("S15", "运放负反馈开路（R12.2 改接 NC_OP）", "将 R12 pin2 从 OP_OUT 改接 NC_OP", "R12", "2", "NC_OP", "X-SCH-15"),
+    _sch_make_val_defect("S16", "MOSFET 栅极驱动电阻误配（R13=1kΩ）", "将 R13 由 100Ω 改为 1kΩ", "R13", "1kΩ", "X-SCH-16"),
+    _sch_make_pin_defect("S17", "SPI 片选冲突（U11.4 改接 SPI_CS0）", "将 U11 pin4 从 SPI_CS1 改接 SPI_CS0", "U11", "4", "SPI_CS0", "X-SCH-17"),
+    _sch_make_val_defect("S18", "SD 上拉阻值越窗（R16=100kΩ）", "将 SD_CMD 上拉电阻 R16 由 10kΩ 改为 100kΩ", "R16", "100kΩ", "X-SCH-18"),
+]
+
+
 def defects_for(case: str | None) -> list[Defect]:
     """返回适用于该案例的缺陷集。
 
@@ -2359,6 +2463,8 @@ def defects_for(case: str | None) -> list[Defect]:
         return DFM_DEFECTS
     if name == POWER_SNAPSHOT_CASE:
         return POWER_SNAPSHOT_DEFECTS
+    if name == SCHEMATIC_BLOCKS_CASE:
+        return SCHEMATIC_BLOCKS_DEFECTS
     return DEFECTS
 
 

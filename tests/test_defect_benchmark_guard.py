@@ -29,8 +29,23 @@ class DefectBenchmarkGuardTest(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("DEFECT_BENCHMARK_GUARD: PASS", proc.stdout)
-        self.assertIn("injected=113", proc.stdout)
-        self.assertIn("expected=136/136", proc.stdout)
+        self.assertIn("injected=130", proc.stdout)
+        self.assertIn("expected=153/153", proc.stdout)
+
+    def test_schematic_blocks_defects_dispatch_and_detect_all(self):
+        import tempfile
+
+        from assertboard import inject
+
+        self.assertIs(inject.defects_for("cases/schematic-blocks-min"), inject.SCHEMATIC_BLOCKS_DEFECTS)
+        with tempfile.TemporaryDirectory() as td:
+            study = inject.run_study(os.path.join(REPO, "cases", "schematic-blocks-min"), td)
+        s = study["summary"]
+        self.assertEqual(s["injected"], 17)
+        self.assertEqual(s["detected"], 17)
+        self.assertEqual(s["missed"], [])
+        self.assertEqual(s["undetected"], [])
+        self.assertEqual(s["false_alarm_in_control"], [])
 
     def test_power_snapshot_defects_dispatch_and_detect_all(self):
         import tempfile

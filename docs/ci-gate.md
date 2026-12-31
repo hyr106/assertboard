@@ -86,7 +86,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: hyr106/assertboard@v0.9.287
+      - uses: hyr106/assertboard@v0.10.0
         id: gate
         with:
           case-dir: cases/your-case
@@ -197,7 +197,7 @@ permissions:
 
 jobs:
   assertboard:
-    uses: hyr106/assertboard/.github/workflows/reusable-gate.yml@v0.9.287
+    uses: hyr106/assertboard/.github/workflows/reusable-gate.yml@v0.10.0
     with:
       case-dir: cases/your-case
       baseline-report: baselines/your-case.json
@@ -231,7 +231,7 @@ jobs:
 # 目标仓库的 .pre-commit-config.yaml
 repos:
   - repo: https://github.com/hyr106/assertboard
-    rev: v0.9.287
+    rev: v0.10.0
     hooks:
       - id: assertboard-gate
         # 只检查指定案例；带存量 FAIL 的案例用 baseline 走增量门禁
@@ -257,8 +257,8 @@ python tools/pre_commit_hook.py cases/breath-led/assertions.json
 
 | 工具 | 作用 | 与 CLI 的关系 |
 |---|---|---|
-| `diff_reports` | 对比新旧两份报告：已修复 / 新引入 / 仍存在 / 新 UNVERIFIABLE / 新增与移除，附增量门禁结论 | 等价 `assertboard diff old.json new.json --json`（只返回 JSON） |
-| `gate_report` | 单报告全量门禁或带 `since_report` 的增量门禁 | 等价 `assertboard gate report.json [--since old.json]`（不写 SARIF/JUnit） |
+| `diff_reports` | 对比新旧两份报告：已修复 / 新引入 / 仍存在 / 新 UNVERIFIABLE / 新增与移除，附增量门禁结论 | 等价 `assertboard diff old.json new.json --json`（CLI 另支持 `--html` 交互式增量报告） |
+| `gate_report` | 单报告全量门禁或带 `since_report` 的增量门禁 | 等价 `assertboard gate report.json [--since old.json]`（CLI 另支持 `--html` 门禁报告，不写 SARIF/JUnit） |
 | `suggest_assertions` | 按案例网表推荐 6 个领域模板包的候选断言 | 等价 `assertboard suggest <case-dir> --json` |
 | `check_intent_coverage` | 评测 `intent.md` 章节/表格细项覆盖率与来源可追溯率，附 `suggested_kinds` 参考 | 等价 `assertboard intent-coverage <case-dir> --json` |
 | `check_environment` | 环境与就绪度自检（默认离线 `check_eda=false`，绝不泄露 API 密钥值） | 等价 `assertboard doctor --no-eda --json` |
@@ -274,7 +274,7 @@ python tools/pre_commit_hook.py cases/breath-led/assertions.json
 
 ```bash
 # 无需 clone 仓库、无需从 PyPI 安装（把版本号替换为已发布标签）
-python -m pip install https://github.com/hyr106/assertboard/releases/download/v0.9.287/assertboard-0.9.287-py3-none-any.whl
+python -m pip install https://github.com/hyr106/assertboard/releases/download/v0.10.0/assertboard-0.10.0-py3-none-any.whl
 assertboard --help
 assertboard supply --lcsc C25804 --fetch --json supply-snapshot.json
 ```

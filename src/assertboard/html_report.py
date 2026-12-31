@@ -1215,3 +1215,341 @@ function resetPcbView() {{
 </body>
 </html>
 """
+
+
+_DIFF_BUCKET_META: tuple[tuple[str, str, str], ...] = (
+    ("new_fail", "新引入 FAIL/ERROR", "b-fail"),
+    ("persisting", "仍存在", "b-unver"),
+    ("new_unverifiable", "新变为 UNVERIFIABLE", "b-unver"),
+    ("fixed", "已修复", "b-pass"),
+    ("unverifiable_resolved", "UNV 已可判定", "b-pass"),
+    ("added", "新增断言", "lvl-mech"),
+    ("removed", "移除断言", "b-err"),
+)
+
+_SHARED_DIFF_CSS = """
+:root {
+  --bg: #0b1120; --card: #111827; --card2: #1e293b; --border: #263247;
+  --text: #e2e8f0; --muted: #94a3b8; --pass: #10b981; --fail: #f43f5e;
+  --warn: #f59e0b; --err: #c084fc; --accent: #38bdf8;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 24px; background: var(--bg); color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  line-height: 1.5;
+}
+.wrap { max-width: 1280px; margin: 0 auto; }
+header {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+  gap: 16px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border);
+}
+.header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+h1 { margin: 0; font-size: 24px; }
+h2 { margin: 0 0 10px; font-size: 17px; }
+.sub { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.gate { padding: 8px 16px; border-radius: 999px; font-weight: 700; font-size: 14px; }
+.gate-pass { background: rgba(16,185,129,0.16); color: #34d399; border: 1px solid rgba(16,185,129,0.4); }
+.gate-fail { background: rgba(244,63,94,0.16); color: #fb7185; border: 1px solid rgba(244,63,94,0.45); }
+.btn-print {
+  background: var(--card2); color: var(--text); border: 1px solid var(--border);
+  border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.btn-print:hover { border-color: var(--accent); color: var(--accent); }
+.compare-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.card {
+  background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+  padding: 18px 20px; margin-bottom: 18px;
+}
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(138px, 1fr)); gap: 10px; margin-bottom: 18px; }
+.kpi {
+  background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;
+  cursor: pointer; transition: border-color .15s;
+}
+.kpi:hover { border-color: var(--accent); }
+.kpi .label { font-size: 12px; color: var(--muted); }
+.kpi .val { font-size: 26px; font-weight: 800; margin-top: 2px; }
+.txt-pass { color: var(--pass); } .txt-fail { color: var(--fail); }
+.txt-warn { color: var(--warn); } .txt-err { color: var(--err); } .txt-accent { color: var(--accent); }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.tab {
+  background: var(--card2); color: var(--text); border: 1px solid var(--border);
+  border-radius: 8px; padding: 6px 12px; font-size: 13px; cursor: pointer;
+}
+.tab.active { background: var(--accent); color: #0b1120; border-color: var(--accent); font-weight: 700; }
+.search {
+  flex: 1; min-width: 220px; background: #0f172a; color: var(--text);
+  border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px; font-size: 13px;
+}
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; color: var(--muted); font-weight: 600; padding: 9px 8px; border-bottom: 1px solid var(--border); }
+td { padding: 9px 8px; border-bottom: 1px solid rgba(38,50,71,0.65); vertical-align: top; }
+.badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-weight: 700; font-size: 11px; }
+.b-pass { background: rgba(16,185,129,0.16); color: #34d399; }
+.b-fail { background: rgba(244,63,94,0.18); color: #fb7185; }
+.b-unver { background: rgba(245,158,11,0.18); color: #fbbf24; }
+.b-err { background: rgba(192,132,252,0.18); color: #d8b4fe; }
+.lvl-mech { background: rgba(56,189,248,0.18); color: #7dd3fc; }
+.sev { display: inline-block; padding: 1px 7px; border-radius: 6px; font-size: 11px; border: 1px solid var(--border); color: var(--muted); }
+.sev-blocker { color: #fb7185; border-color: rgba(244,63,94,0.45); }
+.sev-major { color: #fbbf24; border-color: rgba(245,158,11,0.45); }
+.sev-minor { color: #93c5fd; }
+code { background: #0f172a; padding: 1px 5px; border-radius: 4px; color: #f8fafc; font-size: 12px; }
+footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 12px; }
+@media print {
+  @page { size: A4 portrait; margin: 12mm; }
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  body { background: #ffffff !important; color: #0f172a !important; padding: 0 !important; font-size: 11px; }
+  .no-print, .toolbar, .btn-print { display: none !important; }
+  .card, .kpi { background: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important; box-shadow: none !important; break-inside: avoid; }
+  .sub, th, footer { color: #475569 !important; }
+  code { background: #f1f5f9 !important; color: #0f172a !important; border: 1px solid #cbd5e1; }
+  tr.d-row { display: table-row !important; break-inside: avoid; }
+  td { border-bottom-color: #e2e8f0 !important; }
+}
+"""
+
+
+def _verdict_badge_html(verdict: object) -> str:
+    v = _plain(verdict).upper()
+    if not v:
+        return '<span class="sub">—</span>'
+    cls = {"PASS": "b-pass", "FAIL": "b-fail", "UNVERIFIABLE": "b-unver", "ERROR": "b-err"}.get(v, "b-unver")
+    return f'<span class="badge {cls}">{_esc(v)}</span>'
+
+
+def _release_txt(doc: dict[str, Any]) -> str:
+    rel = doc.get("release")
+    if isinstance(rel, dict) and rel.get("decision"):
+        lbl = _plain(rel.get("label") or "")
+        dec = _plain(rel.get("decision") or "")
+        return f"{lbl}（{dec}）" if lbl else dec
+    return "—"
+
+
+def render_diff_html(diff: dict[str, Any]) -> str:
+    """将 compare_reports 产物渲染为零依赖单文件交互式增量对比 HTML 报告。"""
+    if not isinstance(diff, dict):
+        raise ValueError("diff 必须是字典对象")
+    old = diff.get("old") if isinstance(diff.get("old"), dict) else {}
+    new = diff.get("new") if isinstance(diff.get("new"), dict) else {}
+    gate = diff.get("gate") if isinstance(diff.get("gate"), dict) else {}
+    s = diff.get("summary") if isinstance(diff.get("summary"), dict) else {}
+    buckets = diff.get("buckets") if isinstance(diff.get("buckets"), dict) else {}
+
+    passed = bool(gate.get("passed"))
+    gate_cls = "gate-pass" if passed else "gate-fail"
+    gate_label = "门禁通过 · PASSED" if passed else "门禁阻断 · BLOCKED"
+
+    kpis = [
+        ("new_fail", "新引入 FAIL", s.get("new_fail", 0), "txt-fail"),
+        ("fixed", "已修复", s.get("fixed", 0), "txt-pass"),
+        ("persisting", "仍存在", s.get("persisting", 0), "txt-warn"),
+        ("new_unverifiable", "新 UNVERIFIABLE", s.get("new_unverifiable", 0), "txt-warn"),
+        ("unverifiable_resolved", "UNV 已可判定", s.get("unverifiable_resolved", 0), "txt-pass"),
+        ("added", "新增断言", s.get("added", 0), "txt-accent"),
+        ("removed", "移除断言", s.get("removed", 0), "txt-err"),
+        ("ALL", "未变", s.get("unchanged", 0), ""),
+    ]
+    kpi_html = "".join(
+        f'<div class="kpi" {_event_attr("setBucket", bk)}>'
+        f'<div class="label">{_esc(lbl)}</div>'
+        f'<div class="val {cls}">{_esc(val)}</div></div>'
+        for bk, lbl, val, cls in kpis
+    )
+
+    rows: list[str] = []
+    tab_counts: dict[str, int] = {}
+    for bk, bk_label, bk_cls in _DIFF_BUCKET_META:
+        raw_items = buckets.get(bk)
+        items = [it for it in raw_items if isinstance(it, dict)] if isinstance(raw_items, list) else []
+        tab_counts[bk] = len(items)
+        for it in items:
+            rid = _plain(it.get("id"))
+            kind = _plain(it.get("kind"))
+            sev = _plain(it.get("severity") or "major")
+            sev_label = SEVERITY_LABELS.get(sev, sev)
+            desc = _plain(it.get("description"))
+            old_v = it.get("old_verdict")
+            new_v = it.get("new_verdict")
+            search_blob = _esc(f"{rid} {kind} {bk_label} {sev} {sev_label} {desc} {old_v or ''} {new_v or ''}").lower()
+            rows.append(
+                f'<tr class="d-row" data-bucket="{_esc(bk)}" data-search="{search_blob}">'
+                f'<td><span class="badge {bk_cls}">{_esc(bk_label)}</span></td>'
+                f'<td><strong>{_esc(rid)}</strong><div class="sub"><code>{_esc(kind)}</code></div></td>'
+                f'<td><span class="sev sev-{_esc(sev)}">{_esc(sev_label)}</span></td>'
+                f'<td>{_verdict_badge_html(old_v)} → {_verdict_badge_html(new_v)}</td>'
+                f'<td>{_esc(desc)}</td>'
+                f'</tr>'
+            )
+
+    total_changed = len(rows)
+    tabs_html = [f'<button class="tab active" data-b="ALL" onclick="setBucket(\'ALL\')">全部变化 ({total_changed})</button>']
+    for bk, bk_label, _ in _DIFF_BUCKET_META:
+        if tab_counts.get(bk, 0) > 0:
+            tabs_html.append(
+                f'<button class="tab" data-b="{_esc(bk)}" {_event_attr("setBucket", bk)}>'
+                f'{_esc(bk_label)} ({tab_counts[bk]})</button>'
+            )
+
+    tbody = "".join(rows) if rows else '<tr><td colspan="5" class="sub">前后报告未发现判定变化。</td></tr>'
+    title_case = _esc(new.get("case") or old.get("case") or "report")
+    return f"""<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AssertBoard 增量对比报告 · {title_case}</title>
+<style>{_SHARED_DIFF_CSS}</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>AssertBoard 版本增量对比 · {title_case}</h1>
+      <p class="sub">门禁策略：<code>{_esc(gate.get('policy') or '')}</code> · {_esc(gate.get('rule') or '')}</p>
+    </div>
+    <div class="header-right">
+      <button class="btn-print no-print" type="button" onclick="window.print()">打印 / 导出 PDF</button>
+      <div class="gate {gate_cls}">{gate_label}</div>
+    </div>
+  </header>
+
+  <section class="compare-grid">
+    <div class="card">
+      <h2>基线（旧版本）</h2>
+      <p class="sub">案例：<code>{_esc(old.get('case') or '—')}</code></p>
+      <p class="sub">时间：{_esc(old.get('generated_at') or '—')}</p>
+      <p class="sub">投板结论：<strong>{_esc(_release_txt(old))}</strong></p>
+    </div>
+    <div class="card">
+      <h2>当前（新版本）</h2>
+      <p class="sub">案例：<code>{_esc(new.get('case') or '—')}</code></p>
+      <p class="sub">时间：{_esc(new.get('generated_at') or '—')}</p>
+      <p class="sub">投板结论：<strong>{_esc(_release_txt(new))}</strong></p>
+    </div>
+  </section>
+
+  <section class="kpis">{kpi_html}</section>
+
+  <section class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+      <h2>变化与阻断明细</h2>
+      <span id="diff-count" class="sub">显示 {total_changed} / {total_changed} 条</span>
+    </div>
+    <div class="toolbar no-print">
+      {"".join(tabs_html)}
+      <input id="dq" class="search" type="search" placeholder="搜索断言 ID、类型、描述或判定…" oninput="applyDiffFilters()">
+    </div>
+    <table>
+      <thead><tr><th>分类</th><th>ID / 类型</th><th>严重度</th><th>判定变化</th><th>描述</th></tr></thead>
+      <tbody>{tbody}</tbody>
+    </table>
+  </section>
+  <footer>AssertBoard · 投板前独立断言验收 Agent · 离线单文件增量对比报告</footer>
+</div>
+<script>
+let curBucket = 'ALL';
+function setBucket(b) {{
+  curBucket = b;
+  document.querySelectorAll('.tab').forEach(btn => btn.classList.toggle('active', btn.dataset.b === b));
+  applyDiffFilters();
+}}
+function applyDiffFilters() {{
+  const q = (document.getElementById('dq').value || '').trim().toLowerCase();
+  let shown = 0, total = 0;
+  document.querySelectorAll('tr.d-row').forEach(tr => {{
+    total++;
+    const bOk = curBucket === 'ALL' || tr.dataset.bucket === curBucket;
+    const qOk = !q || (tr.dataset.search || '').includes(q);
+    const vis = bOk && qOk;
+    tr.style.display = vis ? '' : 'none';
+    if (vis) shown++;
+  }});
+  const el = document.getElementById('diff-count');
+  if (el) el.textContent = '显示 ' + shown + ' / ' + total + ' 条';
+}}
+</script>
+</body>
+</html>
+"""
+
+
+def render_gate_html(
+    payload: dict[str, Any],
+    *,
+    report: dict[str, Any] | None = None,
+    diff: dict[str, Any] | None = None,
+) -> str:
+    """渲染 CI 门禁 HTML 报告；提供 diff 时复用交互式增量对比视图。"""
+    if diff is not None:
+        return render_diff_html(diff)
+    if not isinstance(payload, dict):
+        raise ValueError("gate payload 必须是字典对象")
+    gate = payload.get("gate") if isinstance(payload.get("gate"), dict) else {}
+    rel = payload.get("release") if isinstance(payload.get("release"), dict) else {}
+    passed = bool(gate.get("passed"))
+    gate_cls = "gate-pass" if passed else "gate-fail"
+    gate_label = "门禁通过 · PASSED" if passed else "门禁阻断 · BLOCKED"
+    case_esc = _esc(payload.get("case") or "report")
+    blocking = gate.get("blocking_ids") if isinstance(gate.get("blocking_ids"), list) else []
+    block_html = (
+        " ".join(f'<code>{_esc(bid)}</code>' for bid in blocking)
+        if blocking
+        else '<span class="sub">无</span>'
+    )
+    rows_html: list[str] = []
+    if isinstance(report, dict) and isinstance(report.get("results"), list):
+        for r in report["results"]:
+            if not isinstance(r, dict):
+                continue
+            v = _plain(r.get("verdict")).upper()
+            if v == "PASS":
+                continue
+            rid = _plain(r.get("id"))
+            kind = _plain(r.get("kind"))
+            desc = _plain(r.get("description"))
+            detail = _plain(r.get("note") or r.get("evidence") or "")
+            rows_html.append(
+                f'<tr class="d-row"><td><strong>{_esc(rid)}</strong><div class="sub"><code>{_esc(kind)}</code></div></td>'
+                f'<td>{_verdict_badge_html(v)}</td>'
+                f'<td>{_esc(desc)}<div class="sub">{_esc(detail[:240])}</div></td></tr>'
+            )
+    tbody = "".join(rows_html) if rows_html else '<tr><td colspan="3" class="sub">无 FAIL / ERROR / UNVERIFIABLE 条目。</td></tr>'
+    return f"""<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AssertBoard CI 门禁报告 · {case_esc}</title>
+<style>{_SHARED_DIFF_CSS}</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>AssertBoard CI 门禁报告 · {case_esc}</h1>
+      <p class="sub">生成时间：{_esc(payload.get('generated_at') or '—')} · 策略：<code>{_esc(gate.get('policy') or '')}</code>（{_esc(gate.get('rule') or '')}）</p>
+    </div>
+    <div class="header-right">
+      <button class="btn-print no-print" type="button" onclick="window.print()">打印 / 导出 PDF</button>
+      <div class="gate {gate_cls}">{gate_label}</div>
+    </div>
+  </header>
+  <section class="card">
+    <h2>投板结论与阻断项</h2>
+    <p class="sub">结论：<strong>{_esc(_plain(rel.get('label') or '') + ('（' + _plain(rel.get('decision') or '') + '）' if rel.get('decision') else ''))}</strong> — {_esc(rel.get('reason') or '')}</p>
+    <p class="sub">阻断断言：{block_html}</p>
+  </section>
+  <section class="card">
+    <h2>需关注条目（FAIL / ERROR / UNVERIFIABLE）</h2>
+    <table>
+      <thead><tr><th>ID / 类型</th><th>判定</th><th>描述与摘要</th></tr></thead>
+      <tbody>{tbody}</tbody>
+    </table>
+  </section>
+  <footer>AssertBoard · 投板前独立断言验收 Agent · 离线单文件门禁报告</footer>
+</div>
+</body>
+</html>
+"""

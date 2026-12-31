@@ -1697,5 +1697,74 @@ class TestPolygonPadExtent(unittest.TestCase):
         self.assertEqual(zero, [], "breath-led 所有焊盘宽高都应可解析（含 Type-C 异形焊盘）")
 
 
+class TestDiffAndGateHtmlReports(unittest.TestCase):
+    def test_cli_diff_and_gate_html_outputs_and_overlap_guard(self):
+        with tempfile.TemporaryDirectory(prefix="ab-diff-html-") as tmp:
+            old_p = os.path.join(tmp, "old.json")
+            new_p = os.path.join(tmp, "new.json")
+            old_doc = {
+                "case": "demo-board",
+                "generated_at": "2026-12-30T10:00:00+08:00",
+                "results": [
+                    _report_result("A-1", "FAIL", "net_connectivity"),
+                    _report_result("A-2", "PASS", "component_value"),
+                ],
+            }
+            new_doc = {
+                "case": "demo-board",
+                "generated_at": "2026-12-31T10:00:00+08:00",
+                "results": [
+                    _report_result("A-1", "PASS", "net_connectivity"),
+                    {
+                        "id": "A-2",
+                        "kind": "component_value",
+                        "description": "<script>alert(1)</script> R5=100Ω",
+                        "verdict": "FAIL",
+                    },
+                    _report_result("A-3", "UNVERIFIABLE", "manual_confirm"),
+                ],
+            }
+            with open(old_p, "w", encoding="utf-8") as f:
+                json.dump(old_doc, f, ensure_ascii=False)
+            with open(new_p, "w", encoding="utf-8") as f:
+                json.dump(new_doc, f, ensure_ascii=False)
+
+            diff_html = os.path.join(tmp, "diff.html")
+            gate_diff_html = os.path.join(tmp, "gate_diff.html")
+            gate_single_html = os.path.join(tmp, "gate_single.html")
+
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc_diff = main(["diff", old_p, new_p, "--html", diff_html])
+            self.assertEqual(rc_diff, 1)
+            with open(diff_html, encoding="utf-8") as f:
+                text = f.read()
+            self.assertIn("AssertBoard 版本增量对比", text)
+            self.assertIn("门禁阻断 · BLOCKED", text)
+            self.assertIn("A-1", text)
+            self.assertIn("A-2", text)
+            self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", text)
+            self.assertNotIn("<script>alert(1)</script>", text)
+            self.assertNotIn("https://cdn", text)
+
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc_gd = main(["gate", new_p, "--since", old_p, "--html", gate_diff_html])
+            self.assertEqual(rc_gd, 1)
+            with open(gate_diff_html, encoding="utf-8") as f:
+                self.assertIn("AssertBoard 版本增量对比", f.read())
+
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc_gs = main(["gate", new_p, "--html", gate_single_html])
+            self.assertEqual(rc_gs, 1)
+            with open(gate_single_html, encoding="utf-8") as f:
+                gs_text = f.read()
+            self.assertIn("AssertBoard CI 门禁报告", gs_text)
+            self.assertIn("门禁阻断 · BLOCKED", gs_text)
+            self.assertIn("A-2", gs_text)
+
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(main(["diff", old_p, new_p, "--html", new_p]), 2)
+                self.assertEqual(main(["gate", new_p, "--html", new_p]), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

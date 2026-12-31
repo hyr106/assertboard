@@ -108,11 +108,11 @@ python -m assertboard format-check cases/upstream-rc-filter/project --json out.j
 python -m assertboard suggest cases/i2c-pullup-min --modules i2c --md out/suggest.md
 python -m assertboard suggest cases/breath-led --all --json out/suggest.json
 
-# 9. 版本增量对比（旧版 vs 新版报告；可导出 Markdown / SARIF 2.1.0 / JUnit XML）
-python -m assertboard diff before.json after.json --md diff.md --sarif diff.sarif --junit diff.xml
+# 9. 版本增量对比（旧版 vs 新版报告；可导出 Markdown / 交互式 HTML / SARIF 2.1.0 / JUnit XML）
+python -m assertboard diff before.json after.json --md diff.md --html diff.html --sarif diff.sarif --junit diff.xml
 
 # 10. CI 门禁（策略 new-fail / new-fail-or-unverifiable / any-fail；退出码 0 通过 / 1 阻断 / 2 读失败）
-python -m assertboard gate after.json --since before.json --fail-on new-fail --json gate.json
+python -m assertboard gate after.json --since before.json --fail-on new-fail --json gate.json --html gate.html
 python -m assertboard gate after.json --fail-on any-fail --sarif gate.sarif --junit gate.xml
 
 # 11. 一键环境与就绪度自检（Python / 144 类断言 / lceda-pro CLI / 模型配置 / 案例健康度）
