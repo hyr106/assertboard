@@ -141,6 +141,10 @@ def _cmd_run(args: argparse.Namespace) -> int:
         print(f"错误: 案例目录不存在: {case_dir}", file=sys.stderr)
         return 2
 
+    if getattr(args, "fail_only", False) and getattr(args, "summary_only", False):
+        print("错误: --fail-only 与 --summary-only 不能同时指定", file=sys.stderr)
+        return 2
+
     run_outputs = (
         ("--json", getattr(args, "json", None)),
         ("--md", getattr(args, "md", None)),
@@ -209,6 +213,8 @@ def _cmd_run(args: argparse.Namespace) -> int:
         return 2
 
     if not args.quiet:
+        fail_only = bool(getattr(args, "fail_only", False))
+        summary_only = bool(getattr(args, "summary_only", False))
         print(f"案例: {report.case}")
         print(f"生成时间: {report.generated_at}")
         print()
@@ -226,31 +232,33 @@ def _cmd_run(args: argparse.Namespace) -> int:
             print(f"阻断项          {', '.join(rel['blocking_ids'])}")
         print()
 
-        fails = [r for r in report.results if r.verdict == Verdict.FAIL]
-        if fails:
-            print("=== 违反项 ===")
-            for r in fails:
-                print(f"[FAIL][{r.severity}] {r.assertion_id}  {r.description}")
-                for v in r.violations:
-                    print(f"       {v.describe()}")
+        if not summary_only:
+            fails = [r for r in report.results if r.verdict == Verdict.FAIL]
+            if fails:
+                print("=== 违反项 ===")
+                for r in fails:
+                    print(f"[FAIL][{r.severity}] {r.assertion_id}  {r.description}")
+                    for v in r.violations:
+                        print(f"       {v.describe()}")
+                    print()
+
+            if not fail_only:
+                unver = [r for r in report.results if r.verdict == Verdict.UNVERIFIABLE]
+                if unver:
+                    print("=== 需人工确认 ===")
+                    for r in unver:
+                        tag = f" [{r.reason_code}]" if r.reason_code else ""
+                        print(f"[UNVERIFIABLE][{r.severity}]{tag} {r.assertion_id}  {r.description}")
+                        if r.remediation:
+                            print(f"       补齐建议: {r.remediation}")
+                    print()
+
+            errors = [r for r in report.results if r.verdict == Verdict.ERROR]
+            if errors:
+                print("=== 求值错误 ===")
+                for r in errors:
+                    print(f"[ERROR] {r.assertion_id}  {r.note}")
                 print()
-
-        unver = [r for r in report.results if r.verdict == Verdict.UNVERIFIABLE]
-        if unver:
-            print("=== 需人工确认 ===")
-            for r in unver:
-                tag = f" [{r.reason_code}]" if r.reason_code else ""
-                print(f"[UNVERIFIABLE][{r.severity}]{tag} {r.assertion_id}  {r.description}")
-                if r.remediation:
-                    print(f"       补齐建议: {r.remediation}")
-            print()
-
-        errors = [r for r in report.results if r.verdict == Verdict.ERROR]
-        if errors:
-            print("=== 求值错误 ===")
-            for r in errors:
-                print(f"[ERROR] {r.assertion_id}  {r.note}")
-            print()
 
     # 退出码：0 = 无违反无错误；1 = 存在违反或错误
     if s["fail"] or s["error"]:
@@ -755,6 +763,17 @@ def _cmd_kinds(args: argparse.Namespace) -> int:
     kinds = available_kinds()
     describe = getattr(args, "describe", None)
     as_json = bool(getattr(args, "json", False))
+    search = getattr(args, "search", None)
+    severity = getattr(args, "severity", None)
+    prefix = getattr(args, "prefix", None)
+
+    has_filters = any(x is not None and str(x).strip() != "" for x in (search, severity, prefix))
+    if describe and has_filters:
+        print(
+            "错误: --describe 不能与 --search / --severity / --prefix 同时指定",
+            file=sys.stderr,
+        )
+        return 2
 
     if describe:
         payload = describe_kind(describe)
@@ -788,6 +807,53 @@ def _cmd_kinds(args: argparse.Namespace) -> int:
         print("UNVERIFIABLE 原因码与补齐建议:")
         for item in payload.get("unverifiable_reason_codes") or []:
             print(f"  - {item['code']}（{item['label']}）: {item['hint']}")
+        return 0
+
+    if has_filters:
+        search_q = str(search).strip().lower() if search is not None else ""
+        prefix_q = str(prefix).strip().lower() if prefix is not None else ""
+        sev_q = str(severity).strip().lower() if severity is not None else ""
+        matched: dict[str, dict] = {}
+        for k in kinds:
+            spec = describe_kind(k)
+            if spec is None:
+                continue
+            if prefix_q and not k.lower().startswith(prefix_q):
+                continue
+            if sev_q and str(spec.get("severity") or "").lower() != sev_q:
+                continue
+            if search_q:
+                haystack_parts = [k, str(spec.get("summary") or "")]
+                for pk, pd in (spec.get("params") or {}).items():
+                    haystack_parts.append(str(pk))
+                    haystack_parts.append(str(pd))
+                if search_q not in " ".join(haystack_parts).lower():
+                    continue
+            matched[k] = spec
+        if as_json:
+            filters = {
+                k: v
+                for k, v in (
+                    ("search", str(search).strip() if search is not None and str(search).strip() else None),
+                    ("severity", sev_q or None),
+                    ("prefix", str(prefix).strip() if prefix is not None and str(prefix).strip() else None),
+                )
+                if v is not None
+            }
+            print(
+                _json.dumps(
+                    {"count": len(matched), "total": len(kinds), "filters": filters, "kinds": matched},
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+            return 0
+        print(f"匹配的断言类型（{len(matched)}/{len(kinds)}）:")
+        if not matched:
+            print("  （无匹配断言类型）")
+            return 0
+        for k, spec in matched.items():
+            print(f"  {k} [{spec.get('severity', '')}] — {spec.get('summary', '')}")
         return 0
 
     if as_json:
@@ -2249,6 +2315,8 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--json", help="输出 JSON 报告到指定路径")
     p_run.add_argument("--md", help="输出 Markdown 报告到指定路径")
     p_run.add_argument("--html", help="输出零依赖单文件交互式 HTML 可视化报告（含 2D PCB 缺陷定位）")
+    p_run.add_argument("--fail-only", action="store_true", help="终端只打印汇总与 FAIL/ERROR 明细，省略 UNVERIFIABLE 列表（不影响报告文件与退出码）")
+    p_run.add_argument("--summary-only", action="store_true", help="终端只打印汇总、投板结论与可判定率（不影响报告文件与退出码）")
     p_run.add_argument("--quiet", action="store_true", help="不打印控制台摘要")
     p_run.set_defaults(func=_cmd_run)
 
@@ -2349,6 +2417,9 @@ def main(argv: list[str] | None = None) -> int:
     p_kinds = sub.add_parser("kinds", help="列出可用的断言类型；--describe 查看单类规格（参数说明与示例）")
     p_kinds.add_argument("--json", action="store_true", help="输出机器可读 JSON（全部规格或配合 --describe 的单类规格）")
     p_kinds.add_argument("--describe", metavar="KIND", help="查看某一类断言的规格：摘要、参数说明、参数类型与示例")
+    p_kinds.add_argument("--search", metavar="TEXT", help="按名称、摘要或参数说明关键词不区分大小写筛选断言类型")
+    p_kinds.add_argument("--severity", choices=("blocker", "major", "minor", "info"), help="按默认严重度筛选断言类型")
+    p_kinds.add_argument("--prefix", metavar="PREFIX", help="按断言类型名前缀筛选，如 pcb_ / runtime_")
     p_kinds.set_defaults(func=_cmd_kinds)
 
     p_doc = sub.add_parser(

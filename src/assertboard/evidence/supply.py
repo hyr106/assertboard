@@ -133,7 +133,7 @@ def load_supply_snapshot(path: str) -> dict:
         raise SnapshotError(f"快照文件不存在: {path}") from None
     except (OSError, UnicodeDecodeError) as exc:
         raise SnapshotError(f"快照文件不可读: {path}: {exc}") from None
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         raise SnapshotError(f"快照不是合法 JSON: {path}: {exc}") from None
     return validate_supply_snapshot(data)
 
@@ -156,9 +156,18 @@ def unit_price_at(part: dict, qty: int) -> float | None:
     规则：有 price_tiers 时取「档位数量 ≤ qty」中档位数量最大的一档；若 qty 小于
     最小档位则按最小档位（起订量）计价。否则退回 unit_price。
     """
+    if isinstance(qty, bool) or not isinstance(qty, int) or qty <= 0:
+        return None
     tiers = part.get("price_tiers")
     if isinstance(tiers, list) and tiers:
-        usable = [t for t in tiers if isinstance(t, dict) and isinstance(t.get("qty"), int)]
+        usable = [
+            t
+            for t in tiers
+            if isinstance(t, dict)
+            and not isinstance(t.get("qty"), bool)
+            and isinstance(t.get("qty"), int)
+            and t["qty"] >= 1
+        ]
         if usable:
             usable.sort(key=lambda t: t["qty"])
             chosen = usable[0]

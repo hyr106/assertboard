@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.13.0] - 2026-12-31
+
+- **CLI 交互体验升级（`kinds` 筛选与 `run` 终端过滤）**：`assertboard kinds` 新增 `--search`、`--severity`（`blocker`/`major`/`minor`/`info`）、`--prefix` 筛选（支持 `--json` 且与 `--describe` 互斥）；`assertboard run` 新增 `--fail-only` 与 `--summary-only` 终端输出控制（不影响保存的 JSON/MD/HTML 报告与退出码，彼此互斥）。
+- **只读 MCP Server 扩展至 15 个工具**：`list_assertion_kinds` 新增 `search`/`severity`/`prefix` 筛选；新增 `inspect_snapshots`（只读检查 `supply-snapshot.json` / `datasheet-snapshot.json` / `spice-operating-point.json` 完整性，防路径穿越、省略本地 PDF 路径）与 `check_project_format`（只读预检 `.eprj3` 清单与 `.epcb2`/`.esch2`/`.epan2`/`.ecfg` 源码格式，默认纯离线校验 `HEAD||DATA|` 协议并兼容真实嘉立创空 DATA 墓碑行 `|||`，传 `use_cli=true` 调用官方 `format validate`）；全 15 工具保持严格只读、零模型调用、零写回工程。
+- **核心工程证据与快照断言加固**：
+  - `src/assertboard/evidence/spice.py`：新增 `_NONFINITE_LINE_RE`，在工作点表内遇到 `nan`/`inf`/`-inf` 立即抛 `SpiceError`（杜绝静默截断）；`_validate_map` 拦截归一后重复键（如 `vout`/`VOUT`、`3v3`/`V(3v3)`、`v1`/`v1#branch`）。
+  - `src/assertboard/evidence/supply.py`：`load_supply_snapshot` 捕获 `RecursionError` 转为 `SnapshotError`；`unit_price_at` 拦截非正/布尔 `qty` 与非法布尔阶梯档位。
+  - `src/assertboard/evaluators_snapshots.py`：`eval_lcsc_supply_status` 增加 `math.isfinite(total_cost)` 校验，总成本溢出时诚实返回 `UNVERIFIABLE`。
+  - `src/assertboard/evidence/production.py`：`inspect_gerber` 补充捕获 `zlib.error` / `ValueError`，损坏压缩流安全回报 `magic_ok=False`。
+- **测试覆盖深化**：新增 `tests/test_cli_ux.py`（4 项）、`tests/test_evidence_hardening.py`（5 项），并在 `tests/test_mcp.py` 补充 3 项（64 → 67 项），覆盖 15 个 MCP 工具、CLI 筛选/输出过滤及核心取证与断言边界。
+
 ## [0.12.0] - 2026-12-31
 
 - **统一缺陷注入基准扩面至 17 案例 / 152 缺陷（覆盖全部 17 个含本地文件案例，100% 检出、0 误报）**：新增 `upstream-rc-filter` 缺陷池（`UR00` 对照 + `UR01` 网表断路 + `UR02–UR08` 模拟运行时异常读数：`UR03` 同步追加 Inner1/Inner2 铜层明细以满足叠层自洽校验）；`DEFECT_BENCHMARK_GUARD: PASS (cases=17, injected=152, detected=152, expected=176/176, unv=0, false_alarm_cases=0)`。

@@ -2,7 +2,7 @@
 
 > 依据：项目立项书「场景与痛点 / 核心功能 / EDA 接入方案 / 预期交付与验证」四节。
 > 原则：只写仓库里能点开核对的证据；未做到的写「差距」，不写成「已实现」。
-> 2026-12-31 复核：全量测试 **1833 项全绿**，`python tools/check_submission.py` 静态 **25/25**、全量 **44/44**；断言规格可用 `assertboard kinds --json` / `--describe <kind>`（MCP 同名工具带 `describe` 参数）查询。
+> 2026-12-31 复核：全量测试 **1845 项全绿**，`python tools/check_submission.py` 静态 **25/25**、全量 **44/44**；断言规格可用 `assertboard kinds --json` / `--describe <kind>`（MCP 同名工具带 `describe` 参数）查询。
 
 ## 一、逐条对照
 
@@ -44,7 +44,7 @@
 | 目标 | 现状 | 证据 | 判定 |
 |---|---|---|---|
 | GitHub 公开仓库 + 中文 README + 验收表 + ≥3 案例 + 连续记录 | 公开仓库；**19 个可运行案例**；README 与验收表齐全 | `tools/check_submission.py` | ✅ |
-| CLI + Skill + MCP | 三种形态齐全，MCP 13 工具严格只读 | `mcp/assertboard_mcp.py`、`skill/assertboard/` | ✅ |
+| CLI + Skill + MCP | 三种形态齐全，MCP 15 工具严格只读 | `mcp/assertboard_mcp.py`、`skill/assertboard/` | ✅ |
 | 演示视频 | v1 阶段版已发布；**最终版未录** | `README.md` 赛事要求表 | ⚠️ 待补 |
 | （a）官方四层板对齐公开检查清单 | 21 条断言覆盖板尺寸/叠层/DRC/ERC/器件重叠/网表同源/LED 矩阵/立创编号/重新选型/生产文件 | `cases/prompt-badge-4layer/assertions.json` | ✅ 覆盖 |
 | 官方四层板全部通过？ | **否**：17 PASS / **2 FAIL** / 2 UNVERIFIABLE（严格口径；`PB-21` 自 2026-12-16 起为 UNVERIFIABLE） | 见下方「如实结论」 | ⚠️ 表述需如实 |

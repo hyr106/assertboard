@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import os
 import zipfile
+import zlib
 from dataclasses import dataclass, field
 
 from .xlsx_reader import read_xlsx_dicts
@@ -155,6 +156,8 @@ def inspect_gerber(path: str) -> GerberInfo:
             EOFError,
             RuntimeError,
             NotImplementedError,
+            zlib.error,
+            ValueError,
         ):
             magic_ok = False
 

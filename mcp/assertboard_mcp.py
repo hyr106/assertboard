@@ -102,6 +102,13 @@ def _json_dumps(obj: Any, *, ensure_ascii: bool = False, indent: int | None = 2)
 def _tool_list_assertion_kinds(args: dict[str, Any]) -> tuple[str, bool]:
     kinds = available_kinds()
     describe = args.get("describe")
+    search = args.get("search")
+    severity = args.get("severity")
+    prefix = args.get("prefix")
+    has_filters = any(x is not None and str(x).strip() != "" for x in (search, severity, prefix))
+    if describe and has_filters:
+        return "参数 describe 不能与 search / severity / prefix 同时使用", True
+
     if describe:
         from assertboard.llm.prompt import describe_kind
 
@@ -112,6 +119,57 @@ def _tool_list_assertion_kinds(args: dict[str, Any]) -> tuple[str, bool]:
                 True,
             )
         return _json_dumps(payload, ensure_ascii=False, indent=2), False
+
+    if has_filters:
+        from assertboard.llm.prompt import describe_kind
+
+        search_q = _safe_text(search).strip().lower() if search is not None else ""
+        prefix_q = _safe_text(prefix).strip().lower() if prefix is not None else ""
+        sev_q = _safe_text(severity).strip().lower() if severity is not None else ""
+        matched: list[dict[str, Any]] = []
+        for k in kinds:
+            spec = describe_kind(k)
+            if spec is None:
+                continue
+            if prefix_q and not k.lower().startswith(prefix_q):
+                continue
+            if sev_q and str(spec.get("severity") or "").lower() != sev_q:
+                continue
+            if search_q:
+                parts = [k, str(spec.get("summary") or "")]
+                for pk, pd in (spec.get("params") or {}).items():
+                    parts.append(str(pk))
+                    parts.append(str(pd))
+                if search_q not in " ".join(parts).lower():
+                    continue
+            matched.append(
+                {
+                    "kind": k,
+                    "severity": spec.get("severity", ""),
+                    "summary": spec.get("summary", ""),
+                }
+            )
+        filters = {
+            k: v
+            for k, v in (
+                ("search", _safe_text(search).strip() if search is not None and _safe_text(search).strip() else None),
+                ("severity", sev_q or None),
+                ("prefix", _safe_text(prefix).strip() if prefix is not None and _safe_text(prefix).strip() else None),
+            )
+            if v is not None
+        }
+        return _json_dumps(
+            {
+                "count": len(matched),
+                "total": len(kinds),
+                "filters": filters,
+                "kinds": matched,
+                "note": "筛选仅按类型名、默认严重度、摘要与参数说明匹配；传 describe=<kind> 可查看单类完整参数规格与示例。",
+            },
+            ensure_ascii=False,
+            indent=2,
+        ), False
+
     return _json_dumps(
         {
             "count": len(kinds),
@@ -652,12 +710,277 @@ def _tool_check_environment(args: dict[str, Any]) -> tuple[str, bool]:
     return _json_dumps(payload, ensure_ascii=False, indent=2), False
 
 
+def _resolve_contained_file(base_dir: Path, raw_file: str | None, default_name: str) -> Path:
+    name = default_name if not raw_file or not str(raw_file).strip() else str(raw_file).strip()
+    candidate = Path(name)
+    resolved_base = base_dir.resolve()
+    resolved = candidate.resolve() if candidate.is_absolute() else (resolved_base / candidate).resolve()
+    if not resolved.is_relative_to(resolved_base):
+        raise ValueError(f"快照路径越界（必须位于案例目录内）: {_safe_text(name)}")
+    return resolved
+
+
+def _tool_inspect_snapshots(args: dict[str, Any]) -> tuple[str, bool]:
+    raw_dir = args.get("case_dir")
+    if not isinstance(raw_dir, str) or not raw_dir.strip():
+        return "参数 case_dir 必须是非空字符串", True
+    case_dir = Path(os.path.abspath(raw_dir))
+    if not case_dir.is_dir():
+        return f"案例目录不存在: {_safe_text(raw_dir)}", True
+
+    from assertboard.evidence.datasheet import DatasheetError, load_datasheet_snapshot
+    from assertboard.evidence.spice import SpiceError, load_operating_point
+    from assertboard.evidence.supply import SnapshotError, load_supply_snapshot
+
+    try:
+        supply_path = _resolve_contained_file(case_dir, args.get("supply_file"), "supply-snapshot.json")
+        datasheet_path = _resolve_contained_file(case_dir, args.get("datasheet_file"), "datasheet-snapshot.json")
+        spice_path = _resolve_contained_file(case_dir, args.get("spice_file"), "spice-operating-point.json")
+    except ValueError as exc:
+        return _safe_text(exc), True
+
+    # 1) supply
+    supply_info: dict[str, Any] = {
+        "file": supply_path.relative_to(case_dir.resolve()).as_posix(),
+        "present": supply_path.is_file(),
+        "valid": False,
+    }
+    if supply_info["present"]:
+        try:
+            snap = load_supply_snapshot(str(supply_path))
+            parts_out: dict[str, Any] = {}
+            for lcsc in sorted(snap["parts"]):
+                p = snap["parts"][lcsc]
+                tiers = p.get("price_tiers") or []
+                parts_out[lcsc] = {
+                    "mpn": p.get("mpn", ""),
+                    "stock": p.get("stock"),
+                    "lifecycle": p.get("lifecycle"),
+                    "unit_price": p.get("unit_price"),
+                    "moq": p.get("moq"),
+                    "price_tiers_count": len(tiers) if isinstance(tiers, list) else 0,
+                }
+            supply_info.update({
+                "valid": True,
+                "currency": snap.get("currency", ""),
+                "captured_at": snap.get("captured_at", ""),
+                "part_count": len(parts_out),
+                "parts": parts_out,
+            })
+        except (SnapshotError, OSError, ValueError, TypeError) as exc:
+            supply_info["error"] = _safe_text(exc)
+
+    # 2) datasheet（显式省略本地 pdf 绝对路径，防泄露宿主路径）
+    datasheet_info: dict[str, Any] = {
+        "file": datasheet_path.relative_to(case_dir.resolve()).as_posix(),
+        "present": datasheet_path.is_file(),
+        "valid": False,
+    }
+    if datasheet_info["present"]:
+        try:
+            snap = load_datasheet_snapshot(str(datasheet_path))
+            ds_parts: dict[str, Any] = {}
+            for lcsc in sorted(snap["parts"]):
+                entry = snap["parts"][lcsc]
+                ds_parts[lcsc] = {
+                    "mpn": entry.get("mpn", ""),
+                    "package": entry.get("package", ""),
+                    "pdf_sha256": entry.get("pdf_sha256", ""),
+                    "fields": {
+                        fname: {"value": fv.get("value"), "unit": fv.get("unit", "")}
+                        for fname, fv in sorted((entry.get("fields") or {}).items())
+                        if isinstance(fv, dict)
+                    },
+                }
+            datasheet_info.update({
+                "valid": True,
+                "part_count": len(ds_parts),
+                "parts": ds_parts,
+            })
+        except (DatasheetError, OSError, ValueError, TypeError) as exc:
+            datasheet_info["error"] = _safe_text(exc)
+
+    # 3) spice
+    spice_info: dict[str, Any] = {
+        "file": spice_path.relative_to(case_dir.resolve()).as_posix(),
+        "present": spice_path.is_file(),
+        "valid": False,
+    }
+    if spice_info["present"]:
+        try:
+            op = load_operating_point(str(spice_path))
+            spice_info.update({
+                "valid": True,
+                "simulator": op.get("simulator", ""),
+                "captured_at": op.get("captured_at", ""),
+                "node_count": len(op.get("nodes") or {}),
+                "current_count": len(op.get("currents") or {}),
+                "nodes": op.get("nodes") or {},
+                "currents": op.get("currents") or {},
+            })
+        except (SpiceError, OSError, ValueError, TypeError) as exc:
+            spice_info["error"] = _safe_text(exc)
+
+    return _json_dumps(
+        {
+            "case_dir": _safe_text(raw_dir),
+            "supply": supply_info,
+            "datasheet": datasheet_info,
+            "spice": spice_info,
+            "note": "只读离线快照摘要：不联网、不调用仿真器、不返回本地 PDF 路径。",
+        },
+        ensure_ascii=False,
+        indent=2,
+    ), False
+
+
+def _offline_validate_jlceda_doc(path: Path, rel: str) -> dict[str, Any]:
+    """纯离线结构校验 .epcb2 / .esch2 / .epan2 / .ecfg（HEAD||DATA| 行协议 + 首行 DOCHEAD）。"""
+    entry: dict[str, Any] = {"path": rel, "validator": "offline-jsonl-pipe", "records": 0, "status": "passed", "problems": []}
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as exc:
+        entry.update(status="invalid", problems=[{"code": "READ_ERROR", "message": _safe_text(exc)}])
+        return entry
+    lines = [ln for ln in text.splitlines() if ln.strip()]
+    if not lines:
+        entry.update(status="invalid", problems=[{"code": "EMPTY_INPUT", "message": "文件为空"}])
+        return entry
+
+    first_type = ""
+    for lineno, line in enumerate(lines, 1):
+        if "||" not in line or not line.rstrip().endswith("|"):
+            entry["problems"].append({"code": "BAD_FRAMING", "line": lineno, "message": "缺少 HEAD||DATA| 分隔或结尾竖线"})
+            break
+        head_s, _, rest = line.rstrip().partition("||")
+        data_s = rest[:-1]
+        try:
+            head = json.loads(head_s)
+        except (ValueError, RecursionError):
+            entry["problems"].append({"code": "HEAD_NOT_JSON", "line": lineno, "message": "HEAD 不是合法 JSON"})
+            break
+        if not isinstance(head, dict):
+            entry["problems"].append({"code": "HEAD_NOT_OBJECT", "line": lineno, "message": "HEAD 必须是 JSON 对象"})
+            break
+        if data_s == "":
+            entry["records"] += 1
+            if lineno == 1:
+                first_type = str(head.get("type") or "")
+            continue
+        try:
+            data = json.loads(data_s)
+        except (ValueError, RecursionError):
+            entry["problems"].append({"code": "DATA_NOT_JSON", "line": lineno, "message": "DATA 不是合法 JSON"})
+            break
+        if not isinstance(data, dict):
+            entry["problems"].append({"code": "DATA_NOT_OBJECT", "line": lineno, "message": "DATA 必须是 JSON 对象"})
+            break
+        if lineno == 1:
+            first_type = str(head.get("type") or "")
+        entry["records"] += 1
+
+    if not entry["problems"] and path.suffix.lower() != ".ecfg" and first_type != "DOCHEAD":
+        entry["problems"].append(
+            {"code": "DOCHEAD_NOT_FIRST", "line": 1, "message": f"首行记录类型应为 DOCHEAD，实际为 {first_type!r}"}
+        )
+    if entry["problems"]:
+        entry["status"] = "invalid"
+    return entry
+
+
+def _tool_check_project_format(args: dict[str, Any]) -> tuple[str, bool]:
+    raw_path = args.get("project_path")
+    if not isinstance(raw_path, str) or not raw_path.strip():
+        return "参数 project_path 必须是非空字符串", True
+    use_cli = bool(args.get("use_cli", False))
+    target = Path(os.path.abspath(raw_path))
+    if not target.exists():
+        return f"工程路径不存在: {_safe_text(raw_path)}", True
+
+    from assertboard.evidence.format_check import DOCUMENT_TYPES, load_validation_archive, validate_project
+
+    # 允许传案例目录（自动识别 <case>/project）、工程目录或 .eprj3 文件
+    case_hint: Path | None = None
+    if target.is_dir():
+        direct_manifests = sorted(p for p in target.iterdir() if p.suffix.lower() == ".eprj3" and p.is_file())
+        if not direct_manifests and (target / "project").is_dir():
+            case_hint = target
+            target = target / "project"
+    elif target.suffix.lower() != ".eprj3":
+        return f"文件必须是 .eprj3 或工程目录: {_safe_text(raw_path)}", True
+
+    if use_cli:
+        try:
+            res = validate_project(target)
+        except (OSError, ValueError, TypeError) as exc:
+            return f"官方格式校验失败: {_safe_text(exc)}", True
+        res = dict(res)
+        res["mode"] = "cli"
+        return _json_dumps(res, ensure_ascii=False, indent=2), False
+
+    folder = (target.parent if target.is_file() else target).resolve()
+    if case_hint is None and folder.name == "project":
+        case_hint = folder.parent
+    manifests = sorted(p for p in folder.iterdir() if p.suffix.lower() == ".eprj3" and p.is_file())
+    if len(manifests) != 1:
+        return f"工程目录须包含唯一一份 .eprj3 工程清单，实际找到 {len(manifests)} 份", True
+    manifest = manifests[0]
+    if target.is_file() and target.resolve() != manifest.resolve():
+        return "指定的 .eprj3 与工程目录内唯一清单不一致", True
+
+    manifest_info: dict[str, Any] = {"path": manifest.name, "status": "passed", "problems": []}
+    try:
+        mdata = json.loads(manifest.read_text(encoding="utf-8-sig"))
+        if not isinstance(mdata, dict):
+            raise ValueError("工程清单必须是 JSON 对象")
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
+        manifest_info.update(status="invalid", problems=[{"code": "MANIFEST_NOT_JSON", "message": _safe_text(exc)}])
+
+    documents = sorted(p for p in folder.rglob("*") if p.suffix.lower() in DOCUMENT_TYPES and p.is_file())
+    for p in [manifest, *documents]:
+        if not p.resolve().is_relative_to(folder):
+            return f"工程内容越界（指向工程目录之外）: {_safe_text(p.name)}", True
+
+    file_results = [_offline_validate_jlceda_doc(p, p.relative_to(folder).as_posix()) for p in documents]
+    if manifest_info["status"] == "invalid" or any(r["status"] == "invalid" for r in file_results):
+        status = "invalid"
+    elif not file_results:
+        status = "unavailable"
+    else:
+        status = "passed"
+
+    archive_info: dict[str, Any] | None = None
+    if case_hint is not None:
+        arch_path = case_hint / "runtime" / "format-validation.json"
+        if arch_path.is_file():
+            pcbs = [p for p in documents if p.suffix.lower() == ".epcb2"]
+            matched = bool(pcbs and load_validation_archive(str(arch_path), str(pcbs[0])) is not None)
+            archive_info = {"present": True, "archive_matched": matched}
+
+    payload: dict[str, Any] = {
+        "mode": "offline",
+        "status": status,
+        "manifest": manifest_info,
+        "files": file_results,
+        "summary": {
+            "total_docs": len(file_results),
+            "passed_docs": sum(1 for r in file_results if r["status"] == "passed"),
+            "invalid_docs": sum(1 for r in file_results if r["status"] == "invalid"),
+            "total_records": sum(int(r.get("records", 0)) for r in file_results),
+        },
+        "note": "纯离线只读结构预检（不启动 lceda-pro）；需官方 schema 校验时传 use_cli=true。",
+    }
+    if archive_info is not None:
+        payload["validation_archive"] = archive_info
+    return _json_dumps(payload, ensure_ascii=False, indent=2), False
+
+
 TOOLS: dict[str, dict[str, Any]] = {
     "list_assertion_kinds": {
         "handler": _tool_list_assertion_kinds,
         "description": (
             "列出 AssertBoard 当前支持的断言类型；传 describe=<kind> 时返回该类断言的摘要、"
-            "参数说明、参数类型与示例。"
+            "参数说明、参数类型与示例；也可按 search / severity / prefix 筛选。"
         ),
         "inputSchema": {
             "type": "object",
@@ -665,7 +988,20 @@ TOOLS: dict[str, dict[str, Any]] = {
                 "describe": {
                     "type": "string",
                     "description": "可选。断言类型名；提供时返回该类的规格（参数说明与示例）",
-                }
+                },
+                "search": {
+                    "type": "string",
+                    "description": "可选。按名称、摘要或参数说明关键词不区分大小写筛选（不可与 describe 同用）",
+                },
+                "severity": {
+                    "type": "string",
+                    "enum": ["blocker", "major", "minor", "info"],
+                    "description": "可选。按默认严重度筛选（不可与 describe 同用）",
+                },
+                "prefix": {
+                    "type": "string",
+                    "description": "可选。按断言类型名前缀筛选，如 pcb_ / runtime_（不可与 describe 同用）",
+                },
             },
             "additionalProperties": False,
         },
@@ -921,6 +1257,46 @@ TOOLS: dict[str, dict[str, Any]] = {
                     "description": "可选：案例根目录，默认仓库的 cases/",
                 },
             },
+            "additionalProperties": False,
+        },
+    },
+    "inspect_snapshots": {
+        "handler": _tool_inspect_snapshots,
+        "description": (
+            "只读检查案例的离线器件快照（supply-snapshot.json、datasheet-snapshot.json、"
+            "spice-operating-point.json）：返回是否存在、是否合法与核心摘要，不联网、不泄露本地 PDF 路径。"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "case_dir": {"type": "string", "description": "案例目录路径"},
+                "supply_file": {"type": "string", "description": "可选：相对案例目录的供应快照路径"},
+                "datasheet_file": {"type": "string", "description": "可选：相对案例目录的数据手册快照路径"},
+                "spice_file": {"type": "string", "description": "可选：相对案例目录的 SPICE 工作点快照路径"},
+            },
+            "required": ["case_dir"],
+            "additionalProperties": False,
+        },
+    },
+    "check_project_format": {
+        "handler": _tool_check_project_format,
+        "description": (
+            "只读预检 .eprj3 工程清单与 .epcb2/.esch2/.epan2/.ecfg 源码格式。"
+            "默认离线快速校验 HEAD||DATA| JSON-pipe 结构与首行 DOCHEAD；传 use_cli=true 调用官方 format validate。"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_path": {
+                    "type": "string",
+                    "description": ".eprj3 文件路径、工程目录或含 project/ 子目录的案例目录",
+                },
+                "use_cli": {
+                    "type": "boolean",
+                    "description": "可选：是否调用本机 lceda-pro format validate（默认 false，纯离线快速预检）",
+                },
+            },
+            "required": ["project_path"],
             "additionalProperties": False,
         },
     },

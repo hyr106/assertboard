@@ -237,6 +237,11 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
         if missing_price:
             cost_note = f"；BOM 成本无法核算（缺单价：{'、'.join(missing_price[:6])}）"
         else:
+            if not math.isfinite(total_cost):
+                return _unverifiable(
+                    a,
+                    f"供应快照 {snapshot_rel}：BOM 总成本计算溢出（非有限数），拒绝误判",
+                )
             cost_note = f"；BOM 成本 {total_cost:.2f} ≤ 上限 {_fmt(float(max_total_cost))}"
             if total_cost > float(max_total_cost) + 1e-9:
                 cost_note = f"；BOM 成本 {total_cost:.2f} > 上限 {_fmt(float(max_total_cost))}"

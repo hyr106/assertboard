@@ -135,6 +135,8 @@ class TestToolsList(unittest.TestCase):
                 "suggest_assertions",
                 "check_intent_coverage",
                 "check_environment",
+                "inspect_snapshots",
+                "check_project_format",
             },
         )
 
@@ -681,7 +683,7 @@ class TestStdioSubprocess(unittest.TestCase):
         self.assertEqual([m["id"] for m in msgs], [1, 2, 3])
 
         self.assertEqual(msgs[0]["result"]["serverInfo"]["name"], "assertboard")
-        self.assertEqual(len(msgs[1]["result"]["tools"]), 13)
+        self.assertEqual(len(msgs[1]["result"]["tools"]), 15)
 
         result = msgs[2]["result"]
         self.assertFalse(result["isError"])
@@ -1036,6 +1038,89 @@ class TestToolArgumentValidation(unittest.TestCase):
             rb = call_tool("run_acceptance", {"case_dir": CASE3, "since_report": bp})
             self.assertFalse(rb["isError"], tool_text(rb))
             self.assertTrue(json.loads(tool_text(rb))["baseline_comparison"]["gate"]["passed"])
+
+
+class TestV013McpTools(unittest.TestCase):
+    def test_list_assertion_kinds_filters_and_mutual_exclusion(self):
+        res_prefix = call_tool("list_assertion_kinds", {"prefix": "pcb_", "severity": "blocker"})
+        self.assertFalse(res_prefix["isError"], tool_text(res_prefix))
+        payload = json.loads(tool_text(res_prefix))
+        self.assertGreater(payload["count"], 0)
+        self.assertEqual(payload["total"], 144)
+        self.assertTrue(all(item["kind"].startswith("pcb_") for item in payload["kinds"]))
+        self.assertTrue(all(item["severity"] == "blocker" for item in payload["kinds"]))
+
+        res_search = call_tool("list_assertion_kinds", {"search": "ngspice"})
+        self.assertFalse(res_search["isError"], tool_text(res_search))
+        sp = json.loads(tool_text(res_search))
+        self.assertTrue(any(item["kind"] == "spice_operating_point" for item in sp["kinds"]))
+
+        res_conflict = call_tool("list_assertion_kinds", {"describe": "pin_floating", "search": "pin"})
+        self.assertTrue(res_conflict["isError"])
+        self.assertIn("不能与", tool_text(res_conflict))
+
+    def test_inspect_snapshots_valid_missing_corrupt_and_traversal(self):
+        power_case = os.path.join(REPO, "cases", "power-snapshot-min")
+        before = dir_digest(power_case)
+        res = call_tool("inspect_snapshots", {"case_dir": power_case})
+        self.assertFalse(res["isError"], tool_text(res))
+        data = json.loads(tool_text(res))
+        self.assertTrue(data["supply"]["present"] and data["supply"]["valid"])
+        self.assertTrue(data["datasheet"]["present"] and data["datasheet"]["valid"])
+        self.assertTrue(data["spice"]["present"] and data["spice"]["valid"])
+        self.assertNotIn('"pdf"', tool_text(res))
+        self.assertEqual(dir_digest(power_case), before)
+
+        res_missing = call_tool("inspect_snapshots", {"case_dir": CASE1})
+        self.assertFalse(res_missing["isError"], tool_text(res_missing))
+        miss = json.loads(tool_text(res_missing))
+        self.assertFalse(miss["supply"]["present"])
+        self.assertFalse(miss["datasheet"]["present"])
+        self.assertFalse(miss["spice"]["present"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(os.path.join(tmp, "supply-snapshot.json")).write_text("{broken json", encoding="utf-8")
+            rc = call_tool("inspect_snapshots", {"case_dir": tmp})
+            self.assertFalse(rc["isError"], tool_text(rc))
+            bad = json.loads(tool_text(rc))
+            self.assertTrue(bad["supply"]["present"])
+            self.assertFalse(bad["supply"]["valid"])
+            self.assertIn("error", bad["supply"])
+
+        res_trav = call_tool("inspect_snapshots", {"case_dir": power_case, "supply_file": "../breath-led/assertions.json"})
+        self.assertTrue(res_trav["isError"])
+        self.assertIn("越界", tool_text(res_trav))
+
+    def test_check_project_format_offline_invalid_and_cli_mock(self):
+        upstream = os.path.join(REPO, "cases", "upstream-rc-filter")
+        before = dir_digest(upstream)
+        r_case = call_tool("check_project_format", {"project_path": upstream})
+        self.assertFalse(r_case["isError"], tool_text(r_case))
+        d_case = json.loads(tool_text(r_case))
+        self.assertEqual(d_case["mode"], "offline")
+        self.assertEqual(d_case["status"], "passed")
+        self.assertGreater(d_case["summary"]["total_docs"], 0)
+
+        r_proj = call_tool("check_project_format", {"project_path": os.path.join(upstream, "project")})
+        self.assertFalse(r_proj["isError"], tool_text(r_proj))
+        self.assertEqual(json.loads(tool_text(r_proj))["status"], "passed")
+        self.assertEqual(dir_digest(upstream), before)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(os.path.join(tmp, "demo.eprj3")).write_text("{}", encoding="utf-8")
+            Path(os.path.join(tmp, "bad.epcb2")).write_text("not-json-pipe\n", encoding="utf-8")
+            r_bad = call_tool("check_project_format", {"project_path": tmp})
+            self.assertFalse(r_bad["isError"], tool_text(r_bad))
+            d_bad = json.loads(tool_text(r_bad))
+            self.assertEqual(d_bad["status"], "invalid")
+            self.assertEqual(d_bad["files"][0]["problems"][0]["code"], "BAD_FRAMING")
+
+        fake_cli = {"status": "passed", "reason": "ok", "files": []}
+        with patch("assertboard.evidence.format_check.validate_project", return_value=fake_cli) as vp:
+            r_cli = call_tool("check_project_format", {"project_path": upstream, "use_cli": True})
+        self.assertFalse(r_cli["isError"], tool_text(r_cli))
+        self.assertEqual(json.loads(tool_text(r_cli))["mode"], "cli")
+        vp.assert_called_once()
 
 
 if __name__ == "__main__":

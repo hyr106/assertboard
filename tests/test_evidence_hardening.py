@@ -1,0 +1,242 @@
+"""核心工程证据模块加固测试：spice / supply / production / xlsx / topology / netlist / via_layers / track_rules。"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import tempfile
+import unittest
+import zipfile
+from types import SimpleNamespace
+
+TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(TESTS_DIR)
+SRC = os.path.join(REPO, "src")
+if SRC not in sys.path:
+    sys.path.insert(0, SRC)
+
+from assertboard.assertion import Assertion, Verdict  # noqa: E402
+from assertboard.evaluators import Context  # noqa: E402
+from assertboard.evaluators_snapshots import eval_lcsc_supply_status, eval_spice_operating_point  # noqa: E402
+from assertboard.evidence.netlist import load_netlist, parse_netlist  # noqa: E402
+from assertboard.evidence.production import inspect_gerber  # noqa: E402
+from assertboard.evidence.spice import SpiceError, parse_ngspice_text, validate_operating_point  # noqa: E402
+from assertboard.evidence.supply import SnapshotError, load_supply_snapshot, unit_price_at  # noqa: E402
+from assertboard.evidence.topology import build_topology  # noqa: E402
+from assertboard.evidence.track_rules import project_track_minima  # noqa: E402
+from assertboard.evidence.via_layers import load_via_layers  # noqa: E402
+from assertboard.evidence.xlsx_reader import read_xlsx_dicts  # noqa: E402
+
+
+def _make_xlsx(path: str, *, shared: list[str] | None = None, sheet_body: str) -> None:
+    with zipfile.ZipFile(path, "w") as zf:
+        if shared is not None:
+            si = "".join(f"<si><t>{s}</t></si>" for s in shared)
+            zf.writestr(
+                "xl/sharedStrings.xml",
+                f'<?xml version="1.0" encoding="UTF-8"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">{si}</sst>',
+            )
+        zf.writestr(
+            "xl/worksheets/sheet1.xml",
+            f'<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>{sheet_body}</sheetData></worksheet>',
+        )
+
+
+class EvidenceHardeningTest(unittest.TestCase):
+    def test_spice_rejects_nonfinite_rows_and_normalized_duplicates(self):
+        for bad_val in ("nan", "inf", "-inf", "Infinity"):
+            text = f"Node Voltage\n---- -------\nvout 3.3\nbad {bad_val}\n"
+            with self.assertRaises(SpiceError):
+                parse_ngspice_text(text)
+
+        with self.assertRaises(SpiceError):
+            validate_operating_point({"schema": 1, "nodes": {"vout": 3.3, "VOUT": 3.3}})
+        with self.assertRaises(SpiceError):
+            validate_operating_point({"schema": 1, "nodes": {"3v3": 3.3, "V(3v3)": 3.3}})
+        with self.assertRaises(SpiceError):
+            validate_operating_point({"schema": 1, "nodes": {"vout": 3.3}, "currents": {"v1": -0.1, "v1#branch": -0.1}})
+
+        with tempfile.TemporaryDirectory() as tmp:
+            sp = os.path.join(tmp, "spice-operating-point.json")
+            with open(sp, "w", encoding="utf-8") as f:
+                json.dump({"schema": 1, "nodes": {"vout": 3.3, "V(vout)": 3.3}}, f)
+            nl_path = os.path.join(tmp, "netlist.net")
+            with open(nl_path, "w", encoding="utf-8") as f:
+                json.dump(
+                    {"version": "5", "components": {"g1": {"props": {"Designator": "R1", "Supplier Part": "C1"}, "pinInfoMap": {}}}},
+                    f,
+                )
+            ctx = Context(case_dir=tmp, netlist_path=nl_path, export_dir=tmp)
+            a = Assertion(id="S1", kind="spice_operating_point", description="d", params={"checks": [{"kind": "node", "name": "vout", "min": 3.0}]})
+            res = eval_spice_operating_point(a, ctx)
+            self.assertEqual(res.verdict, Verdict.UNVERIFIABLE)
+
+    def test_supply_recursion_qty_and_cost_overflow(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            deep = os.path.join(tmp, "deep.json")
+            with open(deep, "w", encoding="utf-8") as f:
+                f.write("[" * 2000 + "]" * 2000)
+            with self.assertRaises(SnapshotError):
+                load_supply_snapshot(deep)
+
+        part = {"unit_price": 2.0, "price_tiers": [{"qty": True, "unit_price": 99.0}, {"qty": 10, "unit_price": 1.5}]}
+        self.assertIsNone(unit_price_at(part, 0))
+        self.assertIsNone(unit_price_at(part, -5))
+        self.assertIsNone(unit_price_at(part, True))
+        self.assertEqual(unit_price_at(part, 10), 1.5)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            sp = os.path.join(tmp, "supply-snapshot.json")
+            with open(sp, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "schema": 1,
+                        "parts": {
+                            "C100": {"stock": 100, "lifecycle": "active", "unit_price": 1e308},
+                        },
+                    },
+                    f,
+                )
+            nl_path = os.path.join(tmp, "netlist.net")
+            with open(nl_path, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "version": "5",
+                        "components": {
+                            "g1": {"props": {"Designator": "R1", "Supplier Part": "C100"}, "pinInfoMap": {}},
+                            "g2": {"props": {"Designator": "R2", "Supplier Part": "C100"}, "pinInfoMap": {}},
+                        },
+                    },
+                    f,
+                )
+            ctx = Context(case_dir=tmp, netlist_path=nl_path, export_dir=tmp)
+            a = Assertion(id="P1", kind="lcsc_supply_status", description="d", params={"max_total_cost": 100.0})
+            res = eval_lcsc_supply_status(a, ctx)
+            self.assertEqual(res.verdict, Verdict.UNVERIFIABLE)
+            self.assertIn("溢出", res.note)
+
+    def test_gerber_corrupt_zip_and_xlsx_edge_cases(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bad_zip = os.path.join(tmp, "bad.zip")
+            with open(bad_zip, "wb") as f:
+                f.write(b"PK\x03\x04truncated-corrupt-header")
+            info = inspect_gerber(bad_zip)
+            self.assertFalse(info.magic_ok)
+            self.assertEqual(info.entry_count, 0)
+
+            xp = os.path.join(tmp, "edge.xlsx")
+            body = (
+                '<row r="1">'
+                '<c t="inlineStr"><is><t>Designator</t></is></c>'
+                '<c t="s"><v>0</v></c>'
+                '<c t="s"><v>0</v></c>'
+                '</row>'
+                '<row r="2">'
+                '<c t="inlineStr"><is><t>R1</t></is></c>'
+                '<c t="s"><v>99</v></c>'
+                '<c><v>10</v></c>'
+                '</row>'
+                '<row r="3"><c t="inlineStr"><is><t> </t></is></c></row>'
+            )
+            _make_xlsx(xp, shared=["Value"], sheet_body=body)
+            rows = read_xlsx_dicts(xp)
+            self.assertEqual(rows, [{"Designator": "R1", "Value": ""}])
+
+            xp_col = os.path.join(tmp, "badcol.xlsx")
+            _make_xlsx(xp_col, sheet_body='<row r="1"><c r="XFE1"><v>1</v></c></row>')
+            with self.assertRaises(ValueError):
+                read_xlsx_dicts(xp_col)
+
+    def test_topology_and_netlist_malformed_guards(self):
+        nl = parse_netlist(
+            {
+                "version": "5",
+                "components": {
+                    "u1": {
+                        "props": {"Designator": "U1"},
+                        "pinInfoMap": {
+                            "1": {"number": "1", "net": "VCC"},
+                            "2": {"number": "2", "net": "GND"},
+                            "3": {"number": "3", "net": "GND"},
+                        },
+                    },
+                    "r1": {
+                        "props": {"Designator": "R1"},
+                        "pinInfoMap": {
+                            "1": {"number": "1", "net": "SIG"},
+                            "2": {"number": "2", "net": "SIG"},
+                        },
+                    },
+                    "r2": {
+                        "props": {"Designator": "R2"},
+                        "pinInfoMap": {
+                            "1": {"number": "1", "net": "SIG"},
+                            "2": {"number": "2", "net": ""},
+                        },
+                    },
+                    "r3": {
+                        "props": {"Designator": "R3"},
+                        "pinInfoMap": {
+                            "1": {"number": "1", "net": "SIG"},
+                            "2": {"number": "2", "net": "GND"},
+                        },
+                    },
+                },
+            }
+        )
+        topo = build_topology(nl)
+        self.assertEqual([e.designator for e in topo.edges], ["R3"])
+        self.assertIn("U1", topo.untraversable)
+        self.assertEqual(topo.shorted, ["R1"])
+        self.assertIn("R2", topo.untraversable)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = os.path.join(tmp, "bad.net")
+            with open(bad, "w", encoding="utf-8") as f:
+                f.write("{broken")
+            with self.assertRaises(ValueError):
+                load_netlist(bad)
+
+    def test_via_layers_and_track_rules_ambiguity_guards(self):
+        board_ok = SimpleNamespace(
+            copper_layer_ids={1, 15, 16, 2},
+            inner_copper_order=(15, 16),
+            parse_stats=SimpleNamespace(bad_records=0),
+            rules={
+                "BLIND:B1": {
+                    "ruleContext": {
+                        "blinds": {"content": [{"name": "L1_L2", "staLayerId": 1, "endLayerId": 15}]}
+                    }
+                }
+            },
+        )
+        vl = load_via_layers(board_ok)
+        via = SimpleNamespace(via_type="BLIND", rule_name="L1_L2", unused_inner_layers=[])
+        self.assertEqual(vl.drill_span(via), (1, 15))
+        self.assertEqual(vl.contact_layers(via), {1, 15})
+        via_masked = SimpleNamespace(via_type="BLIND", rule_name="L1_L2", unused_inner_layers=[15])
+        self.assertEqual(vl.contact_layers(via_masked), {1})
+
+        board_bad_rule = SimpleNamespace(
+            copper_layer_ids={1, 15, 16, 2},
+            inner_copper_order=(15, 16),
+            parse_stats=SimpleNamespace(bad_records=0),
+            rules={"BLIND:BAD": "not-a-dict"},
+        )
+        self.assertEqual(load_via_layers(board_bad_rule).blind_rules, {})
+
+        board_track_amb = SimpleNamespace(
+            copper_layer_ids={1, 2},
+            parse_stats=SimpleNamespace(bad_records=0),
+            rule_selectors=[{"ruleKeyValue": {"TRACK": "custom"}}],
+            rules={},
+            tracks=[],
+        )
+        _name, minima, reason = project_track_minima(board_track_amb)
+        self.assertEqual(minima, {})
+        self.assertIn("TRACK", reason)
+
+
+if __name__ == "__main__":
+    unittest.main()

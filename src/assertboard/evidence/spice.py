@@ -44,6 +44,10 @@ _SIM_RE = re.compile(r"^\*\*\s*(ngspice-[0-9A-Za-z_.+-]+)", re.I | re.M)
 _NODE_LINE_RE = re.compile(
     r"^\s*((?:[Vv]\([^()\s]+\))|(?:[A-Za-z0-9_][\w.:\-\[\]#/$]*))\s+([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*$"
 )
+_NONFINITE_LINE_RE = re.compile(
+    r"^\s*((?:[Vv]\([^()\s]+\))|(?:[A-Za-z0-9_][\w.:\-\[\]#/$]*))\s+([-+]?(?:nan|inf|infinity))\s*$",
+    re.I,
+)
 _V_WRAP_RE = re.compile(r"^[Vv]\(([^()\s]+)\)$")
 
 
@@ -68,12 +72,26 @@ def _validate_map(name: str, value: Any, *, required: bool) -> dict:
     if not isinstance(value, dict):
         raise SpiceError(f"{name} 必须是对象（名称 → 数值），实际为 {type(value).__name__}")
     out: dict = {}
+    seen_norm: dict[str, str] = {}
     for key, num in value.items():
         if not isinstance(key, str) or not key.strip():
             raise SpiceError(f"{name} 的名称键必须是非空字符串")
         if not _finite_number(num):
             raise SpiceError(f"{name}[{key}] 必须是有限数值（V 或 A），实际为 {num!r}")
-        out[key.strip()] = float(num)
+        stripped = key.strip()
+        if name == "nodes":
+            norm = _norm_node_name(stripped).lower()
+        elif name == "currents":
+            low = stripped.lower()
+            norm = low[:-7] if low.endswith("#branch") else low
+        else:
+            norm = stripped.lower()
+        if norm in seen_norm:
+            raise SpiceError(
+                f"{name} 存在归一后重复的键: {seen_norm[norm]!r} 与 {stripped!r}"
+            )
+        seen_norm[norm] = stripped
+        out[stripped] = float(num)
     if required and not out:
         raise SpiceError(f"{name} 不能为空对象（没有任何可核对的工作点结果）")
     return out
@@ -132,6 +150,8 @@ def parse_ngspice_text(text: str) -> dict:
             continue
         if not mode or _DASH_RE.match(line):
             continue
+        if _NONFINITE_LINE_RE.match(line):
+            raise SpiceError(f"非有限数值: {line.strip()}")
         m = _NODE_LINE_RE.match(line)
         if not m:
             # 遇到任何非「名称+数值」行都结束当前表，防止串入器件模型参数
