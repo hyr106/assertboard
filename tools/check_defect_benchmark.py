@@ -33,6 +33,7 @@ def current_defect_totals() -> dict[str, int]:
         "schematic-blocks-min": [inject.SCHEMATIC_BLOCKS_DEFECTS],
         "six-layer-hs": [inject.SIX_LAYER_DEFECTS],
         "smt-fiducial-min": [inject.SMT_FIDUCIAL_DEFECTS],
+        "upstream-rc-filter": [inject.UPSTREAM_RC_DEFECTS],
     }
     out: dict[str, int] = {}
     for case, groups in lists.items():

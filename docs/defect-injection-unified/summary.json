@@ -16,16 +16,17 @@
     "qfn-fanout-min",
     "schematic-blocks-min",
     "six-layer-hs",
-    "smt-fiducial-min"
+    "smt-fiducial-min",
+    "upstream-rc-filter"
   ],
   "summary": {
-    "case_count": 16,
-    "variants_total": 160,
-    "injected_defects": 144,
-    "detected": 144,
+    "case_count": 17,
+    "variants_total": 169,
+    "injected_defects": 152,
+    "detected": 152,
     "detection_rate": 1.0,
-    "expected_checks": 168,
-    "expected_hits": 168,
+    "expected_checks": 176,
+    "expected_hits": 176,
     "expected_hit_rate": 1.0,
     "unverifiable_expected_checks": 0,
     "missed_defects": [],
@@ -208,6 +209,17 @@
       "undetected": [],
       "false_alarm_in_control": [],
       "control_defect_id": "FD00"
+    },
+    {
+      "case": "upstream-rc-filter",
+      "defects_total": 8,
+      "detected": 8,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 8,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "UR00"
     }
   ],
   "cases": [
@@ -4331,6 +4343,218 @@
           "error": ""
         }
       ]
+    },
+    {
+      "case": "upstream-rc-filter",
+      "defects_total": 8,
+      "detected": 8,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 8,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "UR00",
+      "results": [
+        {
+          "case": "upstream-rc-filter",
+          "defect_id": "UR00",
+          "name": "对照组（未改动）",
+          "layer": "control",
+          "expected": [],
+          "expected_kinds": [],
+          "hit": [],
+          "missed": [],
+          "new_fail_ids": [],
+          "collateral": [],
+          "detected": false,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "upstream-rc-filter",
+          "defect_id": "UR01",
+          "name": "R1.2 脱离 OUT 网络（断路）",
+          "layer": "netlist",
+          "expected": [
+            "RC-1"
+          ],
+          "expected_kinds": [
+            "net_connectivity"
+          ],
+          "hit": [
+            "RC-1"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "RC-1"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "upstream-rc-filter",
+          "defect_id": "UR02",
+          "name": "板框尺寸超差（runtime pcbInfo 984×787 → 1500×787 mil）",
+          "layer": "runtime",
+          "expected": [
+            "RC-4"
+          ],
+          "expected_kinds": [
+            "runtime_board_size"
+          ],
+          "hit": [
+            "RC-4"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "RC-4"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "upstream-rc-filter",
+          "defect_id": "UR03",
+          "name": "铜层数不符（runtime 2 层 → 一致的 4 层叠层）",
+          "layer": "runtime",
+          "expected": [
+            "RC-5"
+          ],
+          "expected_kinds": [
+            "pcb_stackup"
+          ],
+          "hit": [
+            "RC-5"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "RC-5"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "upstream-rc-filter",
+          "defect_id": "UR04",
+          "name": "原理图与 PCB 网表不同源（pinDiffCount=1）",
+          "layer": "runtime",
+          "expected": [
+            "RC-6"
+          ],
+          "expected_kinds": [
+            "netlist_source_consistency"
+          ],
+          "hit": [
+            "RC-6"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "RC-6"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "upstream-rc-filter",
+          "defect_id": "UR05",
+          "name": "存在未布线网络（runtime 未布线 0 → 1）",
+          "layer": "runtime",
+          "expected": [
+            "RC-7"
+          ],
+          "expected_kinds": [
+            "nets_all_routed"
+          ],
+          "hit": [
+            "RC-7"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "RC-7"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "upstream-rc-filter",
+          "defect_id": "UR06",
+          "name": "叠层总厚超标（runtime 62.994 → 95.0 mil ≈ 2.41mm）",
+          "layer": "runtime",
+          "expected": [
+            "X-UP-3"
+          ],
+          "expected_kinds": [
+            "pcb_stackup_thickness"
+          ],
+          "hit": [
+            "X-UP-3"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-UP-3"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "upstream-rc-filter",
+          "defect_id": "UR07",
+          "name": "原理图 BOM 数量与器件数不一致（3 → 2）",
+          "layer": "runtime",
+          "expected": [
+            "X-UP-4"
+          ],
+          "expected_kinds": [
+            "bom_quantity_matches_components"
+          ],
+          "hit": [
+            "X-UP-4"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-UP-4"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "upstream-rc-filter",
+          "defect_id": "UR08",
+          "name": "Gerber 导出文件为空（size=0）",
+          "layer": "runtime",
+          "expected": [
+            "X-UP-6"
+          ],
+          "expected_kinds": [
+            "manufacture_files_nonempty"
+          ],
+          "hit": [
+            "X-UP-6"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-UP-6"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        }
+      ]
     }
   ],
   "kinds": [
@@ -4390,6 +4614,17 @@
       "defects": [
         "D11",
         "F12"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "bom_quantity_matches_components",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "UR07"
       ],
       "hit_rate": 1.0
     },
@@ -4693,6 +4928,17 @@
       "hit_rate": 1.0
     },
     {
+      "kind": "manufacture_files_nonempty",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "UR08"
+      ],
+      "hit_rate": 1.0
+    },
+    {
       "kind": "mosfet_gate_drive_network",
       "expected_checks": 1,
       "hit": 1,
@@ -4705,8 +4951,8 @@
     },
     {
       "kind": "net_connectivity",
-      "expected_checks": 6,
-      "hit": 6,
+      "expected_checks": 7,
+      "hit": 7,
       "missed_checks": [],
       "unverifiable_checks": [],
       "defects": [
@@ -4715,7 +4961,8 @@
         "E02",
         "F01",
         "F02",
-        "F03"
+        "F03",
+        "UR01"
       ],
       "hit_rate": 1.0
     },
@@ -4766,6 +5013,28 @@
       "defects": [
         "G03",
         "G21"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "netlist_source_consistency",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "UR04"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "nets_all_routed",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "UR05"
       ],
       "hit_rate": 1.0
     },
@@ -5150,6 +5419,28 @@
       "hit_rate": 1.0
     },
     {
+      "kind": "pcb_stackup",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "UR03"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_stackup_thickness",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "UR06"
+      ],
+      "hit_rate": 1.0
+    },
+    {
       "kind": "pcb_testpoint_coverage",
       "expected_checks": 1,
       "hit": 1,
@@ -5322,6 +5613,17 @@
       "unverifiable_checks": [],
       "defects": [
         "S06"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "runtime_board_size",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "UR02"
       ],
       "hit_rate": 1.0
     },

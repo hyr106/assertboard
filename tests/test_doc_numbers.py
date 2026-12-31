@@ -1016,6 +1016,20 @@ class TestDocNumbers(unittest.TestCase):
         self.assertNotIn("旧内容", updated)
         self.assertIsNone(self.mod.update_readme_block("没有标记块", "x"))
 
+    def test_update_compliance_table_preserves_trailing_newline(self):
+        baseline = self._baseline()
+        text = (
+            "前置\n\n"
+            "| 案例 | 条数 | PASS | FAIL | UNVERIFIABLE |\n"
+            "|---|---|---|---|---|\n"
+            "| old | 1 | 1 | 0 | 0 |\n"
+            "\n"
+            "> FAIL 不是缺陷：保留空白行\n"
+        )
+        updated = self.mod.update_compliance_table(text, baseline)
+        self.assertIn("| demo | 1 | 1 | 0 | 0 |\n\n> FAIL 不是缺陷：保留空白行\n", updated)
+        self.assertNotIn("|> FAIL", updated)
+
 
 if __name__ == "__main__":
     unittest.main()

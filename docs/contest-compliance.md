@@ -12,7 +12,7 @@ python tools/check_submission.py            # 全量：文件/README/验收表/p
 python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都跑这一档）
 ```
 
-2026-12-31 本机复核：静态 **25/25**、全量 **44/44** 全部通过（含 CI 工作流 YAML 合法性与文档数字与现行基线一致；全量测试 1823 项全绿）。其中案例实跑输出：
+2026-12-31 本机复核：静态 **25/25**、全量 **44/44** 全部通过（含 CI 工作流 YAML 合法性与文档数字与现行基线一致；全量测试 1833 项全绿）。其中案例实跑输出：
 
 | 案例 | 条数 | PASS | FAIL | UNVERIFIABLE |
 |---|---|---|---|---|
@@ -34,7 +34,9 @@ python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都�
 | schematic-blocks-min | 19 | 19 | 0 | 0 |
 | six-layer-hs | 26 | 26 | 0 | 0 |
 | smt-fiducial-min | 2 | 2 | 0 | 0 |
-| upstream-rc-filter | 15 | 12 | 3 | 0 |> FAIL 不是缺陷：`breath-led` 的 9 条 FAIL 是仓库刻意保留的真实设计缺陷（U2 缺 RB、VCC 无供电来源等），
+| upstream-rc-filter | 15 | 12 | 3 | 0 |
+
+> FAIL 不是缺陷：`breath-led` 的 9 条 FAIL 是仓库刻意保留的真实设计缺陷（U2 缺 RB、VCC 无供电来源等），
 > `prompt-badge-4layer` / `upstream-rc-filter` 是外部工程的真实问题，用于证明「工具能检出问题」。
 
 ## 二、规则逐条对照
@@ -80,14 +82,11 @@ python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都�
 
 ## 三、提交前必须处理（按优先级）
 
-1. **把本地未提交改动提交并推送**（当前 `main` 与 `origin/main` 同步，但工作区有未提交内容）：
-   - `src/assertboard/evidence/pcb.py`：LAYER 记录 `layerId` 缺失时的回退解析、SMD 焊盘极小占位孔径归零；
-   - `src/assertboard/evidence/runtime.py`：多图页原理图取网表的续页逻辑；
-   - `cases/official-6layer-esp32p4/`：**已补齐**（`intent.md` + 15 条断言，12 PASS / 1 FAIL / 2 UNVERIFIABLE），
-     成为第 9 个可运行案例；配套新增 `params.pcb_name` / `params.sch_name` 以支持多板 / 多原理图工程。
-   - 本轮工程加固（`docs/engineering-hardening-20261210.md`）：去重、闭包修复、PCB 诊断、ruff 门禁。
-2. **最终版演示视频**：现发布的是 v1 阶段版本，未覆盖 140 类断言、6/8 层高速板、交互式 HTML 报告、
-   `handoff`/`watch` 门禁与 MCP。按「完成情况（已实现功能、现有限制、复现方法）」重录或补一条终版。
+1. **已完成（2026-12-10 起持续提交）**：`pcb.py` LAYER/SMD 兼容、`runtime.py` 多图页续页、`cases/official-6layer-esp32p4`（15 条断言 = 12 PASS / 1 FAIL / 2 UNVERIFIABLE，支持多板/多原理图 `pcb_name`/`sch_name`）与工程加固均已合入 `main` 并推送 GitHub。
+2. **最终版演示视频**：现发布的是 v1 阶段版本，未覆盖 144 类断言、6/8 层高速板、交互式 HTML 报告、
+   `handoff`/`watch` 门禁、MCP 与 3 分钟离线体验包。按「完成情况（已实现功能、现有限制、复现方法）」重录或补一条终版。
+   - **配套社媒活动提醒（2027-01-15 截止）**：「全民传播有礼」要求 ≥60s 实操视频并提交链接。
+   - **阶段 4 多厂商兼容性验证（2027-02-01 起）**：按 [`docs/stage4-compat-plan.md`](stage4-compat-plan.md) 与 `tools/run_stage4_compat.py` 执行 49 类补齐与 16 厂商同版本 × 同样例核验。
 3. **视频简介/标题点选官方话题**：`#嘉立创EDAAI生态热身赛`（**`AI` 前无空格**，输入时点击平台提示的官方可跳转话题；README 已同时保留无空格与带空格写法）。
 4. **API key 轮换**：真实运行用过的两把 key 曾出现在对话记录中，赛后轮换（README 第八节第 12 项）。
 5. **人工核对基线**：14 份盲评表单仍待真人填写；未填就如实标注「人工项暂无实测」，不要写成已完成。
@@ -97,7 +96,7 @@ python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都�
 | 能力 | 一句话证据 |
 |---|---|
 | 真盲审而非自证 | 5 厂商全量复核案例 1+5 全部 74/74 条断言（370 次真实调用、0 失败、0 引擎翻转）；2026-12-17 再完成 `dfm-prod-min` 54 条 + `ldo-3v3-min` `D1-11` 盲审（55 条 × 5 = 275 次真实调用，0 失败/不完整，40 一致 / 15 分歧全部升级人工）；分歧只升级不改判 |
-| 缺陷注入标尺 | 16 组统一基准 **144/144 非对照缺陷检出、预期断言 168/168 命中、0 次 UNVERIFIABLE、0 误报**（双层/六层/八层/最小板/DFM/I2C/共享地址/离线快照/多模块原理图/7 个几何与矩阵夹具）；`DEFECT_BENCHMARK_GUARD: PASS` |
+| 缺陷注入标尺 | 17 组统一基准 **152/152 非对照缺陷检出、预期断言 176/176 命中、0 次 UNVERIFIABLE、0 误报**（覆盖全部 17 个含本地文件案例：双层/六层/八层/最小板/DFM/I2C/共享地址/离线快照/多模块原理图/7 个几何与矩阵夹具/上游 RC 低通）；`DEFECT_BENCHMARK_GUARD: PASS` |
 | 判定不臆造 | 证据缺失一律 `UNVERIFIABLE`；网表损坏时依赖网表的断言降级 `ERROR`，不误报成板子缺陷 |
 | 现场取证 | `lceda-pro 4.1.128` 下 8 步原始 CLI JSON 逐条落盘，`gate.json` 双向索引 |
 | 可复现 | 零运行期依赖；`tools/check_submission.py` 一条命令跑完 19 个案例 |

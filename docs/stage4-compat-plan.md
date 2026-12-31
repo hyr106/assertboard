@@ -66,3 +66,11 @@ python -m assertboard crosscheck cases/i2c-pullup-min \
   --json .verify/compat/<目标厂商>.json \
   --record docs/crosscheck-runs/compat-2027-02/<目标厂商>.record.json
 ```
+
+### 一键计划预览 / 核验脚本（零 API 调用）
+
+```bash
+python tools/run_stage4_compat.py --mode topup --dry-run
+python tools/run_stage4_compat.py --mode compat --providers ollama,deepseek --dry-run
+python tools/run_stage4_compat.py --mode verify-compat --records-dir docs/crosscheck-runs/compat-2027-02
+```

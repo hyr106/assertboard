@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0] - 2026-12-31
+
+- **统一缺陷注入基准扩面至 17 案例 / 152 缺陷（覆盖全部 17 个含本地文件案例，100% 检出、0 误报）**：新增 `upstream-rc-filter` 缺陷池（`UR00` 对照 + `UR01` 网表断路 + `UR02–UR08` 模拟运行时异常读数：`UR03` 同步追加 Inner1/Inner2 铜层明细以满足叠层自洽校验）；`DEFECT_BENCHMARK_GUARD: PASS (cases=17, injected=152, detected=152, expected=176/176, unv=0, false_alarm_cases=0)`。
+- **阶段 4 49 类补齐与 16 厂商同版本 × 同样例受控执行器**：新增零依赖 `tools/run_stage4_compat.py`（默认 `--dry-run` 零 API 调用，`--execute` 受 `2027-02-01` 日期硬门禁保护并支持 `--allow-early`/`--budget-cap`/`--resume`/`--auto-configured`，绝不泄露密钥；`--mode verify-compat` 校验 `mode=live`、`blind=true`、基准 `assertions_sha256`/`digest_sha256` 一致性并严格按厂商去重只计 1 次）；新增 8 项离线单测 `tests/test_run_stage4_compat.py` 并在 `ci.yml` 新增 dry-run 冒烟检查。
+- **修复 `tools/sync_doc_numbers.py` 合规表尾换行吞没 bug**：收紧 `_CASE_TABLE_RE` 不再吞掉末行 `\n` 并恢复 `docs/contest-compliance.md` 表格与引用块之间的空行；新增回归测试 `test_update_compliance_table_preserves_trailing_newline`。
+- **现行赛事交付文档对齐**：刷新 `docs/contest-compliance.md`、`docs/submission-intro.md`、`docs/goal-alignment.md`、`docs/optimization-plan-2027-02-10.md`、`docs/ci-gate.md`、`docs/try-it-task-card.md`、`README.md` 与 `README.en.md`（保留历史快照不动）；`reusable-gate.yml` 固定 `@v0.12.0`。
+
 ## [0.11.0] - 2026-12-31
 
 - **统一缺陷注入基准扩面至 16 案例 / 144 缺陷（100% 检出、0 误报）**：新增 `crystal-guard-min`、`diff-pair-min`、`hv-creepage-min`、`led-matrix-min`、`mounting-holes-m3`、`qfn-fanout-min`、`smt-fiducial-min` 7 个最小夹具缺陷池（各 1 对照 + 2 手术级缺陷，共 +14 缺陷；其中 `DP01`/`LM01`/`LM02` 如实标注为修改变体副本 `runtime/evidence.json` 模拟异常运行时读数）；`DEFECT_BENCHMARK_GUARD: PASS (cases=16, injected=144, detected=144, expected=168/168, unv=0, false_alarm_cases=0)`。

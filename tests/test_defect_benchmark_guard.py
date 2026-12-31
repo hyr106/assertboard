@@ -29,8 +29,9 @@ class DefectBenchmarkGuardTest(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("DEFECT_BENCHMARK_GUARD: PASS", proc.stdout)
-        self.assertIn("injected=144", proc.stdout)
-        self.assertIn("expected=168/168", proc.stdout)
+        self.assertIn("cases=17", proc.stdout)
+        self.assertIn("injected=152", proc.stdout)
+        self.assertIn("expected=176/176", proc.stdout)
 
     def test_fixture_cases_dispatch_defect_pools(self):
         from assertboard import inject
@@ -71,6 +72,21 @@ class DefectBenchmarkGuardTest(unittest.TestCase):
         self.assertIs(inject.defects_for("cases/power-snapshot-min"), inject.POWER_SNAPSHOT_DEFECTS)
         with tempfile.TemporaryDirectory() as td:
             study = inject.run_study(os.path.join(REPO, "cases", "power-snapshot-min"), td)
+        s = study["summary"]
+        self.assertEqual(s["injected"], 8)
+        self.assertEqual(s["detected"], 8)
+        self.assertEqual(s["missed"], [])
+        self.assertEqual(s["undetected"], [])
+        self.assertEqual(s["false_alarm_in_control"], [])
+
+    def test_upstream_rc_defects_dispatch_and_detect_all(self):
+        import tempfile
+
+        from assertboard import inject
+
+        self.assertIs(inject.defects_for("cases/upstream-rc-filter"), inject.UPSTREAM_RC_DEFECTS)
+        with tempfile.TemporaryDirectory() as td:
+            study = inject.run_study(os.path.join(REPO, "cases", "upstream-rc-filter"), td)
         s = study["summary"]
         self.assertEqual(s["injected"], 8)
         self.assertEqual(s["detected"], 8)

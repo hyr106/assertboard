@@ -2,7 +2,7 @@
 
 > 依据：项目立项书「场景与痛点 / 核心功能 / EDA 接入方案 / 预期交付与验证」四节。
 > 原则：只写仓库里能点开核对的证据；未做到的写「差距」，不写成「已实现」。
-> 2026-12-18 复核：全量测试 **1823 项全绿**，`python tools/check_submission.py` 静态 **25/25**、全量 **44/44**；断言规格可用 `assertboard kinds --json` / `--describe <kind>`（MCP 同名工具带 `describe` 参数）查询。
+> 2026-12-31 复核：全量测试 **1833 项全绿**，`python tools/check_submission.py` 静态 **25/25**、全量 **44/44**；断言规格可用 `assertboard kinds --json` / `--describe <kind>`（MCP 同名工具带 `describe` 参数）查询。
 
 ## 一、逐条对照
 
@@ -10,8 +10,8 @@
 
 | 目标 | 现状 | 证据 | 判定 |
 |---|---|---|---|
-| ERC/DRC 查不出「与设计意图不符」 | 案例 1 在 ERC 0 error / DRC 0 项错误下被拦下 9 条真实违反 | `cases/breath-led`（53 条 = 37 PASS / 9 FAIL / 7 UNVERIFIABLE；`B1-27` 自 2026-12-16 起为 UNVERIFIABLE） | ✅ |
-| 把验收变成可判定、可复核、可定位的断言 | 140 类断言 + 双坐标系定位 + 证据文本 | `assertboard kinds`；`enrich_location` | ✅ |
+| ERC/DRC 查不出「与设计意图不符」 | 案例 1 在 ERC 0 error / DRC 0 项错误下被拦下 9 条真实违反 | `cases/breath-led`（59 条 = 43 PASS / 9 FAIL / 7 UNVERIFIABLE；`B1-27` 自 2026-12-16 起为 UNVERIFIABLE） | ✅ |
+| 把验收变成可判定、可复核、可定位的断言 | 144 类断言 + 双坐标系定位 + 证据文本 | `assertboard kinds`；`enrich_location` | ✅ |
 
 ### 2. 核心功能
 
@@ -35,7 +35,7 @@
 | `doctor` → `open --path` → `invoke` → `session close --destroy` | 全部落在 `runtime.py`，会话即用即销、工程在副本上打开 | `evidence/runtime.py:967`、`:1153` | ✅ |
 | `eda.sch_*` / `pcb_*` / `lib_*` / `dmt_*` 取证 | 8 页原理图 / 2 块 PCB / 53 颗器件库的现场证据 | `cases/official-6layer-esp32p4/runtime/evidence.json` | ✅ |
 | `doc api` / `doc format` 查签名与规范 | **代码里没有调用**；这是开发期人工核对方式，不是工具链路的一部分 | 全仓 grep 无 `doc api` 调用 | ⚠️ 措辞需改为「开发期用官方文档核对」 |
-| 官方 `format validate` 交叉验证 | 实现为第 27 类断言；本机 28 项测试需 `lceda-pro` 在 PATH | `evidence/format_check.py`、`tests/test_format_crosscheck.py` | ✅（本机跳过 3 项） |
+| 官方 `format validate` 交叉验证 | 实现为第 27 类断言；本机 40 项测试需 `lceda-pro` 在 PATH | `evidence/format_check.py`、`tests/test_format_crosscheck.py` | ✅（本机跳过 3 项） |
 | 等待屏障 / 每步 JSON 落盘 | `waitForReady` / `waitForAllDocsConsistent` / `waitForPersistReady`；`runtime/steps/*.json` | `evidence/runtime.py`、`cases/*/runtime/steps/` | ✅ |
 | DFM（`IPCB_DfmCheckOptions/Result`） | **未实现判定**，仅可用性探测；个人版不可用 | 同上 | ❌ 需从目标里删掉或标为「视构建而定」 |
 
@@ -48,7 +48,7 @@
 | 演示视频 | v1 阶段版已发布；**最终版未录** | `README.md` 赛事要求表 | ⚠️ 待补 |
 | （a）官方四层板对齐公开检查清单 | 21 条断言覆盖板尺寸/叠层/DRC/ERC/器件重叠/网表同源/LED 矩阵/立创编号/重新选型/生产文件 | `cases/prompt-badge-4layer/assertions.json` | ✅ 覆盖 |
 | 官方四层板全部通过？ | **否**：17 PASS / **2 FAIL** / 2 UNVERIFIABLE（严格口径；`PB-21` 自 2026-12-16 起为 UNVERIFIABLE） | 见下方「如实结论」 | ⚠️ 表述需如实 |
-| （b）注入缺陷全部检出、对照零误报 | 7 组统一基准 **105/105（100%）**，预期断言 126/126 命中、0 次预期 UNVERIFIABLE，对照组 0 误报 | `docs/defect-injection-unified/summary.json` | ✅ |
+| （b）注入缺陷全部检出、对照零误报 | 17 组统一基准 **152/152（100%）**，预期断言 176/176 命中、0 次预期 UNVERIFIABLE，对照组 0 误报 | `docs/defect-injection-unified/summary.json` | ✅ |
 | （b）与「单模型自查」基线对比 | 已做：`deepseek-chat` 10/13、`gpt-6.2-astra` 12/13，引擎 13/13 | `docs/baselines/single-model/` | ✅ |
 | （b）与「人工核对」基线对比 | **未完成**：14 份盲评表单 0 份填写，评分器就绪 | `docs/baselines/manual-pack/`、`README.md` 第 6 项 | ❌ 缺口 |
 | （c）用 easyeda-agent 现场生成并零人工验收 | 已做：RC 低通案例 8 条断言 5 PASS / 3 FAIL | `docs/upstream-agent/` | ✅ |
@@ -95,7 +95,7 @@
 ## 三、按立项目标，当前最该补的三件事
 
 1. **人工核对基线**（目标 4(b) 明确要求）：14 份盲评表单需要真人填写；未填前只能标注「未完成」。
-2. **最终版演示视频**（目标 4 交付物）：现有 v1 未覆盖 140 类断言、6/8 层板、HTML 报告与门禁。
+2. **最终版演示视频**（目标 4 交付物）：现有 v1 未覆盖 144 类断言、6/8 层板、HTML 报告与门禁。
 3. ~~补完 `cases/official-6layer-esp32p4`~~ **已完成（2026-12-10）**：15 条断言 = 12 PASS / 1 FAIL / 2 UNVERIFIABLE（`P6-14` 自 2026-12-16 起为 UNVERIFIABLE）；
    独立复核出作者「首板一把过」之外的 DRC 网表不一致，并新增 `pcb_name` / `sch_name` 定向参数支持多板工程。
 
@@ -103,6 +103,6 @@
 
 ```bash
 PYTHONPATH=src python -m assertboard run cases/breath-led            # 9 条真实违反
-PYTHONPATH=src python -m assertboard run cases/prompt-badge-4layer   # 18/2/1
-python tools/check_submission.py                                     # 31/31
+PYTHONPATH=src python -m assertboard run cases/prompt-badge-4layer   # 17/2/2
+python tools/check_submission.py                                     # 44/44
 ```

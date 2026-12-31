@@ -2453,6 +2453,7 @@ LED_MATRIX_CASE = "led-matrix-min"
 MOUNTING_HOLES_CASE = "mounting-holes-m3"
 QFN_FANOUT_CASE = "qfn-fanout-min"
 SMT_FIDUCIAL_CASE = "smt-fiducial-min"
+UPSTREAM_RC_CASE = "upstream-rc-filter"
 
 
 def _append_fixture_pcb_line(path: str, record_id: str, net: str, layer_id: int, x1: float, y1: float, x2: float, y2: float, width: float) -> None:
@@ -2807,6 +2808,195 @@ SMT_FIDUCIAL_DEFECTS: list[Defect] = [
 ]
 
 
+def _ur_break_r1_pin2(case_dir: str) -> None:
+    def _mut(d: dict) -> None:
+        _comp(d, "R1")["pinInfoMap"]["2"]["net"] = "OPEN_OUT"
+
+    _edit_netlist(os.path.join(case_dir, "export", "schematic-netlist.net"), _mut)
+
+
+def _ur_replace_pcb_info(case_dir: str, old: str, new: str) -> None:
+    def _mut(d: dict) -> None:
+        text = d["production"]["board"]["pcbInfoText"]
+        if old not in text:
+            raise InjectionError(f"pcbInfoText 未找到目标片段: {old}")
+        d["production"]["board"]["pcbInfoText"] = text.replace(old, new, 1)
+
+    _edit_json_file(os.path.join(case_dir, "runtime", "evidence.json"), _mut)
+
+
+def _ur_verify_pcb_info_contains(case_dir: str, needle: str) -> bool:
+    try:
+        with open(os.path.join(case_dir, "runtime", "evidence.json"), encoding="utf-8-sig") as f:
+            d = json.load(f)
+        return needle in d["production"]["board"]["pcbInfoText"]
+    except (OSError, KeyError, TypeError, ValueError, RecursionError):
+        return False
+
+
+def _ur_set_copper_layers(case_dir: str, layers: int) -> None:
+    def _mut(d: dict) -> None:
+        pcb0 = d["pcb"]["pcbs"][0]
+        pcb0["copperLayerCount"] = layers
+        if layers == 4:
+            st_layers = pcb0["stackup"]["layers"]
+            st_layers.extend([
+                {
+                    "layerId": 15,
+                    "layerName": "Inner1",
+                    "layerType": "SIGNAL",
+                    "kind": "copper",
+                    "material": None,
+                    "thickness": 1.379,
+                    "permittivity": 0,
+                    "lossTangent": 0,
+                    "isKeepIsland": True,
+                    "zIndex": 2000,
+                },
+                {
+                    "layerId": 16,
+                    "layerName": "Inner2",
+                    "layerType": "SIGNAL",
+                    "kind": "copper",
+                    "material": None,
+                    "thickness": 1.379,
+                    "permittivity": 0,
+                    "lossTangent": 0,
+                    "isKeepIsland": True,
+                    "zIndex": 3000,
+                },
+            ])
+
+    _edit_json_file(os.path.join(case_dir, "runtime", "evidence.json"), _mut)
+
+
+def _ur_inject_pin_diff(case_dir: str) -> None:
+    def _mut(d: dict) -> None:
+        d["production"]["diff"]["pinDiffCount"] = 1
+        d["production"]["diff"]["pinDiffs"] = [
+            {"designator": "R1", "pin": "2", "schNet": "OUT", "pcbNet": "OPEN"}
+        ]
+
+    _edit_json_file(os.path.join(case_dir, "runtime", "evidence.json"), _mut)
+
+
+def _ur_set_stackup_thickness(case_dir: str, mil: float) -> None:
+    def _mut(d: dict) -> None:
+        d["pcb"]["pcbs"][0]["stackup"]["totalThickness"] = mil
+
+    _edit_json_file(os.path.join(case_dir, "runtime", "evidence.json"), _mut)
+
+
+def _ur_set_sch_bom_qty(case_dir: str, qty: int) -> None:
+    def _mut(d: dict) -> None:
+        d["production"]["files"]["schBom"]["quantitySum"] = qty
+
+    _edit_json_file(os.path.join(case_dir, "runtime", "evidence.json"), _mut)
+
+
+def _ur_set_gerber_size(case_dir: str, size: int) -> None:
+    def _mut(d: dict) -> None:
+        d["production"]["files"]["gerber"]["size"] = size
+
+    _edit_json_file(os.path.join(case_dir, "runtime", "evidence.json"), _mut)
+
+
+UPSTREAM_RC_DEFECTS: list[Defect] = [
+    Defect("UR00", "对照组（未改动）", "control", "复制工程但未注入任何缺陷", lambda c: None, [], case=UPSTREAM_RC_CASE),
+    Defect(
+        "UR01", "R1.2 脱离 OUT 网络（断路）", "netlist",
+        "将 export/schematic-netlist.net 中 R1 第 2 脚由 OUT 改为 OPEN_OUT",
+        _ur_break_r1_pin2,
+        ["RC-1"],
+        verify=lambda c: _verify_json_value(
+            os.path.join(c, "export", "schematic-netlist.net"),
+            lambda d: _comp(d, "R1")["pinInfoMap"]["2"]["net"],
+            "OPEN_OUT",
+        ),
+        case=UPSTREAM_RC_CASE,
+    ),
+    Defect(
+        "UR02", "板框尺寸超差（runtime pcbInfo 984×787 → 1500×787 mil）", "runtime",
+        "模拟 runtime/evidence.json 中板框宽变为 1500 mil（38.1mm ≠ 25mm）",
+        lambda c: _ur_replace_pcb_info(c, "984mil x 787mil", "1500mil x 787mil"),
+        ["RC-4"],
+        verify=lambda c: _ur_verify_pcb_info_contains(c, "1500mil x 787mil"),
+        case=UPSTREAM_RC_CASE,
+    ),
+    Defect(
+        "UR03", "铜层数不符（runtime 2 层 → 一致的 4 层叠层）", "runtime",
+        "将变体 runtime/evidence.json 中 copperLayerCount 改为 4 并同步追加 Inner1/Inner2 两层铜层明细",
+        lambda c: _ur_set_copper_layers(c, 4),
+        ["RC-5"],
+        verify=lambda c: _verify_json_value(
+            os.path.join(c, "runtime", "evidence.json"),
+            lambda d: (
+                d["pcb"]["pcbs"][0]["copperLayerCount"],
+                sum(1 for lyr in d["pcb"]["pcbs"][0]["stackup"]["layers"] if lyr.get("kind") == "copper"),
+            ),
+            (4, 4),
+        ),
+        case=UPSTREAM_RC_CASE,
+    ),
+    Defect(
+        "UR04", "原理图与 PCB 网表不同源（pinDiffCount=1）", "runtime",
+        "在变体 runtime/evidence.json 的 production.diff 中注入 1 条引脚级网表差异",
+        _ur_inject_pin_diff,
+        ["RC-6"],
+        verify=lambda c: _verify_json_value(
+            os.path.join(c, "runtime", "evidence.json"),
+            lambda d: d["production"]["diff"]["pinDiffCount"],
+            1,
+        ),
+        case=UPSTREAM_RC_CASE,
+    ),
+    Defect(
+        "UR05", "存在未布线网络（runtime 未布线 0 → 1）", "runtime",
+        "模拟 runtime/evidence.json 的 pcbInfoText 中出现 1 个未布线网络",
+        lambda c: _ur_replace_pcb_info(c, "未布线 0", "未布线 1"),
+        ["RC-7"],
+        verify=lambda c: _ur_verify_pcb_info_contains(c, "未布线 1"),
+        case=UPSTREAM_RC_CASE,
+    ),
+    Defect(
+        "UR06", "叠层总厚超标（runtime 62.994 → 95.0 mil ≈ 2.41mm）", "runtime",
+        "将变体 runtime/evidence.json 中 stackup.totalThickness 改为 95.0 mil（超出 1.5–1.7mm）",
+        lambda c: _ur_set_stackup_thickness(c, 95.0),
+        ["X-UP-3"],
+        verify=lambda c: _verify_json_value(
+            os.path.join(c, "runtime", "evidence.json"),
+            lambda d: d["pcb"]["pcbs"][0]["stackup"]["totalThickness"],
+            95.0,
+        ),
+        case=UPSTREAM_RC_CASE,
+    ),
+    Defect(
+        "UR07", "原理图 BOM 数量与器件数不一致（3 → 2）", "runtime",
+        "将变体 runtime/evidence.json 中 production.files.schBom.quantitySum 改为 2",
+        lambda c: _ur_set_sch_bom_qty(c, 2),
+        ["X-UP-4"],
+        verify=lambda c: _verify_json_value(
+            os.path.join(c, "runtime", "evidence.json"),
+            lambda d: d["production"]["files"]["schBom"]["quantitySum"],
+            2,
+        ),
+        case=UPSTREAM_RC_CASE,
+    ),
+    Defect(
+        "UR08", "Gerber 导出文件为空（size=0）", "runtime",
+        "将变体 runtime/evidence.json 中 production.files.gerber.size 改为 0",
+        lambda c: _ur_set_gerber_size(c, 0),
+        ["X-UP-6"],
+        verify=lambda c: _verify_json_value(
+            os.path.join(c, "runtime", "evidence.json"),
+            lambda d: d["production"]["files"]["gerber"]["size"],
+            0,
+        ),
+        case=UPSTREAM_RC_CASE,
+    ),
+]
+
+
 def defects_for(case: str | None) -> list[Defect]:
     """返回适用于该案例的缺陷集。
 
@@ -2844,6 +3034,8 @@ def defects_for(case: str | None) -> list[Defect]:
         return QFN_FANOUT_DEFECTS
     if name == SMT_FIDUCIAL_CASE:
         return SMT_FIDUCIAL_DEFECTS
+    if name == UPSTREAM_RC_CASE:
+        return UPSTREAM_RC_DEFECTS
     return DEFECTS
 
 

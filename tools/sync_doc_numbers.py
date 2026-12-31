@@ -122,7 +122,7 @@ def compute_baseline(root: str) -> dict:
 
 CASE_TABLE_HEADER = "| 案例 | 条数 | PASS | FAIL | UNVERIFIABLE |\n|---|---|---|---|---|\n"
 _CASE_TABLE_RE = re.compile(
-    r"\| 案例 \| 条数 \| PASS \| FAIL \| UNVERIFIABLE \|\n\|[^\n]*\|\n(?:\|[^\n]*\|\n?)+"
+    r"\| 案例 \| 条数 \| PASS \| FAIL \| UNVERIFIABLE \|\n\|[^\n]*\|\n(?:\|[^\n]*\|\n)*\|[^\n]*\|"
 )
 
 

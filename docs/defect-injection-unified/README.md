@@ -1,4 +1,4 @@
-# 统一缺陷注入基准（16 案例 / 100+ 缺陷）
+# 统一缺陷注入基准（17 案例 / 100+ 缺陷）
 
 > 本文件由 `python tools/run_defect_benchmark.py` 自动生成。所有变体均复制真实案例工程文件、
 > 用脚本精确改写导出文件或 PCB 文件后跑完整断言引擎；原始案例目录只读。
@@ -7,11 +7,11 @@
 
 | 指标 | 数值 |
 |---|---|
-| 覆盖案例 | 16 个（`breath-led`, `crystal-guard-min`, `dfm-prod-min`, `diff-pair-min`, `eight-layer-hs`, `hv-creepage-min`, `i2c-pullup-min`, `i2c-address-shared`, `ldo-3v3-min`, `led-matrix-min`, `mounting-holes-m3`, `power-snapshot-min`, `qfn-fanout-min`, `schematic-blocks-min`, `six-layer-hs`, `smt-fiducial-min`） |
-| 注入缺陷（非对照） | 144 |
-| 检出缺陷 | 144 |
+| 覆盖案例 | 17 个（`breath-led`, `crystal-guard-min`, `dfm-prod-min`, `diff-pair-min`, `eight-layer-hs`, `hv-creepage-min`, `i2c-pullup-min`, `i2c-address-shared`, `ldo-3v3-min`, `led-matrix-min`, `mounting-holes-m3`, `power-snapshot-min`, `qfn-fanout-min`, `schematic-blocks-min`, `six-layer-hs`, `smt-fiducial-min`, `upstream-rc-filter`） |
+| 注入缺陷（非对照） | 152 |
+| 检出缺陷 | 152 |
 | 缺陷检出率 | 100.0% |
-| 预期断言检查 / 命中 | 168 / 168（100.0%） |
+| 预期断言检查 / 命中 | 176 / 176（100.0%） |
 | 预期断言 UNVERIFIABLE 次数 | 0 |
 | 对照组误报案例数 | 0 |
 | 预期断言未命中缺陷 | 无 |
@@ -36,6 +36,7 @@
 | `schematic-blocks-min` | 17 | 17 | 100.0% | 17/17 | 无 | 无 | 无（零误报） |
 | `six-layer-hs` | 8 | 8 | 100.0% | 8/8 | 无 | 无 | 无（零误报） |
 | `smt-fiducial-min` | 2 | 2 | 100.0% | 2/2 | 无 | 无 | 无（零误报） |
+| `upstream-rc-filter` | 8 | 8 | 100.0% | 8/8 | 无 | 无 | 无（零误报） |
 
 ## 按断言 kind 汇总（检出率 / UNVERIFIABLE 原因）
 
@@ -46,6 +47,7 @@
 | `battery_charger_safety_network` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `bom_footprint_match` | 3 | 3 | 3 | 100.0% | 无 | 无 |
 | `bom_netlist_match` | 2 | 2 | 2 | 100.0% | 无 | 无 |
+| `bom_quantity_matches_components` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `bom_supplier_part_present` | 2 | 2 | 2 | 100.0% | 无 | 无 |
 | `buck_boost_inductor_and_diode` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `can_rs485_termination_present` | 1 | 1 | 1 | 100.0% | 无 | 无 |
@@ -72,12 +74,15 @@
 | `lcsc_supply_status` | 3 | 5 | 5 | 100.0% | 无 | 无 |
 | `led_current_limit_resistor` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `led_matrix_connectivity` | 2 | 2 | 2 | 100.0% | 无 | 无 |
+| `manufacture_files_nonempty` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `mosfet_gate_drive_network` | 1 | 1 | 1 | 100.0% | 无 | 无 |
-| `net_connectivity` | 6 | 6 | 6 | 100.0% | 无 | 无 |
+| `net_connectivity` | 7 | 7 | 7 | 100.0% | 无 | 无 |
 | `net_exists` | 6 | 6 | 6 | 100.0% | 无 | 无 |
 | `net_forbidden_members` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `net_no_short_between_rails` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `netlist_designators_valid` | 2 | 2 | 2 | 100.0% | 无 | 无 |
+| `netlist_source_consistency` | 1 | 1 | 1 | 100.0% | 无 | 无 |
+| `nets_all_routed` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `opamp_feedback_stability` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `pcb_antenna_and_crystal_guard` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `pcb_bga_escape_via_pitch` | 2 | 2 | 2 | 100.0% | 无 | 无 |
@@ -110,6 +115,8 @@
 | `pcb_return_via_proximity` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `pcb_silkscreen_over_via` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `pcb_silkscreen_pin1_marker` | 1 | 1 | 1 | 100.0% | 无 | 无 |
+| `pcb_stackup` | 1 | 1 | 1 | 100.0% | 无 | 无 |
+| `pcb_stackup_thickness` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `pcb_testpoint_coverage` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `pcb_thermal_via_array` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `pcb_track_pad_clearance` | 2 | 2 | 2 | 100.0% | 无 | 无 |
@@ -125,6 +132,7 @@
 | `power_sequencing_enable_pull` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `production_file` | 4 | 4 | 4 | 100.0% | 无 | 无 |
 | `reset_rc_and_boot_strap` | 1 | 1 | 1 | 100.0% | 无 | 无 |
+| `runtime_board_size` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `same_name_pins` | 2 | 2 | 2 | 100.0% | 无 | 无 |
 | `sd_emmc_bus_pullups` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `spi_bus_integrity` | 1 | 1 | 1 | 100.0% | 无 | 无 |
@@ -283,3 +291,11 @@
 | `six-layer-hs` | S08 | 过孔焊环宽度不足 | pcb | 是 | SL-13, SL-14 | — | 2 |
 | `smt-fiducial-min` | FD01 | 三颗 Mark 点共线 | pcb | 是 | X-FID-1 | — | 1 |
 | `smt-fiducial-min` | FD02 | 缺失第 3 颗 Mark 点 FID3 | pcb | 是 | X-FID-1 | — | 1 |
+| `upstream-rc-filter` | UR01 | R1.2 脱离 OUT 网络（断路） | netlist | 是 | RC-1 | — | 1 |
+| `upstream-rc-filter` | UR02 | 板框尺寸超差（runtime pcbInfo 984×787 → 1500×787 mil） | runtime | 是 | RC-4 | — | 1 |
+| `upstream-rc-filter` | UR03 | 铜层数不符（runtime 2 层 → 一致的 4 层叠层） | runtime | 是 | RC-5 | — | 1 |
+| `upstream-rc-filter` | UR04 | 原理图与 PCB 网表不同源（pinDiffCount=1） | runtime | 是 | RC-6 | — | 1 |
+| `upstream-rc-filter` | UR05 | 存在未布线网络（runtime 未布线 0 → 1） | runtime | 是 | RC-7 | — | 1 |
+| `upstream-rc-filter` | UR06 | 叠层总厚超标（runtime 62.994 → 95.0 mil ≈ 2.41mm） | runtime | 是 | X-UP-3 | — | 1 |
+| `upstream-rc-filter` | UR07 | 原理图 BOM 数量与器件数不一致（3 → 2） | runtime | 是 | X-UP-4 | — | 1 |
+| `upstream-rc-filter` | UR08 | Gerber 导出文件为空（size=0） | runtime | 是 | X-UP-6 | — | 1 |

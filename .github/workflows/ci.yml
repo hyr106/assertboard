@@ -84,6 +84,13 @@ jobs:
           PYTHONPATH: src
         run: python tools/plan_stage4_compat.py --check
 
+      - name: "Stage-4 compat runner dry-run smoke"
+        env:
+          PYTHONPATH: src
+        run: |
+          python tools/run_stage4_compat.py --mode topup --dry-run
+          python tools/run_stage4_compat.py --mode compat --providers ollama,deepseek --dry-run
+
       - name: "CI gate smoke (incremental diff from end-to-end upstream archive)"
         env:
           PYTHONPATH: src
