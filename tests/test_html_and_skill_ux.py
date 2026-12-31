@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import os
@@ -185,6 +186,16 @@ class HtmlAndSkillUxTest(unittest.TestCase):
             self.assertEqual(p_same.returncode, 2)
             self.assertIn("互相覆盖", p_same.stderr)
         self.assertEqual(_dir_digest(CASE_BREATH), before)
+
+    def test_all_python_sources_parse_under_python_3_9(self):
+        checked = 0
+        for rel in ("src", "mcp", "skill", "tests"):
+            root = REPO / rel
+            for path in sorted(root.rglob("*.py")):
+                src = path.read_text(encoding="utf-8-sig")
+                ast.parse(src, filename=str(path.relative_to(REPO)), feature_version=(3, 9))
+                checked += 1
+        self.assertGreater(checked, 100)
 
 
 if __name__ == "__main__":

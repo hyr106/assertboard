@@ -14,7 +14,7 @@ cd assertboard
 **方式 B：直接从 GitHub Release 安装零依赖 wheel（无需 PyPI）**
 
 ```bash
-python -m pip install https://github.com/hyr106/assertboard/releases/download/v0.14.0/assertboard-0.14.0-py3-none-any.whl
+python -m pip install https://github.com/hyr106/assertboard/releases/download/v0.14.1/assertboard-0.14.1-py3-none-any.whl
 assertboard --help
 ```
 

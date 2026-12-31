@@ -792,6 +792,7 @@ def render_html(
         """
 
     case_esc = _esc(report.case)
+    case_js = json.dumps(_plain(report.case), ensure_ascii=False).replace("</", "<\\/")
     gen_esc = _esc(report.generated_at)
 
     verdict_cls = {"NO_GO": "verdict-nogo", "CONDITIONAL": "verdict-cond", "PASS": "verdict-pass"}.get(
@@ -1095,7 +1096,7 @@ footer {{ text-align: center; color: var(--muted); font-size: 12px; margin-top: 
 <script>
 let currentFilter = 'ALL';
 let pcbZoom = 1;
-const REPORT_CASE_NAME = {json.dumps(_plain(report.case), ensure_ascii=False).replace("</", "<\\/")};
+const REPORT_CASE_NAME = {case_js};
 const allNetOptions = [];
 (function initNetOptions() {{
   const sel = document.getElementById('net-select');

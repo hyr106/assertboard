@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.14.1] - 2026-12-31
+
+- **修复 `src/assertboard/html_report.py` 在 Python 3.9/3.10 下的 f-string 反斜杠语法错误**：`v0.14.0` 中 `REPORT_CASE_NAME` 内联表达式在 f-string `{...}` 内含 `\\/`，导致 CI Python 3.10 矩阵报 `SyntaxError`、`ruff`（`target-version = "py39"`）报错；现改为在 f-string 外预计算 `case_js`。
+- **新增永久 Python 3.9 语法兼容守卫**：在 `tests/test_html_and_skill_ux.py` 增加 `test_all_python_sources_parse_under_python_3_9`，用 `ast.parse(..., feature_version=(3, 9))` 扫描 `src/`、`mcp/`、`skill/`、`tests/` 全部 Python 源码，防止今后再次混入 Python 3.12 专属语法。
+
 ## [0.14.0] - 2026-12-31
 
 - **交互式 HTML 报告体验打磨（`src/assertboard/html_report.py`）**：新增严重度下拉筛选（`#sev-filter`：`blocker`/`major`/`minor`/`info`，与判定/关键词联动，`focusAssertion` 自动重置）、PCB 2D SVG 缩放控制（`0.5×–4×` 缩小/放大/百分比指示/重置，打印自动隐藏）以及当前筛选可见行一键导出 RFC-4180 CSV（含 UTF-8 BOM `\uFEFF`，兼容 Excel 中文显示）；保持零外部依赖与严格 XSS 转义。
