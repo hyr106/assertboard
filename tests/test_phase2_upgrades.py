@@ -215,6 +215,61 @@ class TestHtmlReport(unittest.TestCase):
         self.assertIn("ANT_KEEPOUT", doc)
         self.assertIn("全部通过 · APPROVED", doc)
 
+    def test_power_snapshot_html_renders_snapshot_evidence_card(self):
+        case_psm = os.path.join(REPO, "cases", "power-snapshot-min")
+        report = run_case(case_psm)
+        doc = render_html(report, case_dir=case_psm)
+        self.assertIn("离线快照证据摘要", doc)
+        self.assertIn("LCSC 供应快照", doc)
+        self.assertIn("数据手册额定快照", doc)
+        self.assertIn("SPICE 工作点快照", doc)
+        self.assertIn("C6186", doc)
+        self.assertIn("AMS1117-3.3", doc)
+        self.assertIn("3v3", doc)
+        self.assertNotIn("https://cdn", doc)
+        self.assertNotIn("<script src=", doc)
+
+    def test_html_renders_pours_and_silkscreen_toggles(self):
+        from assertboard.evidence.pcb import PcbBoard, PcbComponent, PcbPour, PcbSilkMark
+
+        board = PcbBoard(path="mock.epcb2")
+        board.copper_layer_ids = {1, 2}
+        board.copper_layers = ["TOP", "BOTTOM"]
+        board.outline_points = [(0.0, 0.0), (1000.0, 0.0), (1000.0, 1000.0), (0.0, 1000.0)]
+        board.components = {"U1": PcbComponent("U1", 500.0, 500.0, 0.0, 1)}
+        board.pours = [
+            PcbPour(
+                net="GND", layer_id=2,
+                polygons=[[(50.0, 50.0), (950.0, 50.0), (950.0, 950.0), (50.0, 950.0)]],
+                record_id="p1",
+            )
+        ]
+        board.silk_marks = [
+            PcbSilkMark(
+                layer_id=3, kind="line", x_mil=200.0, y_mil=200.0,
+                points=((200.0, 200.0), (300.0, 200.0)), width_mil=6.0, record_id="s1",
+            ),
+            PcbSilkMark(
+                layer_id=3, kind="string", x_mil=250.0, y_mil=260.0,
+                text="1", is_designator=False, record_id="s2",
+            ),
+        ]
+        from assertboard.assertion import Report
+
+        rep = Report(case="pour-silk-demo", results=[])
+        rep.runtime_provenance = {
+            "mode": "archived",
+            "cli_version": "4.1.128",
+            "project_manifest_sha256": "abcdef0123456789abcdef",
+        }
+        doc = render_html(rep, pcb=board)
+        self.assertIn("layer-pours", doc)
+        self.assertIn('data-layer-grp="pours"', doc)
+        self.assertIn("layer-silk", doc)
+        self.assertIn('data-layer-grp="silk"', doc)
+        self.assertIn("运行时取证来源", doc)
+        self.assertIn("abcdef012345", doc)
+
 
 class TestEnrichedDigest(unittest.TestCase):
     def test_eight_layer_digest_gracefully_handles_missing_bom_and_exposes_hs_facts(self):

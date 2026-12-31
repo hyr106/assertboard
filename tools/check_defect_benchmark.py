@@ -23,6 +23,7 @@ def current_defect_totals() -> dict[str, int]:
         "i2c-pullup-min": [inject.I2C_DEFECTS],
         "i2c-address-shared": [inject.I2C_ADDRESS_DEFECTS],
         "ldo-3v3-min": [inject.LDO_DEFECTS, inject.LDO_DEFECTS_B2],
+        "power-snapshot-min": [inject.POWER_SNAPSHOT_DEFECTS],
         "six-layer-hs": [inject.SIX_LAYER_DEFECTS],
     }
     out: dict[str, int] = {}

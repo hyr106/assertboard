@@ -108,6 +108,143 @@ def _layer_label(board: PcbBoard, layer_id: int) -> str:
     return f"Layer {layer_id}"
 
 
+def _load_case_snapshots(case_dir: str | None) -> dict[str, dict[str, Any]]:
+    """只读加载案例根目录下的离线快照 JSON（损坏/缺失一律静默跳过）。"""
+    out: dict[str, dict[str, Any]] = {}
+    if not case_dir or not os.path.isdir(case_dir):
+        return out
+    for key, fname in (
+        ("supply", "supply-snapshot.json"),
+        ("datasheet", "datasheet-snapshot.json"),
+        ("spice", "spice-operating-point.json"),
+    ):
+        path = os.path.join(case_dir, fname)
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8-sig") as f:
+                data = json.load(f)
+        except (OSError, UnicodeDecodeError, ValueError, RecursionError):
+            continue
+        if isinstance(data, dict):
+            out[key] = data
+    return out
+
+
+def _render_snapshot_section(snapshots: dict[str, dict[str, Any]]) -> str:
+    """渲染离线快照证据摘要卡片（供应 / 数据手册额定 / SPICE 工作点）。"""
+    if not snapshots:
+        return ""
+    blocks: list[str] = []
+
+    supply = snapshots.get("supply")
+    if isinstance(supply, dict):
+        parts = supply.get("parts") if isinstance(supply.get("parts"), dict) else {}
+        rows = []
+        for lcsc, info in sorted(parts.items()):
+            if not isinstance(info, dict):
+                continue
+            stock = info.get("stock")
+            stock_txt = f"{stock:,}" if isinstance(stock, int) and not isinstance(stock, bool) else _plain(stock or "—")
+            price = info.get("unit_price")
+            price_txt = f"{price}" if price is not None else "—"
+            rows.append(
+                f"<tr><td><code>{_esc(lcsc)}</code></td>"
+                f"<td>{_esc(info.get('mpn') or '—')}</td>"
+                f"<td>{_esc(info.get('lifecycle') or '—')}</td>"
+                f"<td>{_esc(stock_txt)}</td>"
+                f"<td>{_esc(price_txt)}</td></tr>"
+            )
+        meta_bits = [b for b in (_plain(supply.get("currency")), _plain(supply.get("captured_at"))) if b]
+        meta_txt = " · ".join(meta_bits)
+        table = (
+            '<table class="mini-table"><thead><tr><th>立创编号</th><th>MPN</th><th>生命周期</th><th>库存</th><th>基础单价</th></tr></thead>'
+            f"<tbody>{''.join(rows)}</tbody></table>"
+            if rows
+            else '<p class="sub">未包含器件明细。</p>'
+        )
+        blocks.append(
+            f'<div class="snapshot-sub"><h3>LCSC 供应快照（{len(rows)} 种）</h3>'
+            f'<p class="sub">{_esc(meta_txt or "supply-snapshot.json")}</p>{table}</div>'
+        )
+
+    ds = snapshots.get("datasheet")
+    if isinstance(ds, dict):
+        parts = ds.get("parts") if isinstance(ds.get("parts"), dict) else {}
+        rows = []
+        for lcsc, info in sorted(parts.items()):
+            if not isinstance(info, dict):
+                continue
+            fields = info.get("fields") if isinstance(info.get("fields"), dict) else {}
+            kv_items = []
+            for fk, fv in sorted(fields.items()):
+                if isinstance(fv, dict):
+                    val = fv.get("value")
+                    unit = fv.get("unit") or ""
+                    kv_items.append(f"{fk}={val}{unit}")
+                else:
+                    kv_items.append(f"{fk}={fv}")
+            sha = _plain(info.get("pdf_sha256"))[:12]
+            rows.append(
+                f"<tr><td><code>{_esc(lcsc)}</code></td>"
+                f"<td>{_esc(info.get('mpn') or '—')}</td>"
+                f"<td>{_esc(info.get('package') or '—')}</td>"
+                f"<td>{_esc('；'.join(kv_items) or '—')}</td>"
+                f"<td><code>{_esc(sha or '—')}</code></td></tr>"
+            )
+        table = (
+            '<table class="mini-table"><thead><tr><th>立创编号</th><th>MPN</th><th>封装</th><th>已抽取额定/热参数</th><th>PDF SHA</th></tr></thead>'
+            f"<tbody>{''.join(rows)}</tbody></table>"
+            if rows
+            else '<p class="sub">未包含器件明细。</p>'
+        )
+        blocks.append(
+            f'<div class="snapshot-sub"><h3>数据手册额定快照（{len(rows)} 种）</h3>'
+            f'<p class="sub">{_esc(_plain(ds.get("captured_at")) or "datasheet-snapshot.json")}</p>{table}</div>'
+        )
+
+    spice = snapshots.get("spice")
+    if isinstance(spice, dict):
+        nodes = spice.get("nodes") if isinstance(spice.get("nodes"), dict) else {}
+        currents = spice.get("currents") if isinstance(spice.get("currents"), dict) else {}
+        node_chips = "".join(
+            f'<span class="kv-chip"><code>V({_esc(k)})</code> = {_esc(v)} V</span>'
+            for k, v in sorted(nodes.items())
+        )
+        curr_chips = "".join(
+            f'<span class="kv-chip"><code>I({_esc(k)})</code> = {_esc(v)} A</span>'
+            for k, v in sorted(currents.items())
+        )
+        body = (
+            (f'<div class="chip-row"><span class="sub">节点电压：</span>{node_chips}</div>' if node_chips else "")
+            + (f'<div class="chip-row"><span class="sub">支路电流：</span>{curr_chips}</div>' if curr_chips else "")
+        ) or '<p class="sub">无节点或电流记录。</p>'
+        blocks.append(
+            '<div class="snapshot-sub"><h3>SPICE 工作点快照</h3>'
+            f'<p class="sub">来源：{_esc(_plain(spice.get("source")) or "spice-operating-point.json")}</p>{body}</div>'
+        )
+
+    if not blocks:
+        return ""
+    return (
+        '\n  <section class="card snapshot-card">\n'
+        '    <div class="card-head"><div><h2>离线快照证据摘要</h2>'
+        '<p class="sub">以下数据取自案例目录内已归档的离线快照 JSON，与引擎判定同源。</p></div></div>\n'
+        f'    <div class="snapshot-grid">{"".join(blocks)}</div>\n'
+        '  </section>\n'
+    )
+
+
+def _finite_xy(x: object, y: object) -> bool:
+    import math as _math
+
+    if isinstance(x, bool) or isinstance(y, bool):
+        return False
+    if not isinstance(x, (int, float)) or not isinstance(y, (int, float)):
+        return False
+    return _math.isfinite(x) and _math.isfinite(y)
+
+
 def _render_pcb_svg(
     board: PcbBoard | None,
     report: Report,
@@ -236,6 +373,29 @@ def _render_pcb_svg(
                     )
         parts.append("</g>")
 
+    # 覆铜轮廓 Pour（半透明叠加，支持网表高亮）
+    pours_drawn = 0
+    if board.pours:
+        pour_items: list[str] = []
+        for pour in board.pours:
+            col = _layer_color(pour.layer_id)
+            net_name = (pour.net or "").strip()
+            if net_name:
+                nets_set.add(net_name)
+            net_attr = f' data-net="{_esc(net_name)}"' if net_name else ""
+            for poly in pour.polygons:
+                if len(poly) < 3 or any(not _finite_xy(px, py) for px, py in poly):
+                    continue
+                pts = " ".join(f"{sx(mil_to_mm(px)):.3f},{sy(mil_to_mm(py)):.3f}" for px, py in poly)
+                pour_items.append(
+                    f'<polygon class="net-geom"{net_attr} points="{pts}" fill="{col}" fill-opacity="0.16" '
+                    f'stroke="{col}" stroke-opacity="0.55" stroke-width="{max(0.12, stroke_scale * 0.22):.3f}">'
+                    f"<title>Pour net={_esc(net_name or '(无网络)')} L={pour.layer_id}</title></polygon>"
+                )
+                pours_drawn += 1
+        if pour_items:
+            parts.append('<g class="layer-pours">' + "".join(pour_items) + "</g>")
+
     # 走线按具体铜层分组渲染（先内层，再底层，最后顶层），同时保留兼容分组类 layer-inner/layer-bottom/layer-top
     draw_order = [lid for lid in copper_layer_ids if lid not in (1, 2)] + [lid for lid in (2, 1) if lid in copper_layer_ids]
     for lid in draw_order:
@@ -284,6 +444,38 @@ def _render_pcb_svg(
                 f"</g>"
             )
         parts.append("</g>")
+
+    # 丝印图元（非位号文字与线/多段线，默认半透明叠加）
+    silk_drawn = 0
+    if board.silk_marks:
+        silk_items: list[str] = []
+        silk_fs = max(0.75, min(1.6, max(w_mm, h_mm) / 52.0))
+        for sm in board.silk_marks:
+            if sm.is_designator:
+                continue
+            pts_seq = sm.points or ()
+            if sm.kind in ("poly", "line", "arc") and len(pts_seq) >= 2:
+                if all(_finite_xy(px, py) for px, py in pts_seq):
+                    pts_s = " ".join(f"{sx(mil_to_mm(px)):.3f},{sy(mil_to_mm(py)):.3f}" for px, py in pts_seq)
+                    sw = max(0.10, mil_to_mm(sm.width_mil) if (sm.width_mil and _finite_xy(sm.width_mil, 0.0) and sm.width_mil > 0) else 0.14)
+                    silk_items.append(
+                        f'<polyline points="{pts_s}" fill="none" stroke="#e2e8f0" '
+                        f'stroke-width="{sw:.3f}" opacity="0.52">'
+                        f"<title>Silk {_esc(sm.kind)} L={sm.layer_id}</title></polyline>"
+                    )
+                    silk_drawn += 1
+            elif sm.kind == "string" and sm.text and _finite_xy(sm.x_mil, sm.y_mil):
+                cx = sx(mil_to_mm(sm.x_mil))
+                cy = sy(mil_to_mm(sm.y_mil))
+                silk_items.append(
+                    f'<text x="{cx:.3f}" y="{cy:.3f}" text-anchor="middle" dominant-baseline="central" '
+                    f'font-size="{silk_fs:.2f}" font-family="ui-monospace,Consolas,monospace" '
+                    f'fill="#fde68a" opacity="0.72">{_esc(sm.text)}'
+                    f"<title>Silk text={_esc(sm.text)} L={sm.layer_id}</title></text>"
+                )
+                silk_drawn += 1
+        if silk_items:
+            parts.append('<g class="layer-silk">' + "".join(silk_items) + "</g>")
 
     # 器件位号
     font_size = max(0.95, min(2.2, max(w_mm, h_mm) / 38.0))
@@ -360,6 +552,8 @@ def _render_pcb_svg(
         "tracks": len(board.tracks),
         "arcs": len(board.arcs),
         "vias": len(board.vias),
+        "pours": pours_drawn,
+        "silk_marks": silk_drawn,
         "defect_pins": pins_drawn,
         "layer_entries": layer_entries,
         "nets": sorted(nets_set),
@@ -381,6 +575,7 @@ def render_html(
     dec = report.decidability
     board = pcb if pcb is not None else _find_case_pcb(case_dir)
     svg_html, board_meta = _render_pcb_svg(board, report)
+    snapshot_section = _render_snapshot_section(_load_case_snapshots(case_dir))
 
     if proposals is None and case_dir and os.path.isdir(case_dir):
         try:
@@ -526,6 +721,18 @@ def render_html(
                 '<label class="layer-chip"><input type="checkbox" class="layer-cb" data-layer-grp="pads" checked onchange="toggleLayer(\'pads\', this.checked)">焊盘</label>',
                 '<label class="layer-chip"><input type="checkbox" class="layer-cb" data-layer-grp="vias" checked onchange="toggleLayer(\'vias\', this.checked)">过孔</label>',
                 '<label class="layer-chip"><input type="checkbox" class="layer-cb" data-layer-grp="keepout" checked onchange="toggleLayer(\'keepout\', this.checked)">禁布区</label>',
+            ]
+        )
+        if board_meta.get("pours"):
+            layer_checks.append(
+                '<label class="layer-chip"><input type="checkbox" class="layer-cb" data-layer-grp="pours" checked onchange="toggleLayer(\'pours\', this.checked)">覆铜</label>'
+            )
+        if board_meta.get("silk_marks"):
+            layer_checks.append(
+                '<label class="layer-chip"><input type="checkbox" class="layer-cb" data-layer-grp="silk" checked onchange="toggleLayer(\'silk\', this.checked)">丝印</label>'
+            )
+        layer_checks.extend(
+            [
                 '<label class="layer-chip"><input type="checkbox" class="layer-cb" data-layer-grp="labels" checked onchange="toggleLayer(\'labels\', this.checked)">位号</label>',
                 '<label class="layer-chip"><input type="checkbox" class="layer-cb" data-layer-grp="defects" checked onchange="toggleLayer(\'defects\', this.checked)">缺陷钉</label>',
             ]
@@ -600,6 +807,21 @@ def render_html(
             + (f" …共 {len(rel['conditional_ids'])} 项" if len(rel["conditional_ids"]) > 12 else "")
             + "</div>"
         )
+    prov_html = ""
+    if isinstance(report.runtime_provenance, dict) and report.runtime_provenance:
+        rp = report.runtime_provenance
+        rp_bits = []
+        if rp.get("mode"):
+            rp_bits.append(f"模式={_plain(rp.get('mode'))}")
+        if rp.get("cli_version"):
+            rp_bits.append(f"CLI={_plain(rp.get('cli_version'))}")
+        if rp.get("collected_at"):
+            rp_bits.append(f"采集={_plain(rp.get('collected_at'))}")
+        msha = _plain(rp.get("project_manifest_sha256") or rp.get("manifest_sha256") or "")
+        if msha:
+            rp_bits.append(f"工程SHA={msha[:12]}")
+        if rp_bits:
+            prov_html = f'<div class="verdict-meta">运行时取证来源：{_esc(" · ".join(rp_bits))}</div>'
     reason_breakdown = "、".join(f"{k}×{v}" for k, v in dec["unverifiable_by_reason"].items())
     verdict_section = f"""
   <section class="card verdict-card {verdict_cls}">
@@ -615,6 +837,7 @@ def render_html(
       重大 FAIL/ERROR {rel['severity_counts']['major']['FAIL'] + rel['severity_counts']['major']['ERROR']} ·
       一般 FAIL/ERROR {rel['severity_counts']['minor']['FAIL'] + rel['severity_counts']['minor']['ERROR']} ·
       UNVERIFIABLE {dec['unverifiable']}{('（' + _esc(reason_breakdown) + '）') if reason_breakdown else ''}</div>
+    {prov_html}
   </section>
 """
 
@@ -777,6 +1000,13 @@ tr.highlight {{ background: rgba(244,63,94,0.16); transition: background .4s; }}
 .lvl-des {{ background: rgba(244,63,94,0.18); color: #fb7185; }}
 .prop-summary {{ font-size: 13px; color: #e2e8f0; }}
 .eff-list {{ margin: 8px 0 0; padding-left: 18px; font-size: 12px; color: var(--muted); }}
+.snapshot-grid {{ display: grid; grid-template-columns: 1fr; gap: 14px; }}
+.snapshot-sub {{ background: var(--card2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; overflow-x: auto; }}
+.snapshot-sub h3 {{ margin: 0 0 4px; font-size: 14px; }}
+.mini-table {{ margin-top: 8px; font-size: 12px; }}
+.mini-table th, .mini-table td {{ padding: 6px 8px; }}
+.chip-row {{ display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }}
+.kv-chip {{ display: inline-block; padding: 3px 9px; border-radius: 999px; background: #0f172a; border: 1px solid var(--border); font-size: 12px; font-family: ui-monospace, Consolas, monospace; }}
 footer {{ text-align: center; color: var(--muted); font-size: 12px; margin-top: 12px; }}
 
 @media print {{
@@ -784,10 +1014,11 @@ footer {{ text-align: center; color: var(--muted); font-size: 12px; margin-top: 
   * {{ -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }}
   body {{ background: #ffffff !important; color: #0f172a !important; padding: 0 !important; font-size: 11px; }}
   .no-print, .toolbar, .btn-print {{ display: none !important; }}
-  .card, .kpi, .prop-card {{
+  .card, .kpi, .prop-card, .snapshot-sub {{
     background: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important;
     box-shadow: none !important; break-inside: avoid;
   }}
+  .kv-chip {{ background: #f1f5f9 !important; border-color: #cbd5e1 !important; color: #0f172a !important; }}
   .sub, .kind, .ev, .eff-list, footer, th {{ color: #475569 !important; }}
   .det, .prop-summary {{ color: #1e293b !important; }}
   .kv code {{ background: #f1f5f9 !important; color: #0f172a !important; border: 1px solid #cbd5e1; }}
@@ -822,6 +1053,8 @@ footer {{ text-align: center; color: var(--muted); font-size: 12px; margin-top: 
   </section>
 
   {verdict_section}
+
+  {snapshot_section}
 
   {pcb_section}
   {repair_section}

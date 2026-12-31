@@ -155,7 +155,7 @@ def build_summary() -> dict:
 def render_markdown(summary: dict) -> str:
     s = summary["summary"]
     lines = [
-        "# 统一缺陷注入基准（7 案例 / 100+ 缺陷）",
+        f"# 统一缺陷注入基准（{s['case_count']} 案例 / 100+ 缺陷）",
         "",
         "> 本文件由 `python tools/run_defect_benchmark.py` 自动生成。所有变体均复制真实案例工程文件、",
         "> 用脚本精确改写导出文件或 PCB 文件后跑完整断言引擎；原始案例目录只读。",

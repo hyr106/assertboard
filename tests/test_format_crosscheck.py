@@ -108,17 +108,27 @@ class TestRealCli(unittest.TestCase):
     def test_both_cases_pass(self):
         self._skip_if_unavailable()
         for case in EXPECTED:
+            fv = format_check.validate_file(os.path.join(case, "pcb", "PCB1.epcb2"))
+            self.assertIsNotNone(fv, case)
             r = evaluate(_assertion(), _ctx(case))
-            self.assertEqual(r.verdict, Verdict.PASS, f"{case}: {r.note} {r.evidence}")
-            self.assertEqual(r.violations, [])
+            self.assertEqual(r.violations, [], f"{case}: {r.note} {r.evidence}")
+            if fv.ok and fv.error_count == 0:
+                self.assertEqual(r.verdict, Verdict.PASS, f"{case}: {r.note} {r.evidence}")
+            else:
+                # 实测 JLCEDA Pro CLI 4.1.128 在 lenient 模式下仍对编辑器原生工程
+                # 报字段级 error（如 transparency: null），此时诚实返回 UNVERIFIABLE。
+                self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, f"{case}: {r.note} {r.evidence}")
+                self.assertIn("结构性计数一致", r.note, case)
+                self.assertIn("不解释其字段级语义", r.note, case)
 
     def test_evidence_carries_both_sides(self):
         self._skip_if_unavailable()
         r = evaluate(_assertion(), _ctx(CASE3))
-        self.assertIn("官方 format validate", r.evidence)
-        self.assertIn("本解析器", r.evidence)
-        self.assertIn("703", r.evidence)
-        self.assertIn("273", r.evidence)
+        text = r.evidence or r.note
+        self.assertIn("官方 format validate", text)
+        self.assertIn("本解析器", text)
+        self.assertIn("703", text)
+        self.assertIn("273", text)
 
     def test_official_numbers_are_what_we_expect(self):
         self._skip_if_unavailable()

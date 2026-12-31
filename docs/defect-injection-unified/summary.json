@@ -7,16 +7,17 @@
     "i2c-pullup-min",
     "i2c-address-shared",
     "ldo-3v3-min",
+    "power-snapshot-min",
     "six-layer-hs"
   ],
   "summary": {
-    "case_count": 7,
-    "variants_total": 112,
-    "injected_defects": 105,
-    "detected": 105,
+    "case_count": 8,
+    "variants_total": 121,
+    "injected_defects": 113,
+    "detected": 113,
     "detection_rate": 1.0,
-    "expected_checks": 126,
-    "expected_hits": 126,
+    "expected_checks": 136,
+    "expected_hits": 136,
     "expected_hit_rate": 1.0,
     "unverifiable_expected_checks": 0,
     "missed_defects": [],
@@ -89,6 +90,17 @@
       "undetected": [],
       "false_alarm_in_control": [],
       "control_defect_id": "F00"
+    },
+    {
+      "case": "power-snapshot-min",
+      "defects_total": 8,
+      "detected": 8,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 8,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "P00"
     },
     {
       "case": "six-layer-hs",
@@ -2839,6 +2851,224 @@
       ]
     },
     {
+      "case": "power-snapshot-min",
+      "defects_total": 8,
+      "detected": 8,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 8,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "P00",
+      "results": [
+        {
+          "case": "power-snapshot-min",
+          "defect_id": "P00",
+          "name": "对照组（未改动）",
+          "layer": "control",
+          "expected": [],
+          "expected_kinds": [],
+          "hit": [],
+          "missed": [],
+          "new_fail_ids": [],
+          "collateral": [],
+          "detected": false,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "power-snapshot-min",
+          "defect_id": "P01",
+          "name": "LCSC 库存不足（C6186 降至 10 颗）",
+          "layer": "snapshot",
+          "expected": [
+            "PSM-SUP-STOCK",
+            "PSM-SUP-BUDGET"
+          ],
+          "expected_kinds": [
+            "lcsc_supply_status"
+          ],
+          "hit": [
+            "PSM-SUP-BUDGET",
+            "PSM-SUP-STOCK"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "PSM-SUP-BUDGET",
+            "PSM-SUP-STOCK"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "power-snapshot-min",
+          "defect_id": "P02",
+          "name": "器件生命周期转为 EOL（C20917）",
+          "layer": "snapshot",
+          "expected": [
+            "PSM-SUP-STOCK",
+            "PSM-SUP-BUDGET"
+          ],
+          "expected_kinds": [
+            "lcsc_supply_status"
+          ],
+          "hit": [
+            "PSM-SUP-BUDGET",
+            "PSM-SUP-STOCK"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "PSM-SUP-BUDGET",
+            "PSM-SUP-STOCK"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "power-snapshot-min",
+          "defect_id": "P03",
+          "name": "采购总成本超预算（C6186 单价涨至 0.50 USD）",
+          "layer": "snapshot",
+          "expected": [
+            "PSM-SUP-BUDGET"
+          ],
+          "expected_kinds": [
+            "lcsc_supply_status"
+          ],
+          "hit": [
+            "PSM-SUP-BUDGET"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "PSM-SUP-BUDGET"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "power-snapshot-min",
+          "defect_id": "P04",
+          "name": "Q1 VDS 降额越限（vds_max 降至 6.0V）",
+          "layer": "snapshot",
+          "expected": [
+            "PSM-DER-Q1-VDS"
+          ],
+          "expected_kinds": [
+            "component_derating"
+          ],
+          "hit": [
+            "PSM-DER-Q1-VDS"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "PSM-DER-Q1-VDS"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "power-snapshot-min",
+          "defect_id": "P05",
+          "name": "U1 VIN 降额越限（vin_max 降至 6.0V）",
+          "layer": "snapshot",
+          "expected": [
+            "PSM-DER-U1-VIN"
+          ],
+          "expected_kinds": [
+            "component_derating"
+          ],
+          "hit": [
+            "PSM-DER-U1-VIN"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "PSM-DER-U1-VIN"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "power-snapshot-min",
+          "defect_id": "P06",
+          "name": "U1 室温结温超限（RθJA 升至 250°C/W）",
+          "layer": "snapshot",
+          "expected": [
+            "PSM-TH-U1-AMBIENT25"
+          ],
+          "expected_kinds": [
+            "thermal_margin"
+          ],
+          "hit": [
+            "PSM-TH-U1-AMBIENT25"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "PSM-TH-U1-AMBIENT25"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "power-snapshot-min",
+          "defect_id": "P07",
+          "name": "SPICE 节点电压越窗（3v3 跌至 3.05V）",
+          "layer": "snapshot",
+          "expected": [
+            "PSM-SP-NODES"
+          ],
+          "expected_kinds": [
+            "spice_operating_point"
+          ],
+          "hit": [
+            "PSM-SP-NODES"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "PSM-SP-NODES"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "power-snapshot-min",
+          "defect_id": "P08",
+          "name": "SPICE 支路电流越窗（v_ldo 升至 -0.35A）",
+          "layer": "snapshot",
+          "expected": [
+            "PSM-SP-CURRENTS"
+          ],
+          "expected_kinds": [
+            "spice_operating_point"
+          ],
+          "hit": [
+            "PSM-SP-CURRENTS"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "PSM-SP-CURRENTS"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        }
+      ]
+    },
+    {
       "case": "six-layer-hs",
       "defects_total": 8,
       "detected": 8,
@@ -3141,6 +3371,18 @@
       "hit_rate": 1.0
     },
     {
+      "kind": "component_derating",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "P04",
+        "P05"
+      ],
+      "hit_rate": 1.0
+    },
+    {
       "kind": "component_footprint",
       "expected_checks": 1,
       "hit": 1,
@@ -3276,6 +3518,19 @@
       "defects": [
         "D01",
         "D02"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "lcsc_supply_status",
+      "expected_checks": 5,
+      "hit": 5,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "P01",
+        "P02",
+        "P03"
       ],
       "hit_rate": 1.0
     },
@@ -3816,6 +4071,29 @@
       "defects": [
         "D04",
         "F02"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "spice_operating_point",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "P07",
+        "P08"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "thermal_margin",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "P06"
       ],
       "hit_rate": 1.0
     },

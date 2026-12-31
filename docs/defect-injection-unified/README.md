@@ -1,4 +1,4 @@
-# 统一缺陷注入基准（7 案例 / 100+ 缺陷）
+# 统一缺陷注入基准（8 案例 / 100+ 缺陷）
 
 > 本文件由 `python tools/run_defect_benchmark.py` 自动生成。所有变体均复制真实案例工程文件、
 > 用脚本精确改写导出文件或 PCB 文件后跑完整断言引擎；原始案例目录只读。
@@ -7,11 +7,11 @@
 
 | 指标 | 数值 |
 |---|---|
-| 覆盖案例 | 7 个（`breath-led`, `dfm-prod-min`, `eight-layer-hs`, `i2c-pullup-min`, `i2c-address-shared`, `ldo-3v3-min`, `six-layer-hs`） |
-| 注入缺陷（非对照） | 105 |
-| 检出缺陷 | 105 |
+| 覆盖案例 | 8 个（`breath-led`, `dfm-prod-min`, `eight-layer-hs`, `i2c-pullup-min`, `i2c-address-shared`, `ldo-3v3-min`, `power-snapshot-min`, `six-layer-hs`） |
+| 注入缺陷（非对照） | 113 |
+| 检出缺陷 | 113 |
 | 缺陷检出率 | 100.0% |
-| 预期断言检查 / 命中 | 126 / 126（100.0%） |
+| 预期断言检查 / 命中 | 136 / 136（100.0%） |
 | 预期断言 UNVERIFIABLE 次数 | 0 |
 | 对照组误报案例数 | 0 |
 | 预期断言未命中缺陷 | 无 |
@@ -26,6 +26,7 @@
 | `i2c-pullup-min` | 6 | 6 | 100.0% | 6/6 | 无 | 无 | 无（零误报） |
 | `i2c-address-shared` | 1 | 1 | 100.0% | 1/1 | 无 | 无 | 无（零误报） |
 | `ldo-3v3-min` | 30 | 30 | 100.0% | 30/30 | 无 | 无 | 无（零误报） |
+| `power-snapshot-min` | 8 | 8 | 100.0% | 8/8 | 无 | 无 | 无（零误报） |
 | `six-layer-hs` | 8 | 8 | 100.0% | 8/8 | 无 | 无 | 无（零误报） |
 
 ## 按断言 kind 汇总（检出率 / UNVERIFIABLE 原因）
@@ -38,6 +39,7 @@
 | `bom_supplier_part_present` | 2 | 2 | 2 | 100.0% | 无 | 无 |
 | `component_attribute_present` | 2 | 2 | 2 | 100.0% | 无 | 无 |
 | `component_count` | 1 | 1 | 1 | 100.0% | 无 | 无 |
+| `component_derating` | 2 | 2 | 2 | 100.0% | 无 | 无 |
 | `component_footprint` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `component_lcsc` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `component_mpn_allowlist` | 1 | 1 | 1 | 100.0% | 无 | 无 |
@@ -50,6 +52,7 @@
 | `gerber_members_nonempty` | 2 | 2 | 2 | 100.0% | 无 | 无 |
 | `i2c_address_unique` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `lcsc_reselection` | 2 | 2 | 2 | 100.0% | 无 | 无 |
+| `lcsc_supply_status` | 3 | 5 | 5 | 100.0% | 无 | 无 |
 | `led_current_limit_resistor` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `net_connectivity` | 6 | 6 | 6 | 100.0% | 无 | 无 |
 | `net_exists` | 6 | 6 | 6 | 100.0% | 无 | 无 |
@@ -95,6 +98,8 @@
 | `pins_common_net` | 2 | 2 | 2 | 100.0% | 无 | 无 |
 | `production_file` | 4 | 4 | 4 | 100.0% | 无 | 无 |
 | `same_name_pins` | 2 | 2 | 2 | 100.0% | 无 | 无 |
+| `spice_operating_point` | 2 | 2 | 2 | 100.0% | 无 | 无 |
+| `thermal_margin` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `topology_isolated` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `topology_path` | 4 | 4 | 4 | 100.0% | 无 | 无 |
 
@@ -199,6 +204,14 @@
 | `ldo-3v3-min` | F28 | 稳压器错料号（封装未变） | netlist | 是 | X-LDO-6, X-LDO-8 | — | 2 |
 | `ldo-3v3-min` | F29 | 输入输出电源轨 0Ω 短接 | netlist | 是 | X-LDO-10 | — | 9 |
 | `ldo-3v3-min` | F30 | 输出电容错挂输入轨 | netlist | 是 | X-LDO-11 | — | 6 |
+| `power-snapshot-min` | P01 | LCSC 库存不足（C6186 降至 10 颗） | snapshot | 是 | PSM-SUP-BUDGET, PSM-SUP-STOCK | — | 2 |
+| `power-snapshot-min` | P02 | 器件生命周期转为 EOL（C20917） | snapshot | 是 | PSM-SUP-BUDGET, PSM-SUP-STOCK | — | 2 |
+| `power-snapshot-min` | P03 | 采购总成本超预算（C6186 单价涨至 0.50 USD） | snapshot | 是 | PSM-SUP-BUDGET | — | 1 |
+| `power-snapshot-min` | P04 | Q1 VDS 降额越限（vds_max 降至 6.0V） | snapshot | 是 | PSM-DER-Q1-VDS | — | 1 |
+| `power-snapshot-min` | P05 | U1 VIN 降额越限（vin_max 降至 6.0V） | snapshot | 是 | PSM-DER-U1-VIN | — | 1 |
+| `power-snapshot-min` | P06 | U1 室温结温超限（RθJA 升至 250°C/W） | snapshot | 是 | PSM-TH-U1-AMBIENT25 | — | 1 |
+| `power-snapshot-min` | P07 | SPICE 节点电压越窗（3v3 跌至 3.05V） | snapshot | 是 | PSM-SP-NODES | — | 1 |
+| `power-snapshot-min` | P08 | SPICE 支路电流越窗（v_ldo 升至 -0.35A） | snapshot | 是 | PSM-SP-CURRENTS | — | 1 |
 | `six-layer-hs` | S01 | 内层铜层停用退化为四层板 | pcb | 是 | SL-5 | — | 1 |
 | `six-layer-hs` | S02 | 高速差分改用通孔破坏盲埋孔跨层 | pcb | 是 | SL-12, SL-16 | — | 2 |
 | `six-layer-hs` | S03 | 差分换层过孔不对称拉远 | pcb | 是 | SL-16 | — | 3 |

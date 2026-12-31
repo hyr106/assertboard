@@ -2161,6 +2161,183 @@ DFM_DEFECTS: list[Defect] = [
 ]
 
 
+# --------------------------------------------------------------------------
+# 离线快照案例（power-snapshot-min）：供应 / 降额 / 热余量 / SPICE 工作点
+# --------------------------------------------------------------------------
+
+POWER_SNAPSHOT_CASE = "power-snapshot-min"
+
+
+def _edit_json_file(path: str, fn: Callable[[dict], None]) -> None:
+    with open(path, encoding="utf-8-sig") as f:
+        data = json.load(f)
+    if not isinstance(data, dict):
+        raise InjectionError(f"快照 JSON 顶层必须是对象: {path}")
+    fn(data)
+    _write_text_atomic(path, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+
+
+def _verify_json_value(path: str, getter: Callable[[dict], object], expected: object) -> bool:
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            data = json.load(f)
+        return isinstance(data, dict) and getter(data) == expected
+    except (OSError, UnicodeDecodeError, ValueError, KeyError, TypeError, RecursionError):
+        return False
+
+
+def _psm01_low_stock(case_dir: str) -> None:
+    def _mut(d: dict) -> None:
+        part = d["parts"]["C6186"]
+        part["stock"] = 10
+        part["stock_sz"] = 10
+
+    _edit_json_file(os.path.join(case_dir, "supply-snapshot.json"), _mut)
+
+
+def _psm02_eol(case_dir: str) -> None:
+    def _mut(d: dict) -> None:
+        d["parts"]["C20917"]["lifecycle"] = "eol"
+
+    _edit_json_file(os.path.join(case_dir, "supply-snapshot.json"), _mut)
+
+
+def _psm03_over_budget(case_dir: str) -> None:
+    def _mut(d: dict) -> None:
+        part = d["parts"]["C6186"]
+        part["unit_price"] = 0.5
+        tiers = part.get("price_tiers")
+        if isinstance(tiers, list):
+            for t in tiers:
+                if isinstance(t, dict):
+                    t["unit_price"] = 0.5
+
+    _edit_json_file(os.path.join(case_dir, "supply-snapshot.json"), _mut)
+
+
+def _psm04_q1_vds_derating(case_dir: str) -> None:
+    def _mut(d: dict) -> None:
+        d["parts"]["C20917"]["fields"]["vds_max"]["value"] = 6.0
+
+    _edit_json_file(os.path.join(case_dir, "datasheet-snapshot.json"), _mut)
+
+
+def _psm05_u1_vin_derating(case_dir: str) -> None:
+    def _mut(d: dict) -> None:
+        d["parts"]["C6186"]["fields"]["vin_max"]["value"] = 6.0
+
+    _edit_json_file(os.path.join(case_dir, "datasheet-snapshot.json"), _mut)
+
+
+def _psm06_u1_thermal(case_dir: str) -> None:
+    def _mut(d: dict) -> None:
+        d["parts"]["C6186"]["fields"]["r_theta_ja"]["value"] = 250.0
+
+    _edit_json_file(os.path.join(case_dir, "datasheet-snapshot.json"), _mut)
+
+
+def _psm07_spice_node(case_dir: str) -> None:
+    def _mut(d: dict) -> None:
+        d["nodes"]["3v3"] = 3.05
+
+    _edit_json_file(os.path.join(case_dir, "spice-operating-point.json"), _mut)
+
+
+def _psm08_spice_current(case_dir: str) -> None:
+    def _mut(d: dict) -> None:
+        d["currents"]["v_ldo#branch"] = -0.35
+
+    _edit_json_file(os.path.join(case_dir, "spice-operating-point.json"), _mut)
+
+
+POWER_SNAPSHOT_DEFECTS: list[Defect] = [
+    Defect(
+        "P00", "对照组（未改动）", "control", "复制工程但未注入任何缺陷，用于检验零误报",
+        lambda c: None, [], case=POWER_SNAPSHOT_CASE,
+    ),
+    Defect(
+        "P01", "LCSC 库存不足（C6186 降至 10 颗）", "snapshot",
+        "将 supply-snapshot.json 中 C6186 库存改为 10（100 块投产需 ≥100）",
+        _psm01_low_stock, ["PSM-SUP-STOCK", "PSM-SUP-BUDGET"],
+        verify=lambda c: _verify_json_value(
+            os.path.join(c, "supply-snapshot.json"),
+            lambda d: d["parts"]["C6186"]["stock"], 10,
+        ),
+        case=POWER_SNAPSHOT_CASE,
+    ),
+    Defect(
+        "P02", "器件生命周期转为 EOL（C20917）", "snapshot",
+        "将 supply-snapshot.json 中 C20917 lifecycle 改为 eol（不在 allowed_lifecycle=['active']）",
+        _psm02_eol, ["PSM-SUP-STOCK", "PSM-SUP-BUDGET"],
+        verify=lambda c: _verify_json_value(
+            os.path.join(c, "supply-snapshot.json"),
+            lambda d: d["parts"]["C20917"]["lifecycle"], "eol",
+        ),
+        case=POWER_SNAPSHOT_CASE,
+    ),
+    Defect(
+        "P03", "采购总成本超预算（C6186 单价涨至 0.50 USD）", "snapshot",
+        "将 supply-snapshot.json 中 C6186 阶梯单价统一改为 0.50 USD，100 块整板成本 > 30 USD",
+        _psm03_over_budget, ["PSM-SUP-BUDGET"],
+        verify=lambda c: _verify_json_value(
+            os.path.join(c, "supply-snapshot.json"),
+            lambda d: d["parts"]["C6186"]["unit_price"], 0.5,
+        ),
+        case=POWER_SNAPSHOT_CASE,
+    ),
+    Defect(
+        "P04", "Q1 VDS 降额越限（vds_max 降至 6.0V）", "snapshot",
+        "将 datasheet-snapshot.json 中 C20917 vds_max 改为 6.0V（5.0/6.0=83.3% > 80%）",
+        _psm04_q1_vds_derating, ["PSM-DER-Q1-VDS"],
+        verify=lambda c: _verify_json_value(
+            os.path.join(c, "datasheet-snapshot.json"),
+            lambda d: d["parts"]["C20917"]["fields"]["vds_max"]["value"], 6.0,
+        ),
+        case=POWER_SNAPSHOT_CASE,
+    ),
+    Defect(
+        "P05", "U1 VIN 降额越限（vin_max 降至 6.0V）", "snapshot",
+        "将 datasheet-snapshot.json 中 C6186 vin_max 改为 6.0V（5.0/6.0=83.3% > 80%）",
+        _psm05_u1_vin_derating, ["PSM-DER-U1-VIN"],
+        verify=lambda c: _verify_json_value(
+            os.path.join(c, "datasheet-snapshot.json"),
+            lambda d: d["parts"]["C6186"]["fields"]["vin_max"]["value"], 6.0,
+        ),
+        case=POWER_SNAPSHOT_CASE,
+    ),
+    Defect(
+        "P06", "U1 室温结温超限（RθJA 升至 250°C/W）", "snapshot",
+        "将 datasheet-snapshot.json 中 C6186 r_theta_ja 改为 250°C/W（25+0.34×250=110°C > 100°C）",
+        _psm06_u1_thermal, ["PSM-TH-U1-AMBIENT25"],
+        verify=lambda c: _verify_json_value(
+            os.path.join(c, "datasheet-snapshot.json"),
+            lambda d: d["parts"]["C6186"]["fields"]["r_theta_ja"]["value"], 250.0,
+        ),
+        case=POWER_SNAPSHOT_CASE,
+    ),
+    Defect(
+        "P07", "SPICE 节点电压越窗（3v3 跌至 3.05V）", "snapshot",
+        "将 spice-operating-point.json 中 nodes['3v3'] 改为 3.05V（窗口 [3.2, 3.4]V）",
+        _psm07_spice_node, ["PSM-SP-NODES"],
+        verify=lambda c: _verify_json_value(
+            os.path.join(c, "spice-operating-point.json"),
+            lambda d: d["nodes"]["3v3"], 3.05,
+        ),
+        case=POWER_SNAPSHOT_CASE,
+    ),
+    Defect(
+        "P08", "SPICE 支路电流越窗（v_ldo 升至 -0.35A）", "snapshot",
+        "将 spice-operating-point.json 中 currents['v_ldo#branch'] 改为 -0.35A（窗口 [-0.21, -0.19]A）",
+        _psm08_spice_current, ["PSM-SP-CURRENTS"],
+        verify=lambda c: _verify_json_value(
+            os.path.join(c, "spice-operating-point.json"),
+            lambda d: d["currents"]["v_ldo#branch"], -0.35,
+        ),
+        case=POWER_SNAPSHOT_CASE,
+    ),
+]
+
+
 def defects_for(case: str | None) -> list[Defect]:
     """返回适用于该案例的缺陷集。
 
@@ -2180,6 +2357,8 @@ def defects_for(case: str | None) -> list[Defect]:
         return EIGHT_LAYER_DEFECTS
     if name == DFM_CASE:
         return DFM_DEFECTS
+    if name == POWER_SNAPSHOT_CASE:
+        return POWER_SNAPSHOT_DEFECTS
     return DEFECTS
 
 
@@ -2358,9 +2537,13 @@ def _populate_variant(src_case: str, dst_case: str, defect: Defect) -> str:
     except OSError as exc:
         raise InjectionError(f"源案例目录不可读: {src_case}: {_safe_text(exc)}") from exc
     for fn in src_entries:
-        if fn.lower().endswith((".eprj3", ".ecfg")):
+        if fn.lower().endswith((".eprj3", ".ecfg")) or fn in (
+            "supply-snapshot.json",
+            "datasheet-snapshot.json",
+            "spice-operating-point.json",
+        ):
             shutil.copy2(os.path.join(src_case, fn), os.path.join(dst_case, fn))
-    for sub in ("project", "panel", "runtime"):
+    for sub in ("project", "panel", "runtime", "spice"):
         src_sub = os.path.join(src_case, sub)
         if os.path.isdir(src_sub):
             shutil.copytree(src_sub, os.path.join(dst_case, sub))
