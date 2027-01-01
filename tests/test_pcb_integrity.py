@@ -291,6 +291,37 @@ class TestPcbReadErrors(unittest.TestCase):
         self.assertEqual(_parse_silk_polyline(["CIRCLE", 1e308, 0.0, 1e308]), ([], True))
         self.assertEqual(_polygon_pad_extent({"path": [-1e308, 0.0, "L", 1e308, 10.0]}), (0.0, 0.0))
 
+    def test_add_silk_guards_overflow_and_scaled_centroid(self):
+        import json
+        import math
+        import tempfile
+        from pathlib import Path
+        from assertboard.evidence.pcb import load_pcb
+
+        def _rec(head, body):
+            return f"{json.dumps(head)}||{json.dumps(body)}|"
+
+        lines = [
+            _rec({"type": "DOCHEAD", "id": "fp1"}, {"uuid": "FP_OV", "docType": "FOOTPRINT"}),
+            _rec({"type": "STRING", "id": "s_ov"}, {"layerId": 3, "x": 1e308, "y": 0.0, "text": "OV", "strokeWidth": 6.0}),
+            _rec({"type": "DOCHEAD", "id": "b1"}, {"uuid": "BRD", "docType": "PCB"}),
+            _rec({"type": "COMPONENT", "id": "c1"}, {"x": 1e308, "y": 0.0, "angle": 0.0, "layerId": 1}),
+            _rec({"type": "ATTR", "id": "a1"}, {"parentId": "c1", "key": "Designator", "value": "R1", "valueVisible": False, "layerId": 3}),
+            _rec({"type": "ATTR", "id": "a2"}, {"parentId": "c1", "key": "Footprint", "value": "FP_OV"}),
+            _rec({"type": "LINE", "id": "l1"}, {"layerId": 3, "startX": 1e308, "startY": 0.0, "endX": 1e308, "endY": 10.0, "width": 6.0}),
+            _rec({"type": "POLY", "id": "p1"}, {"layerId": 3, "path": [1e308, 0.0, "L", 1e308, 10.0], "width": 6.0}),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            fp = Path(tmp) / "silk_ov.epcb2"
+            fp.write_text("\n".join(lines), encoding="utf-8")
+            board = load_pcb(str(fp))
+        by_id = {m.record_id: m for m in board.silk_marks}
+        self.assertNotIn("s_ov", by_id)
+        self.assertIn("l1", by_id)
+        self.assertTrue(math.isfinite(by_id["l1"].x_mil))
+        self.assertIn("p1", by_id)
+        self.assertTrue(math.isfinite(by_id["p1"].x_mil))
+
 
 if __name__ == "__main__":
     unittest.main()

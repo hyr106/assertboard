@@ -1187,6 +1187,8 @@ def load_pcb(path: str) -> PcbBoard:
             xv, yv = rec_b.get("x"), rec_b.get("y")
             if _finite_number(xv) and _finite_number(yv):
                 bx, by = _xform(float(xv), float(yv))
+                if not (math.isfinite(bx) and math.isfinite(by)):
+                    return
                 board.silk_marks.append(
                     PcbSilkMark(
                         layer_id=eff_layer,
@@ -1214,12 +1216,18 @@ def load_pcb(path: str) -> PcbBoard:
                     if sampled:
                         local_pts = sampled
                 xpts_arc = tuple(_xform(px, py) for px, py in local_pts)
+                if not all(math.isfinite(px) and math.isfinite(py) for px, py in xpts_arc):
+                    return
+                mx = xpts_arc[0][0] / 2.0 + xpts_arc[-1][0] / 2.0
+                my = xpts_arc[0][1] / 2.0 + xpts_arc[-1][1] / 2.0
+                if not (math.isfinite(mx) and math.isfinite(my)):
+                    return
                 board.silk_marks.append(
                     PcbSilkMark(
                         layer_id=eff_layer,
                         kind=rt.lower(),
-                        x_mil=(xpts_arc[0][0] + xpts_arc[-1][0]) / 2.0,
-                        y_mil=(xpts_arc[0][1] + xpts_arc[-1][1]) / 2.0,
+                        x_mil=mx,
+                        y_mil=my,
                         owner_designator=owner,
                         record_id=rid,
                         points=xpts_arc,
@@ -1230,10 +1238,15 @@ def load_pcb(path: str) -> PcbBoard:
             pts, closed = _parse_silk_polyline(rec_b.get("path") or [])
             if pts:
                 xpts = [_xform(px, py) for px, py in pts]
+                if not all(math.isfinite(px) and math.isfinite(py) for px, py in xpts):
+                    return
                 if closed and len(xpts) >= 2 and xpts[-1] != xpts[0]:
                     xpts.append(xpts[0])
-                cx = sum(p[0] for p in xpts) / len(xpts)
-                cy = sum(p[1] for p in xpts) / len(xpts)
+                n_pts = len(xpts)
+                cx = sum(p[0] / n_pts for p in xpts)
+                cy = sum(p[1] / n_pts for p in xpts)
+                if not (math.isfinite(cx) and math.isfinite(cy)):
+                    return
                 board.silk_marks.append(
                     PcbSilkMark(
                         layer_id=eff_layer,
