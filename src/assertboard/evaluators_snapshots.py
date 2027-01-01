@@ -131,6 +131,8 @@ def _snapshot_identity_problem(comp: Component, snapshot: dict, lcsc: str) -> st
     """读取额定值前，逐项核对手册声明的制造商型号和封装。"""
     parts = snapshot.get("parts") if isinstance(snapshot, dict) else {}
     entry = parts.get(str(lcsc or "").strip().upper()) if isinstance(parts, dict) else None
+    if entry and entry.get("source_error"):
+        return f"数据手册快照来源格式无效：{entry['source_error']}"
     issue = _mpn_problem(comp, lcsc, entry or {})
     if issue:
         return issue
@@ -399,7 +401,7 @@ def eval_component_derating(a: Assertion, ctx: Context) -> Result:
             snapshot_problem = f"缺少数据手册快照 {snapshot_rel}（rated_key 无法取值）"
         else:
             try:
-                snapshot = load_datasheet_snapshot(snapshot_path)
+                snapshot = load_datasheet_snapshot(snapshot_path, isolate_bad_sources=True)
             except DatasheetError as exc:
                 snapshot_problem = f"数据手册快照 {snapshot_rel} 格式无效：{exc}"
 
@@ -554,7 +556,7 @@ def eval_thermal_margin(a: Assertion, ctx: Context) -> Result:
                 f"缺少数据手册快照 {snapshot_rel}，无法取得 {des} 的热阻/最高结温；证据缺失不判为通过",
             )
         try:
-            snapshot = load_datasheet_snapshot(snapshot_path)
+            snapshot = load_datasheet_snapshot(snapshot_path, isolate_bad_sources=True)
         except DatasheetError as exc:
             return _unverifiable(a, f"数据手册快照 {snapshot_rel} 格式无效：{exc}")
         identity_problem = _snapshot_identity_problem(comp, snapshot, lcsc)

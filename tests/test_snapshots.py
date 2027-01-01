@@ -915,6 +915,23 @@ class TestComponentDerating(unittest.TestCase):
                 self.assertEqual(result.verdict, Verdict.UNVERIFIABLE)
                 self.assertIn("重复", _txt(result))
 
+        thermal = _a("thermal_margin", {"designator": "Q1", "power_w": 1, "ambient_c": 25})
+        fields = {"vds_max": 30, "r_theta_ja": 50, "tj_max": 150}
+        for key, value in (("pdf_sha256", "a" * 63), ("pdf_sha256", "z" * 64),
+                           ("pdf_sha256", False), ("pdf_sha256", 10**63), ("pdf", ["a.pdf"])):
+            entry = {key: value, "fields": fields}
+            data = _datasheet_snapshot({"C1": entry, "C2": {"fields": {"r_theta_ja": 140, "tj_max": 150}}})
+            _write_json(os.path.join(self.dir, "datasheet-snapshot.json"), data)
+            independent = evaluate(thermal, _ctx([_comp("Q1", "C2")], self.dir))
+            self.assertEqual(independent.verdict, Verdict.FAIL, _txt(independent))
+            for assertion in (check, thermal):
+                with self.subTest(key=key, value=value, kind=assertion.kind):
+                    result = evaluate(assertion, ctx)
+                    self.assertEqual(result.verdict, Verdict.UNVERIFIABLE, _txt(result))
+                    self.assertIn(key, _txt(result))
+            with self.subTest(merge=value), self.assertRaisesRegex(ds.DatasheetError, key):
+                ds.merge_datasheet_snapshot(data, "C1", {key: value, "fields": {"pd_max": 1}})
+
         _write_json(
             os.path.join(self.dir, "datasheet-snapshot.json"),
             _datasheet_snapshot({"C1": {"fields": {"vds_max": 10**400}}}),

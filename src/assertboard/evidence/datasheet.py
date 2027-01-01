@@ -1503,7 +1503,7 @@ def _finite(value: Any) -> bool:
         return False
 
 
-def validate_datasheet_snapshot(data: Any) -> dict:
+def validate_datasheet_snapshot(data: Any, *, isolate_bad_sources: bool = False) -> dict:
     """校验 datasheet-snapshot.json：按立创编号归档手册字段值。"""
     if not isinstance(data, dict):
         raise DatasheetError(f"快照顶层必须是 JSON 对象，实际为 {type(data).__name__}")
@@ -1560,10 +1560,25 @@ def validate_datasheet_snapshot(data: Any) -> dict:
         mpn = entry.get("mpn")
         if mpn is not None and not isinstance(mpn, str):
             raise DatasheetError(f"parts[{lcsc}].mpn 必须是字符串")
+        pdf = entry.get("pdf")
+        digest = entry.get("pdf_sha256")
+        source_error = ""
+        if pdf is not None and not isinstance(pdf, str):
+            source_error = f"parts[{lcsc}].pdf 必须是字符串"
+        elif digest is not None and (
+            not isinstance(digest, str) or (digest and not re.fullmatch(r"[0-9A-Fa-f]{64}", digest.strip()))
+        ):
+            source_error = f"parts[{lcsc}].pdf_sha256 必须是 64 位十六进制字符串或空串"
+        if source_error:
+            if not isolate_bad_sources:
+                raise DatasheetError(source_error)
+            # 仅供求值，移除不可用字段，避免一个料号遮蔽其他器件的已知违反。
+            normalized[upper] = {"source_error": source_error, "fields": {}}
+            continue
         normalized[upper] = {
             "mpn": (mpn or "").strip(),
-            "pdf": str(entry.get("pdf") or ""),
-            "pdf_sha256": str(entry.get("pdf_sha256") or ""),
+            "pdf": pdf or "",
+            "pdf_sha256": (digest or "").strip().lower(),
             "package": pkg_val or "",
             "fields": norm_fields,
         }
@@ -1575,7 +1590,7 @@ def validate_datasheet_snapshot(data: Any) -> dict:
     }
 
 
-def load_datasheet_snapshot(path: str) -> dict:
+def load_datasheet_snapshot(path: str, *, isolate_bad_sources: bool = False) -> dict:
     """读取并校验 datasheet-snapshot.json。"""
     import json
 
@@ -1588,7 +1603,7 @@ def load_datasheet_snapshot(path: str) -> dict:
         raise DatasheetError(f"快照文件不可读: {path}: {exc}") from None
     except (ValueError, RecursionError) as exc:
         raise DatasheetError(f"快照不是合法 JSON: {path}: {exc}") from None
-    return validate_datasheet_snapshot(data)
+    return validate_datasheet_snapshot(data, isolate_bad_sources=isolate_bad_sources)
 
 
 def lookup_field(snapshot: dict, lcsc: str, key: str) -> dict | None:
@@ -1767,8 +1782,8 @@ def merge_datasheet_snapshot(
         for key in ("pdf", "pdf_sha256"):
             old_entry[key] = new_entry[key]
     elif len(retained) < len(old_fields):
-        old_hash = old_entry["pdf_sha256"].strip().lower()
-        new_hash = new_entry["pdf_sha256"].strip().lower()
+        old_hash = old_entry["pdf_sha256"]
+        new_hash = new_entry["pdf_sha256"]
         if old_hash != new_hash or (not old_hash and old_entry["pdf"] != new_entry["pdf"]):
             raise DatasheetError(
                 f"{code} 合并后将混用不同或无法核实的 PDF 来源，旧字段仍有 {', '.join(sorted(retained))}。"
