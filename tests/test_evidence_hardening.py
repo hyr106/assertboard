@@ -1133,6 +1133,64 @@ class EvidenceHardeningTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             rp._line_crossing((0.0, math.nan), (10.0, 10.0), 10.0)
 
+    def test_hv_creepage_and_power_via_array_guard_deduct_and_radius_overflow(self):
+        from assertboard.assertion import Assertion, Verdict
+        from assertboard.evaluators import Context, evaluate
+        from assertboard.evidence.pcb import PcbBoard, PcbComponent, PcbVia
+
+        board_hv = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1, 2},
+            inner_copper_order=[],
+            vias=[
+                PcbVia(net="HV", x_mil=-1e308, y_mil=0.0, diameter_mil=20.0, hole_mil=10.0, via_type="NORMAL", record_id="V1"),
+                PcbVia(net="GND", x_mil=1e308, y_mil=0.0, diameter_mil=20.0, hole_mil=10.0, via_type="NORMAL", record_id="V2"),
+            ],
+        )
+        ctx_hv = Context(case_dir=".", netlist_path="", export_dir=".", pcb_path="mem.epcb2")
+        ctx_hv._pcb = board_hv
+        ctx_hv._pcb_loaded = True
+        r_hv = evaluate(
+            Assertion.from_dict(
+                {
+                    "id": "HV-OVF",
+                    "kind": "pcb_creepage_hv_clearance",
+                    "params": {"hv_nets": ["HV"], "lv_nets": ["GND"], "min_clearance_mm": 2.0},
+                }
+            ),
+            ctx_hv,
+        )
+        self.assertEqual(r_hv.verdict, Verdict.UNVERIFIABLE)
+
+        board_va = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1, 2},
+            inner_copper_order=[],
+            components={"U1": PcbComponent(designator="U1", x_mil=-1e308, y_mil=0.0, angle=0.0, layer_id=1)},
+            vias=[PcbVia(net="VCC", x_mil=1e308, y_mil=0.0, diameter_mil=20.0, hole_mil=10.0, via_type="NORMAL", record_id="V1")],
+        )
+        ctx_va = Context(case_dir=".", netlist_path="", export_dir=".", pcb_path="mem.epcb2")
+        ctx_va._pcb = board_va
+        ctx_va._pcb_loaded = True
+        r_va = evaluate(
+            Assertion.from_dict(
+                {
+                    "id": "VA-OVF",
+                    "kind": "pcb_power_via_array",
+                    "params": {
+                        "net": "VCC",
+                        "required_layer_ids": [1, 2],
+                        "min_via_count": 1,
+                        "around_designator": "U1",
+                        "radius_mm": 5.0,
+                    },
+                }
+            ),
+            ctx_va,
+        )
+        self.assertEqual(r_va.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("溢出", r_va.note)
+
 
 if __name__ == "__main__":
     unittest.main()

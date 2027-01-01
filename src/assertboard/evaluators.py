@@ -4847,7 +4847,15 @@ def eval_pcb_power_via_array(a: Assertion, ctx: Context) -> Result:
             uncertain.append(f"过孔 {via.record_id or '?'} 缺少有效坐标")
             continue
         if center_mil is not None and radius_mm is not None:
-            dist_mm = mil_to_mm(math.hypot(via.x_mil - center_mil[0], via.y_mil - center_mil[1]))
+            dx = via.x_mil - center_mil[0]
+            dy = via.y_mil - center_mil[1]
+            if not (math.isfinite(dx) and math.isfinite(dy)):
+                uncertain.append(f"过孔 {via.record_id or '?'} 与参考器件 {around_des} 的距离溢出，无法按半径筛选")
+                continue
+            dist_mm = mil_to_mm(math.hypot(dx, dy))
+            if not math.isfinite(dist_mm):
+                uncertain.append(f"过孔 {via.record_id or '?'} 与参考器件 {around_des} 的距离非有限，无法按半径筛选")
+                continue
             if dist_mm > radius_mm + 1e-6:
                 continue
         contacts = via_layers.contact_layers(via)
@@ -9687,8 +9695,8 @@ def eval_pcb_creepage_hv_clearance(a: Assertion, ctx: Context) -> Result:
         )
 
     def _gap_mm(c: float, deduct: float) -> float:
-        if not math.isfinite(c):
-            # 距离计算溢出为 NaN 时 max(0.0, nan) 会静默得到 0.0，误报成 0 mm 违规。
+        if not (math.isfinite(c) and math.isfinite(deduct)) or deduct < 0:
+            # 距离或半径和溢出时 max(0.0, nan/-inf) 会静默得到 0.0，误报成 0 mm 违规。
             return math.nan
         return mil_to_mm(max(0.0, c - deduct))
 
