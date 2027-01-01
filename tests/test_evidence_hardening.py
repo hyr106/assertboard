@@ -2758,6 +2758,39 @@ class EvidenceHardeningTest(unittest.TestCase):
             with self.subTest(bad=repr(bad)):
                 self.assertEqual(_probe_cases(bad), [])  # type: ignore[arg-type]
 
+    def test_pcb_designator_value_visible_rejects_string_false(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from assertboard.evidence.pcb import load_pcb
+
+        def _rec(head: dict, body: dict) -> str:
+            return f"{json.dumps(head)}||{json.dumps(body)}|"
+
+        lines = [
+            _rec({"type": "DOCHEAD"}, {"docType": "PCB", "uuid": "pcb-vis"}),
+            _rec({"type": "LAYER", "id": "l1"}, {"id": 1, "name": "TopLayer", "type": "TOP", "isEnable": True}),
+            _rec({"type": "LAYER", "id": "l3"}, {"id": 3, "name": "TopSilk", "type": "SILK", "isEnable": True}),
+            _rec({"type": "COMPONENT", "id": "c1"}, {"x": 100, "y": 100, "layerId": 1}),
+            _rec({"type": "COMPONENT", "id": "c2"}, {"x": 200, "y": 100, "layerId": 1}),
+            _rec({"type": "COMPONENT", "id": "c3"}, {"x": 300, "y": 100, "layerId": 1}),
+            _rec({"type": "COMPONENT", "id": "c4"}, {"x": 400, "y": 100, "layerId": 1}),
+            _rec({"type": "ATTR", "id": "a1"}, {"parentId": "c1", "key": "Designator", "value": "R1", "layerId": 3, "x": 100, "y": 100, "valueVisible": "false"}),
+            _rec({"type": "ATTR", "id": "a2"}, {"parentId": "c2", "key": "Designator", "value": "R2", "layerId": 3, "x": 200, "y": 100, "valueVisible": "0"}),
+            _rec({"type": "ATTR", "id": "a3"}, {"parentId": "c3", "key": "Designator", "value": "R3", "layerId": 3, "x": 300, "y": 100, "valueVisible": "true"}),
+            _rec({"type": "ATTR", "id": "a4"}, {"parentId": "c4", "key": "Designator", "value": "R4", "layerId": 3, "x": 400, "y": 100}),
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "vis.epcb2"
+            p.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            board = load_pcb(str(p))
+        self.assertFalse(board.components["R1"].designator_visible)
+        self.assertFalse(board.components["R2"].designator_visible)
+        self.assertTrue(board.components["R3"].designator_visible)
+        self.assertTrue(board.components["R4"].designator_visible)
+        silk_texts = {m.text for m in board.silk_marks if m.is_designator}
+        self.assertEqual(silk_texts, {"R3", "R4"})
+
 
 if __name__ == "__main__":
     unittest.main()

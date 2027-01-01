@@ -87,6 +87,18 @@ def _finite_real(*vals: object) -> bool:
     return True
 
 
+def _attr_visible(value: object) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int):
+        return value != 0
+    if isinstance(value, float):
+        return math.isfinite(value) and value != 0.0
+    if isinstance(value, str):
+        return value.strip().lower() not in ("", "0", "false", "no", "off", "null", "none")
+    return False
+
+
 @dataclass
 class PcbComponent:
     """PCB 上的器件实例（物理实现）。"""
@@ -1016,7 +1028,7 @@ def load_pcb(path: str) -> PcbBoard:
             val = b.get("value")
             if key == "Designator":
                 designator_of[parent] = _s(val)
-                designator_vis_of[parent] = bool(b.get("valueVisible", True))
+                designator_vis_of[parent] = _attr_visible(b.get("valueVisible", True))
                 dlid = b.get("layerId")
                 designator_layer_of[parent] = int(dlid) if type(dlid) is int else 3
             elif key == "Footprint":
@@ -1296,7 +1308,7 @@ def load_pcb(path: str) -> PcbBoard:
     for h, b in board_doc:
         if h.get("type") != "ATTR" or not b:
             continue
-        if _s(b.get("key")) != "Designator" or not bool(b.get("valueVisible", True)):
+        if _s(b.get("key")) != "Designator" or not _attr_visible(b.get("valueVisible", True)):
             continue
         lid = b.get("layerId")
         if type(lid) is not int or lid not in (3, 4):
