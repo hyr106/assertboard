@@ -42,6 +42,15 @@ def _safe_text(value: Any) -> str:
     return s.encode("utf-8", errors="replace").decode("utf-8")
 
 
+def _unique_json_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"JSON 存在重复字段: {_safe_text(k)!r}")
+        out[k] = v
+    return out
+
+
 def _probe_lceda_cli(*, check_eda: bool = True, timeout: float = 15.0) -> dict[str, Any]:
     if not check_eda:
         return {"checked": False, "available": False, "note": "已通过 --no-eda 跳过本机 CLI 探测"}
@@ -77,12 +86,12 @@ def _probe_lceda_cli(*, check_eda: bool = True, timeout: float = 15.0) -> dict[s
         start = raw.find("{")
         end = raw.rfind("}")
         if start != -1 and end > start:
-            parsed = json.loads(raw[start : end + 1])
+            parsed = json.loads(raw[start : end + 1], object_pairs_hook=_unique_json_fields)
             if not isinstance(parsed, dict):
                 info["doctor_ok"] = False
                 info["doctor_error"] = "doctor 输出 JSON 顶层不是对象"
                 return info
-            info["doctor_ok"] = bool(parsed.get("ok"))
+            info["doctor_ok"] = parsed.get("ok") is True
             data = parsed.get("value") if isinstance(parsed.get("value"), dict) else (
                 parsed.get("data") if isinstance(parsed.get("data"), dict) else {}
             )

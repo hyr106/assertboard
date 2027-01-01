@@ -81,6 +81,68 @@ class CliUxTest(unittest.TestCase):
         self.assertEqual(rc, 2)
         self.assertIn("不能同时指定", err)
 
+    def test_crosscheck_fixture_and_runtime_meta_reject_duplicate_json_keys(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fix_path = os.path.join(tmp, "dup_fixture.json")
+            with open(fix_path, "w", encoding="utf-8") as f:
+                f.write('{"A-1":{"deepseek/deepseek-chat":"PASS"},"A-1":{"deepseek/deepseek-chat":"FAIL"}}')
+            rc, _out, err = _invoke(
+                [
+                    "crosscheck",
+                    CASE1,
+                    "--reviewer",
+                    "deepseek/deepseek-chat",
+                    "--reviewer",
+                    "zeoapi/gpt-6.2-astra",
+                    "--responses",
+                    fix_path,
+                ]
+            )
+            self.assertEqual(rc, 2)
+            self.assertIn("重复字段", err)
+
+            with open(os.path.join(tmp, "assertions.json"), "w", encoding="utf-8") as f:
+                f.write('{"project":{"pcb":"a.epcb2"},"project":{"pcb":"b.epcb2"},"assertions":[]}')
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                meta = cli._runtime_project_meta(tmp)
+            self.assertEqual(meta, {})
+            self.assertIn("重复字段", stderr.getvalue())
+
+    def test_doctor_probe_rejects_duplicate_json_keys_and_non_bool_ok(self):
+        import types
+        from unittest.mock import patch
+
+        from assertboard import doctor
+
+        def _fake_run(stdout: str):
+            return types.SimpleNamespace(stdout=stdout, stderr="", returncode=0)
+
+        with patch.object(doctor, "cli_available", return_value=True), patch.object(
+            doctor, "cli_path", return_value="lceda-pro"
+        ):
+            with patch.object(doctor.subprocess, "run", return_value=_fake_run('{"ok": true, "ok": false}')):
+                dup = doctor._probe_lceda_cli(check_eda=True)
+            self.assertFalse(dup["doctor_ok"])
+            self.assertIn("重复字段", dup.get("doctor_error", ""))
+
+            with patch.object(
+                doctor.subprocess,
+                "run",
+                return_value=_fake_run('{"ok": "false", "value": {"cliVersion": "4.1.148"}}'),
+            ):
+                bad_ok = doctor._probe_lceda_cli(check_eda=True)
+            self.assertFalse(bad_ok["doctor_ok"])
+
+            with patch.object(
+                doctor.subprocess,
+                "run",
+                return_value=_fake_run('{"ok": true, "value": {"cliVersion": "4.1.148"}}'),
+            ):
+                good = doctor._probe_lceda_cli(check_eda=True)
+            self.assertTrue(good["doctor_ok"])
+            self.assertEqual(good["version"], "4.1.148")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -58,6 +58,15 @@ def _safe_cli_text(value: object) -> str:
     return _clean_output_text(text)
 
 
+def _unique_json_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    out: dict[str, object] = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"JSON 存在重复字段: {_safe_cli_text(k)!r}")
+        out[k] = v
+    return out
+
+
 def _preflight_output_target(path: str, label: str) -> None:
     """在发起付费模型调用前检查输出路径；不可写时尽早失败。"""
     if not path:
@@ -1704,7 +1713,7 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
             return 2
         try:
             with open(args.responses, encoding="utf-8-sig") as f:
-                fixture = _json.load(f)
+                fixture = _json.load(f, object_pairs_hook=_unique_json_fields)
         except UnicodeDecodeError as exc:
             print(f"错误: 夹具文件不是合法 UTF-8: {_safe_cli_text(exc)}", file=sys.stderr)
             return 2
@@ -2160,7 +2169,7 @@ def _runtime_project_meta(case_dir: str) -> dict:
         return {}
     try:
         with open(apath, encoding="utf-8-sig") as f:
-            raw = json.load(f)
+            raw = json.load(f, object_pairs_hook=_unique_json_fields)
         if not isinstance(raw, dict):
             raise ValueError("断言集顶层必须是 JSON 对象")
         project = raw.get("project")
