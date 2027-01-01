@@ -722,6 +722,66 @@ class HtmlAndSkillUxTest(unittest.TestCase):
                     self.assertFalse(ok)
                     self.assertIn("sessionId", reason)
 
+    def test_cli_find_netlist_and_handlers_reject_directory_spoofs(self):
+        import argparse
+        import io
+        from contextlib import redirect_stderr
+
+        from assertboard import cli
+
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = Path(tmp)
+            exp = case_dir / "export"
+            exp.mkdir()
+            decoy_net = exp / "a-netlist.net"
+            decoy_net.mkdir()
+            self.assertEqual(cli._find_netlist(str(case_dir)), "")
+
+            real_net = exp / "b-netlist.net"
+            real_net.write_text("", encoding="utf-8")
+            self.assertEqual(Path(cli._find_netlist(str(case_dir))), real_net)
+
+            buf = io.StringIO()
+            with redirect_stderr(buf):
+                rc_gen = cli._cmd_generate(
+                    argparse.Namespace(
+                        case=str(case_dir),
+                        netlist=str(decoy_net),
+                        intent="",
+                        intent_file="",
+                    )
+                )
+            self.assertEqual(rc_gen, 2)
+            self.assertIn("找不到网表文件", buf.getvalue())
+
+            buf = io.StringIO()
+            with redirect_stderr(buf):
+                rc_q = cli._cmd_quality(
+                    argparse.Namespace(
+                        case=str(case_dir),
+                        set=[f"s1={decoy_net}"],
+                        work="",
+                        json=None,
+                        md=None,
+                        no_default=True,
+                    )
+                )
+            self.assertEqual(rc_q, 2)
+            self.assertIn("断言集文件不存在", buf.getvalue())
+
+            buf = io.StringIO()
+            with redirect_stderr(buf):
+                rc_cc = cli._cmd_crosscheck(
+                    argparse.Namespace(
+                        case=str(case_dir),
+                        assertions=None,
+                        reviewer=["openai/m1", "deepseek/m2"],
+                        responses=str(decoy_net),
+                    )
+                )
+            self.assertEqual(rc_cc, 2)
+            self.assertIn("夹具文件不存在", buf.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

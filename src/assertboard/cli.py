@@ -645,7 +645,7 @@ def _cmd_supply(args: argparse.Namespace) -> int:
 
         merge_path = None
         if args.merge:
-            if not args.json or not os.path.exists(args.json):
+            if not args.json or not os.path.isfile(args.json):
                 raise SnapshotError("--merge 需要 --json 指向一个已存在的供应快照文件")
             merge_path = args.json
 
@@ -1116,7 +1116,7 @@ def _find_netlist(case_dir: str) -> str:
         os.path.join(case_dir, "export", "*.net"),
     ]
     for pat in patterns:
-        hits = sorted(glob.glob(pat))
+        hits = sorted(h for h in glob.glob(pat) if os.path.isfile(h))
         if hits:
             return hits[0]
     return ""
@@ -1187,7 +1187,7 @@ def _cmd_generate(args: argparse.Namespace) -> int:
         return 2
 
     netlist_path = args.netlist or _find_netlist(case_dir)
-    if not netlist_path or not os.path.exists(netlist_path):
+    if not netlist_path or not os.path.isfile(netlist_path):
         print(
             f"错误: 在 {case_dir}/export 下找不到网表文件（*-netlist.net）。"
             "请用 --netlist 显式指定。",
@@ -1562,7 +1562,7 @@ def _cmd_quality(args: argparse.Namespace) -> int:
             print(f"错误: --set 名称重复: {name!r}（后一次会静默覆盖前一次）", file=sys.stderr)
             return 2
         seen_custom_sets.add(name)
-        if not os.path.exists(path):
+        if not os.path.isfile(path):
             print(f"错误: 断言集文件不存在: {path}", file=sys.stderr)
             return 2
         sets[name] = path
@@ -1714,7 +1714,7 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
 
     fixture = None
     if args.responses:
-        if not os.path.exists(args.responses):
+        if not os.path.isfile(args.responses):
             print(f"错误: 夹具文件不存在: {args.responses}", file=sys.stderr)
             return 2
         try:
@@ -2226,7 +2226,7 @@ def _cmd_runtime(args: argparse.Namespace) -> int:
     project_dir = args.project or case_dir
     ids: list[str] = []
     net = args.netlist or _find_netlist(case_dir)
-    if net and os.path.exists(net):
+    if net and os.path.isfile(net):
         try:
             nl = load_netlist(net)
             ids = sorted({c.supplier_part for c in nl.components.values() if c.supplier_part})
