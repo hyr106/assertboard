@@ -108,6 +108,15 @@ def _layer_label(board: PcbBoard, layer_id: int) -> str:
     return f"Layer {layer_id}"
 
 
+def _unique_json_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"JSON 存在重复字段: {_plain(k)!r}")
+        out[k] = v
+    return out
+
+
 def _load_case_snapshots(case_dir: str | None) -> dict[str, dict[str, Any]]:
     """只读加载案例根目录下的离线快照 JSON（损坏/缺失一律静默跳过）。"""
     out: dict[str, dict[str, Any]] = {}
@@ -123,7 +132,7 @@ def _load_case_snapshots(case_dir: str | None) -> dict[str, dict[str, Any]]:
             continue
         try:
             with open(path, encoding="utf-8-sig") as f:
-                data = json.load(f)
+                data = json.load(f, object_pairs_hook=_unique_json_fields)
         except (OSError, UnicodeDecodeError, ValueError, RecursionError):
             continue
         if isinstance(data, dict):

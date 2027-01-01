@@ -655,6 +655,22 @@ class TestRepairWithCustomAssertions(unittest.TestCase):
         empty = sorted(k for k, v in _DESIGN_REASONS.items() if not isinstance(v, str) or not v.strip())
         self.assertEqual(empty, [], f"_DESIGN_REASONS 存在空说明: {empty}")
 
+    def test_read_netlist_json_handles_bom_and_rejects_duplicate_keys(self):
+        from assertboard.repair import RepairError, _read_netlist_json
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bom_nl = os.path.join(tmp, "bom-netlist.net")
+            with open(bom_nl, "w", encoding="utf-8-sig") as f:
+                f.write('{"components":{}}')
+            self.assertEqual(_read_netlist_json(bom_nl), {"components": {}})
+
+            dup_nl = os.path.join(tmp, "dup-netlist.net")
+            with open(dup_nl, "w", encoding="utf-8") as f:
+                f.write('{"components":{},"components":{"c1":{}}}')
+            with self.assertRaises(RepairError) as ctx:
+                _read_netlist_json(dup_nl)
+            self.assertIn("重复字段", str(ctx.exception))
+
 
 if __name__ == "__main__":
     unittest.main()

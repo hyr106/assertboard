@@ -576,10 +576,19 @@ def _netlist_path(case: str) -> str:
     return os.path.join(d, hits[0])
 
 
+def _unique_json_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"JSON 存在重复字段: {_safe_text(k)!r}")
+        out[k] = v
+    return out
+
+
 def _read_netlist_json(path: str) -> dict:
     try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
+        with open(path, encoding="utf-8-sig") as f:
+            return json.load(f, object_pairs_hook=_unique_json_fields)
     except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise RepairError(f"网表不可读: {_safe_text(path)}: {_safe_text(exc)}") from exc
 
@@ -781,7 +790,7 @@ def _install_study_assertions(src_case: str, dst_case: str, assertion_file: str 
     load_assertions(assertion_file)
     try:
         with open(assertion_file, encoding="utf-8-sig") as f:
-            data = json.load(f)
+            data = json.load(f, object_pairs_hook=_unique_json_fields)
     except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise RepairError(f"断言集不可读: {_safe_text(assertion_file)}: {_safe_text(exc)}") from exc
     from .inject import rewrite_variant_assertions

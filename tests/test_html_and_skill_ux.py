@@ -303,6 +303,22 @@ class HtmlAndSkillUxTest(unittest.TestCase):
         for out in (html, diff_html, gate_html):
             self.assertIn("/^[=+\\-@\\t\\r]/.test(s)", out)
 
+    def test_load_case_snapshots_skips_duplicate_json_keys(self):
+        from assertboard.html_report import _load_case_snapshots
+
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "supply-snapshot.json").write_text(
+                '{"parts":{"C1":{"stock":10,"stock":99}}}',
+                encoding="utf-8",
+            )
+            Path(tmp, "datasheet-snapshot.json").write_text(
+                '{"parts":{"C2":{"mpn":"VALID"}}}',
+                encoding="utf-8",
+            )
+            snaps = _load_case_snapshots(tmp)
+        self.assertNotIn("supply", snaps)
+        self.assertIn("datasheet", snaps)
+
 
 if __name__ == "__main__":
     unittest.main()
