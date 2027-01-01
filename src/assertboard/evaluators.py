@@ -3302,16 +3302,17 @@ def eval_pcb_copper_edge_clearance(a: Assertion, ctx: Context) -> Result:
             if p_ang is None:
                 uncertain.append(f"焊盘 {pad.designator}.{pad.pin} 旋转角非有限或不可解析，无法计算铜边到板框净距")
                 continue
-            edge_dist_mil = min(
+            edge_dists = [
                 segment_rect_distance(
                     e[0][0], e[0][1], e[1][0], e[1][1],
                     pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil, p_ang,
                 )
                 for e in edges
-            )
-            if not math.isfinite(edge_dist_mil):
+            ]
+            if not all(math.isfinite(d) for d in edge_dists):
                 uncertain.append(f"焊盘 {pad.designator}.{pad.pin} 铜边到板框距离无法计算")
                 continue
+            edge_dist_mil = min(edge_dists)
             inside = _point_in_polygon(pad.x_mil, pad.y_mil, poly)
             # 旋转矩形到板框边界的精确距离；中心在板内为正净距，中心在板外记为负值。
             # 若焊盘与板框相交，距离为 0，在 min_clearance_mm > 0 时同样判违规。
@@ -6895,14 +6896,15 @@ def eval_pcb_mounting_hole_clearance(a: Assertion, ctx: Context) -> Result:
             continue
         if min_edge_mm is not None and edges:
             try:
-                edge_dist = min(
+                edge_dists = [
                     point_to_segment(hx, hy, e[0][0], e[0][1], e[1][0], e[1][1]) for e in edges
-                )
+                ]
             except (TypeError, ValueError, OverflowError):
-                edge_dist = math.nan
-            if not math.isfinite(edge_dist):
+                edge_dists = [math.nan]
+            if not all(math.isfinite(d) for d in edge_dists):
                 uncertain.append(f"安装孔 {hlabel} 到板边距离非有限，无法核对板边净空")
             else:
+                edge_dist = min(edge_dists)
                 # 点到线段距离在板外会随距离变大而增大，必须先判定孔心在板框内（中心在板外净距记负）
                 inside = _point_in_polygon(hx, hy, parsed_pts)
                 ed_mm = mil_to_mm(edge_dist)
@@ -10016,7 +10018,7 @@ def eval_pcb_fiducial_markers_present(a: Assertion, ctx: Context) -> Result:
         outline_ok = False
     if outline_ok:
         for c in fids_valid:
-            edge_mil = min(
+            edge_dists = [
                 point_to_segment(
                     c.x_mil,
                     c.y_mil,
@@ -10026,10 +10028,11 @@ def eval_pcb_fiducial_markers_present(a: Assertion, ctx: Context) -> Result:
                     outline[(i + 1) % len(outline)][1],
                 )
                 for i in range(len(outline))
-            )
-            if not math.isfinite(edge_mil):
+            ]
+            if not all(math.isfinite(d) for d in edge_dists):
                 uncertain_geom.append(f"Mark 点 {c.designator} 距板边距离无法计算")
                 continue
+            edge_mil = min(edge_dists)
             edge_mm = mil_to_mm(edge_mil)
             if edge_mm + 1e-6 < min_edge_mm:
                 violations.append(

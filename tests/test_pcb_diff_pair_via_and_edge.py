@@ -280,7 +280,7 @@ class TestCopperEdgeClearance(unittest.TestCase):
             outline_points=outline,
             vias=[PcbVia("SIG", 500.0, 500.0, 12.0, 24.0, record_id="v1")],
         )
-        with patch("assertboard.evaluators.point_to_segment", side_effect=[400.0, float("nan"), 400.0, 400.0]):
+        with patch("assertboard.evaluators.point_to_segment", side_effect=[400.0, float("nan"), 400.0, 400.0, 400.0]):
             r_via = _eval_board(b_via, "pcb_copper_edge_clearance", {"min_clearance_mm": 0.3, "include": ["vias"]})
         self.assertEqual(r_via.verdict, Verdict.UNVERIFIABLE, r_via.note)
 
@@ -305,6 +305,53 @@ class TestCopperEdgeClearance(unittest.TestCase):
         with patch("assertboard.evaluators.segment_to_segment", side_effect=[400.0, float("nan"), 400.0, 400.0]):
             r_arc = _eval_board(b_arc, "pcb_copper_edge_clearance", {"min_clearance_mm": 0.3, "include": ["tracks"]})
         self.assertEqual(r_arc.verdict, Verdict.UNVERIFIABLE, r_arc.note)
+
+    def test_pad_mounting_hole_and_fiducial_edge_checks_guard_nan(self):
+        from unittest.mock import patch
+        from assertboard.evidence.pcb import PcbComponent
+
+        outline = [(0.0, 0.0), (1000.0, 0.0), (1000.0, 1000.0), (0.0, 1000.0), (0.0, 0.0)]
+        # 1) pcb_copper_edge_clearance 焊盘：非首边返回 NaN 不得被 min() 静默吞掉
+        b_pad = PcbBoard(
+            path="p_nan.epcb2",
+            outline_points=outline,
+            pads=[PcbPad("U1", "1", "SIG", 500.0, 500.0, 20.0, 20.0, 1)],
+        )
+        with patch("assertboard.evaluators.segment_rect_distance", side_effect=[400.0, float("nan"), 400.0, 400.0]):
+            r_pad = _eval_board(b_pad, "pcb_copper_edge_clearance", {"min_clearance_mm": 0.3, "include": ["pads"]})
+        self.assertEqual(r_pad.verdict, Verdict.UNVERIFIABLE, r_pad.note)
+
+        # 2) pcb_mounting_hole_clearance 安装孔：非首边返回 NaN 不得被 min() 静默吞掉
+        b_mh = PcbBoard(
+            path="mh_nan.epcb2",
+            outline_points=outline,
+            pads=[PcbPad("H1", "1", "", 500.0, 500.0, 200.0, 200.0, 12, hole_mil=126.0)],
+        )
+        with patch("assertboard.evaluators.point_to_segment", side_effect=[400.0, float("nan"), 400.0, 400.0, 400.0]):
+            r_mh = _eval_board(
+                b_mh,
+                "pcb_mounting_hole_clearance",
+                {"designators": ["H1"], "keepout_radius_mm": 3.0, "min_board_edge_mm": 1.0},
+            )
+        self.assertEqual(r_mh.verdict, Verdict.UNVERIFIABLE, r_mh.note)
+
+        # 3) pcb_fiducial_markers_present Mark 点：非首边返回 NaN 不得被 min() 静默吞掉
+        b_fid = PcbBoard(
+            path="fid_nan.epcb2",
+            outline_points=outline,
+            components={
+                "FID1": PcbComponent("FID1", 200.0, 200.0, 0.0, 1),
+                "FID2": PcbComponent("FID2", 800.0, 200.0, 0.0, 1),
+                "FID3": PcbComponent("FID3", 200.0, 800.0, 0.0, 1),
+            },
+        )
+        def _fake_pts(*_args):
+            _fake_pts.i += 1
+            return float("nan") if _fake_pts.i == 2 else 200.0
+        _fake_pts.i = 0
+        with patch("assertboard.evaluators.point_to_segment", side_effect=_fake_pts):
+            r_fid = _eval_board(b_fid, "pcb_fiducial_markers_present", {"min_count": 3, "min_edge_mm": 1.0})
+        self.assertEqual(r_fid.verdict, Verdict.UNVERIFIABLE, r_fid.note)
 
 
 if __name__ == "__main__":
