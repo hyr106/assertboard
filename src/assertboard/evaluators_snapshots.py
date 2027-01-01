@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import math
 import os
+from decimal import Decimal
 
 from .assertion import Assertion, Result, Violation
 from .evaluators import (
@@ -446,20 +447,25 @@ def eval_component_derating(a: Assertion, ctx: Context) -> Result:
             if unit_err or rated_val is None:
                 unverified.append(f"{des}.{stress}: {lcsc}.{key} {unit_err or '数值无效'}")
                 continue
+            if rated_val <= 0:
+                unverified.append(f"{des}.{stress}: {lcsc}.{key} 额定值须为正数，请核对手册")
+                continue
             rated = rated_val
             unit_note = (
                 f"（原单位 {field.get('unit')} 已换算为 {exp_unit}）"
                 if field.get("unit") and exp_unit and field.get("unit") != exp_unit else ""
             )
             source = f"手册快照 {lcsc}.{key}{unit_note}"
-        limit = rated * ratio
-        if applied > limit + 1e-9:
-            over_abs = applied > rated + 1e-9
+        # 不给不同物理量统一添加绝对容差，避免掩盖纳安级超限。
+        limit = Decimal(str(rated)) * Decimal(str(ratio))
+        if Decimal(str(applied)) > limit:
+            over_abs = applied > rated
+            limit_text = format(limit.normalize(), "f" if limit >= 1 else "g")
             violations.append(
                 Violation(
                     designator=des,
-                    expected=f"{stress} ≤ {_fmt(round(limit, 6))}（额定 {_fmt(rated)} × {_fmt(ratio)}）",
-                    actual=f"{stress}={_fmt(applied)}",
+                    expected=f"{stress} ≤ {limit_text}（额定 {rated} × {ratio}）",
+                    actual=f"{stress}={applied}",
                     detail=(
                         f"超过绝对最大额定值（{source}）"
                         if over_abs

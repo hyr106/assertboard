@@ -36,6 +36,7 @@ import math
 import re
 import zlib
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 
 from ._snapshot_json import supported_schema, unique_fields
@@ -1616,7 +1617,8 @@ def field_value_as(field: dict | None, expected_unit: str) -> tuple[float | None
     factor = unit_factor(unit, expected_unit)
     if factor is None:
         return None, f"字段单位 {unit or '(空)'} 与期望单位 {expected_unit} 量纲不兼容"
-    val = float(field["value"]) * factor
+    # 以十进制移动单位前缀，避免微安等换算在降额边界引入额外舍入。
+    val = float(Decimal(str(field["value"])) * Decimal(str(factor)))
     if not math.isfinite(val):
         return None, "换算后数值非有限值"
     return val, ""

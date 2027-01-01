@@ -911,6 +911,14 @@ class TestComponentDerating(unittest.TestCase):
         )
         self.assertEqual(r_abs.verdict, Verdict.FAIL)
         self.assertIn("超过绝对最大额定值", r_abs.violations[0].detail)
+        for applied, detail in ((8e-10, ""), (9e-10, "超过降额限值"), (1.1e-9, "超过绝对最大额定值")):
+            with self.subTest(applied=applied):
+                check = {"designator": "Q1", "stress": "I", "applied": applied, "rated": 1e-9}
+                result = evaluate(_a("component_derating", {"checks": [check]}), ctx)
+                self.assertEqual(result.verdict, Verdict.FAIL if detail else Verdict.PASS)
+                if detail:
+                    self.assertIn(detail, result.violations[0].detail)
+                    self.assertIn("8e-10", result.violations[0].expected)
 
     def test_snapshot_rated_key_pass_fail_and_missing_evidence(self):
         _write_json(
@@ -928,6 +936,17 @@ class TestComponentDerating(unittest.TestCase):
         r2 = evaluate(_a("component_derating", params_fail), ctx)
         self.assertEqual(r2.verdict, Verdict.FAIL)
         self.assertIn("0.4", r2.violations[0].expected)
+        for rated, applied, expected in (
+            (0, 0, Verdict.UNVERIFIABLE), (-1, 1, Verdict.UNVERIFIABLE),
+            (13, 0.0000104, Verdict.PASS), (13, 0.0000104001, Verdict.FAIL),
+        ):
+            with self.subTest(rated=rated, applied=applied):
+                fields = {"iout_max": {"value": rated, "unit": "uA"}}
+                _write_json(os.path.join(self.dir, "datasheet-snapshot.json"),
+                            _datasheet_snapshot({"C1": {"fields": fields}}))
+                check = {"designator": "Q1", "rated_key": "iout_max", "applied": applied}
+                result = evaluate(_a("component_derating", {"checks": [check]}), ctx)
+                self.assertEqual(result.verdict, expected, _txt(result))
 
         # 手册快照里没有该字段 → UNVERIFIABLE
         r3 = evaluate(

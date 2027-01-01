@@ -314,6 +314,8 @@ python -m assertboard datasheet <resistor.pdf> --lcsc C25804 --package 0603 --sn
 
 - `applied` 为**最坏工况**应力（来自设计分析/计算，不是典型值）；`limit_ratio` 默认 `0.8`；
 - 额定值可内联 `rated`，也可给 `rated_key` 按位号 → 立创编号取手册快照字段；
+- 快照额定值必须为正数。零或负数转人工确认。按十进制计算降额限值，不另加固定容差。
+  例如额定 1 nA、系数 0.8 时，0.8 nA 通过，0.9 nA 超过降额限值，1.1 nA 超过绝对额定值。
 - 判定：`applied > rated × limit_ratio` 为 FAIL；超过 `rated` 本身时 `detail` 标明「超过绝对
   最大额定值」。边界值等于限值算通过。证据缺失（位号不在网表、查手册时无立创编号或字段缺失）→
   `UNVERIFIABLE`；已有违规同时存在缺证据项时给 FAIL，并在证据里列出无法核对项。
