@@ -1735,6 +1735,17 @@ class TestSupplySnapshotProducer(unittest.TestCase):
             return '<script id="__NEXT_DATA__">' + json.dumps(data) + "</script>"
 
         mixed = render({"recommended": [other], **page})
+        incomplete = dict(main)
+        del incomplete["productCode"]
+        for broken in (None, {}, [main], incomplete, {"recommended": [main]}):
+            payload = {"props": {"pageProps": {"webData": broken}}}
+            if not broken or broken is incomplete:
+                payload["recommended"] = [main]
+            for requested in (None, "C25804"):
+                with self.subTest(broken=broken, requested=requested), self.assertRaisesRegex(
+                    sup.SnapshotError, "主商品"
+                ):
+                    sf.parse_lcsc_product_html(render(payload), expected_lcsc=requested)
         self.assertEqual(sf.parse_lcsc_product_html(mixed)["lcsc"], "C25804")
         with self.assertRaises(sup.SnapshotError):
             sf.parse_lcsc_product_html(mixed, expected_lcsc="C999")
@@ -1830,6 +1841,16 @@ class TestSupplySnapshotProducer(unittest.TestCase):
                 with self.assertRaisesRegex(sup.SnapshotError, "__NEXT_DATA__"):
                     sf.parse_lcsc_product_html(page)
             empty = self._write_html("empty-stock.html", self._html({"stockNumber": 0}))
+            decoy_data = {"props": {"pageProps": {"webData": None}}, "recommended": [
+                {"productCode": "C25804", "productModel": "0603WAF1002T5E", "stockNumber": 0,
+                 "currencyType": "USD", "productCycle": "normal"}
+            ]}
+            decoy_path = self._write_html("decoy-stock.html", '<script id="__NEXT_DATA__">'
+                                          + json.dumps(decoy_data) + "</script>")
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(cli_main(["supply", "--html", decoy_path, "--merge", "--json", out]), 2)
+                self.assertIn("主商品", err.getvalue())
+                self.assertEqual(Path(out).read_bytes(), original)
             changed = self._write_html("other.html", self._html({"productModel": "OTHER"}))
             missing = self._write_html("missing.html", self._html({"productModel": None}))
             for paths in ([empty, p1], [p1, empty], [changed], [missing]):

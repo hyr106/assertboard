@@ -117,8 +117,10 @@ def _select_product(data: dict, expected: str | None) -> dict:
     """优先核对主商品。兼容其他页面布局时必须能唯一定位所需编号。"""
     props = data.get("props")
     page = props.get("pageProps") if isinstance(props, dict) else None
-    main = page.get("webData") if isinstance(page, dict) else None
-    if isinstance(main, dict) and "productCode" in main:
+    if isinstance(page, dict) and "webData" in page:
+        main = page["webData"]
+        if not isinstance(main, dict) or "productCode" not in main:
+            raise SnapshotError("页面主商品 webData 无效或缺少 productCode，无法核实库存与价格来源")
         code = normalize_lcsc_code(main["productCode"])
         if expected and code != expected:
             raise SnapshotError(f"页面主商品编号为 {code}，与要求的 {expected} 不一致")
