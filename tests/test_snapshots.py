@@ -1577,6 +1577,15 @@ class TestSupplySnapshotProducer(unittest.TestCase):
     def test_refuses_fabricated_stock_mismatch_and_mixed_currency(self):
         with self.assertRaises(sup.SnapshotError):
             sf.parse_lcsc_product_html(self._html({"stockNumber": None, "stockSz": None}))
+        for key, bad in (
+            ("stockNumber", False), ("stockNumber", -1), ("stockNumber", 1.5),
+            ("minBuyNumber", True), ("minBuyNumber", "invalid"), ("minBuyNumber", 0),
+        ):
+            with self.subTest(key=key, bad=bad), self.assertRaisesRegex(sup.SnapshotError, key):
+                sf.parse_lcsc_product_html(self._html({key: bad}))
+        for stock, expected in ((None, 12), ("0", 0), (0, 0)):
+            parsed = sf.parse_lcsc_product_html(self._html({"stockNumber": stock, "stockSz": 12}))
+            self.assertEqual(parsed["part"]["stock"], expected)
         with self.assertRaises(sup.SnapshotError):
             sf.parse_lcsc_product_html(self._html(), expected_lcsc="C20917")
         with self.assertRaises(sup.SnapshotError):

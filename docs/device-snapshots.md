@@ -125,7 +125,8 @@ python -m assertboard supply --html C6186.html --merge --json supply-snapshot.js
   `--html` 模式全程离线，适合 CI 复核与评审留档（HTML 原件可与快照一起归档）。
 - **数据源**：解析商品页 `<script id="__NEXT_DATA__">` 中的 `productCode` /
   `productModel` / `stockNumber` / `productPriceList` / `productCycle` / `minBuyNumber`。
-  `stock` 取 `stockNumber`（同时另存 `stock_sz` 备查）；页面缺库存字段时报错，**不伪造库存 0**；
+  `stock` 优先取 `stockNumber`，仅缺字段或值为 `null` 时回退到 `stockSz`。明确的零库存保留为零。
+  库存必须是非负整数，已声明的非空 `minBuyNumber` 必须是正整数。数据无效时拒绝写入，避免虚报库存或低估采购量。
   页面 `productCode` 与请求编号不符时拒绝写入，防张冠李戴。
   商品页须有唯一且完整的 `id="__NEXT_DATA__"` 脚本。注释和 `data-id` 不作为来源。
   脚本重复、同一脚本重复声明 id 或 JSON 任意层出现重复字段时，拒绝写入并保留原快照。

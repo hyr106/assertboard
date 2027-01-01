@@ -218,11 +218,11 @@ def parse_lcsc_product_html(
     chosen = _select_product(data, expected)
 
     lcsc = normalize_lcsc_code(str(chosen.get("productCode") or ""))
-    stock = _to_nonneg_int(chosen.get("stockNumber"))
+    # 只有主库存缺失时才使用分仓记录。非法主库存不能被另一字段掩盖。
+    stock_key = "stockNumber" if chosen.get("stockNumber") is not None else "stockSz"
+    stock = _to_nonneg_int(chosen.get(stock_key))
     if stock is None:
-        stock = _to_nonneg_int(chosen.get("stockSz"))
-    if stock is None:
-        raise SnapshotError(f"{lcsc}: 页面未给出可用的 stockNumber/stockSz，拒绝伪造库存")
+        raise SnapshotError(f"{lcsc}: {stock_key} 缺失或不是非负整数，无法确认库存")
 
     currency = _require_currency(chosen.get("currencyType"), f"{lcsc} 商品页 currencyType")
 
@@ -236,8 +236,10 @@ def parse_lcsc_product_html(
     if tiers:
         part["price_tiers"] = tiers
         part["unit_price"] = tiers[0]["unit_price"]
-    moq = _to_nonneg_int(chosen.get("minBuyNumber"))
-    if moq and moq >= 1:
+    if chosen.get("minBuyNumber") is not None:
+        moq = _to_nonneg_int(chosen["minBuyNumber"])
+        if not moq:
+            raise SnapshotError(f"{lcsc}: minBuyNumber 必须是正整数，无法确认最小起订量")
         part["moq"] = moq
     stock_sz = _to_nonneg_int(chosen.get("stockSz"))
     if stock_sz is not None:
