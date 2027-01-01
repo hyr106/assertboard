@@ -963,7 +963,7 @@ def render_markdown(study: dict[str, Any]) -> str:
     if rr is not None and not isinstance(rr, dict):
         rr = {"refreshed": False, "reason": _safe_text(rr)}
     if rr is not None:
-        if rr.get("refreshed"):
+        if rr.get("refreshed") is True:
             lines.append(
                 f"副本上的运行时证据已重新采集（CLI {_safe_text(rr.get('cli_version'))}，"
                 f"{_safe_text(rr.get('collected_at'))}，工程清单哈希 {_safe_text(rr.get('project_sha256'))}）。"

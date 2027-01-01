@@ -790,7 +790,7 @@ def render_html(
         )
 
     pcb_section = ""
-    if board_meta.get("available"):
+    if board_meta.get("available") is True:
         layer_checks: list[str] = []
         for le in board_meta.get("layer_entries") or []:
             if not isinstance(le, dict):

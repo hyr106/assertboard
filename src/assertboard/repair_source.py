@@ -398,7 +398,8 @@ def _execute_live_source_patch(
         return False, f"open 副本失败：{err or opened_payload.get('error')}", {}
 
     val = opened_payload.get("value")
-    session_id = str(val.get("sessionId") or val.get("session") or "") if isinstance(val, dict) else str(val or "")
+    raw_sid = (val.get("sessionId") or val.get("session")) if isinstance(val, dict) else val
+    session_id = raw_sid.strip() if isinstance(raw_sid, str) else ""
     if not session_id:
         return False, "open 未返回 sessionId", {}
 

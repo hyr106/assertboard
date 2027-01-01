@@ -655,6 +655,73 @@ class HtmlAndSkillUxTest(unittest.TestCase):
             self.assertEqual(res_ok["proposal_count"], 0)
             self.assertTrue(res_ok["regression_ok"])
 
+    def test_strict_bool_refresh_available_and_source_session_id_guards(self):
+        from unittest import mock
+
+        from assertboard import html_report, repair, repair_source
+        from assertboard.assertion import Report, Result, Verdict
+
+        md = repair.render_markdown(
+            {
+                "case": "demo",
+                "applied": ["P1"],
+                "runtime_refresh": {"refreshed": "false", "reason": "offline"},
+                "before": {"summary": {}},
+                "after": {"summary": {}},
+                "regression": {
+                    "fixed": [],
+                    "still_violated": [],
+                    "new_violation": [],
+                    "new_error": [],
+                    "passed": False,
+                },
+            }
+        )
+        self.assertIn("**未**重新采集", md)
+        self.assertNotIn("已重新采集", md)
+
+        rep = Report(
+            case="demo",
+            generated_at="2027-01-01T00:00:00",
+            results=[
+                Result(
+                    assertion_id="A-1",
+                    kind="net_exists",
+                    description="d",
+                    verdict=Verdict.PASS,
+                    evidence="e",
+                    severity="info",
+                )
+            ],
+        )
+        with mock.patch.object(html_report, "_render_pcb_svg", return_value=("", {"available": "false"})):
+            rendered = html_report.render_html(rep)
+        self.assertNotIn('id="pcb-section"', rendered)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            copy_dir = Path(tmp) / "copy"
+            copy_dir.mkdir()
+            (copy_dir / "demo.eprj3").write_text("{}", encoding="utf-8")
+            script = Path(tmp) / "patch.js"
+            script.write_text("void 0;", encoding="utf-8")
+            steps_dir = Path(tmp) / "steps"
+            steps_dir.mkdir()
+
+            for bad_sid in (["bad"], "   ", 123):
+                def _runner(cmd, timeout=0, _sid=bad_sid):
+                    if "doctor" in cmd:
+                        return ({"ok": True}, "")
+                    if "open" in cmd:
+                        return ({"ok": True, "value": {"sessionId": _sid}}, "")
+                    return ({"ok": True}, "")
+
+                with self.subTest(bad_sid=bad_sid):
+                    ok, reason, _meta = repair_source._execute_live_source_patch(
+                        copy_dir, script, steps_dir, _runner
+                    )
+                    self.assertFalse(ok)
+                    self.assertIn("sessionId", reason)
+
 
 if __name__ == "__main__":
     unittest.main()
