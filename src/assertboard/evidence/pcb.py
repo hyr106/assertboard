@@ -1117,7 +1117,7 @@ def load_pcb(path: str) -> PcbBoard:
                 height_mil=pad_h,
                 layer_id=pad_layer,
                 hole_mil=hole_w,
-                hole_type=str(hole.get("holeType", "") or "") if isinstance(hole, dict) else "",
+                hole_type=_s(hole.get("holeType")) if isinstance(hole, dict) else "",
                 angle_deg=comp.angle + local_pad_angle,
             )
         )
@@ -1170,14 +1170,14 @@ def load_pcb(path: str) -> PcbBoard:
         if not rec_b:
             return
         lid = rec_b.get("layerId")
-        if lid not in (3, 4):
+        if type(lid) is not int or lid not in (3, 4):
             return
         eff_layer = lid
         if comp is not None and comp.layer_id == BOTTOM_LAYER_ID:
             eff_layer = 4 if lid == 3 else 3
         owner = comp.designator if comp is not None else ""
-        rid = str(rec_h.get("id", ""))
-        rt = str(rec_h.get("type", ""))
+        rid = _s(rec_h.get("id"))
+        rt = _s(rec_h.get("type"))
 
         def _xform(px: float, py: float) -> tuple[float, float]:
             if comp is None:
@@ -1200,7 +1200,7 @@ def load_pcb(path: str) -> PcbBoard:
                         kind="string",
                         x_mil=bx,
                         y_mil=by,
-                        text=str(rec_b.get("text", "") or ""),
+                        text=_s(rec_b.get("text")),
                         owner_designator=owner,
                         record_id=rid,
                         points=((bx, by),),
@@ -1311,7 +1311,7 @@ def load_pcb(path: str) -> PcbBoard:
                 y_mil=by,
                 text=text_val,
                 owner_designator=comp.designator,
-                record_id=str(h.get("id") or ""),
+                record_id=_s(h.get("id")),
                 points=((bx, by),),
                 width_mil=w_mil,
                 is_designator=True,

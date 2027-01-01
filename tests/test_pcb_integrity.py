@@ -345,6 +345,30 @@ class TestPcbReadErrors(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     load_pcb(bad)  # type: ignore[arg-type]
 
+    def test_silk_ignores_non_int_layer_id_and_sanitizes_surrogates(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from assertboard.evidence.pcb import load_pcb
+
+        recs = [
+            ({"type": "DOCHEAD", "id": "b1"}, {"uuid": "BRD", "docType": "PCB"}),
+            ({"type": "STRING", "id": "s_float"}, {"layerId": 3.0, "x": 10, "y": 10, "text": "FLOAT"}),
+            ({"type": "STRING", "id": "s\ud800bad"}, {"layerId": 3, "x": 20, "y": 20, "text": "U\ud8001"}),
+        ]
+        content = "\n".join(f"{json.dumps(h)}||{json.dumps(b)}|" for h, b in recs) + "\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            fp = Path(tmp) / "silk.epcb2"
+            fp.write_text(content, encoding="utf-8")
+            board = load_pcb(str(fp))
+        self.assertEqual(len(board.silk_marks), 1)
+        m = board.silk_marks[0]
+        self.assertEqual(m.layer_id, 3)
+        self.assertNotIn("\ud800", m.record_id)
+        self.assertNotIn("\ud800", m.text)
+        m.record_id.encode("utf-8")
+        m.text.encode("utf-8")
+
 
 if __name__ == "__main__":
     unittest.main()
