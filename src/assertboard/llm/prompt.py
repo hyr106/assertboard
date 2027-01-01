@@ -2770,7 +2770,7 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
         ),
         "params": {
             "snapshot": '选填。离线供应快照路径（相对案例目录），默认 "supply-snapshot.json"',
-            "boards": "选填。需求板数（正整数，默认 1）；库存需求 = 关联位号数 × boards",
+            "boards": "选填。需求板数（正整数，默认 1）。按编号取位号数 × boards 与 MOQ 的较大值核对库存和采购成本",
             "allowed_lifecycle": '选填。允许的生命周期数组，默认 ["active"]；可加 "nrnd"',
             "ignore_designators": "选填。豁免位号数组（如不贴的测试点）",
             "max_total_cost": "选填。整板 BOM 成本上限（快照货币单位，正数）；需快照给出单价",

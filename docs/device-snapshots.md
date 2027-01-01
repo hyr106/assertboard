@@ -67,11 +67,12 @@ python -m assertboard gate tmp/power-report.json --fail-on new-fail-or-unverifia
 
 字段口径：
 
-- `stock`：非负整数；需求数量 = 使用该编号的位号数 × `boards`，`stock < 需求` 即 FAIL；
+- `stock` 为非负整数。每个编号的采购量取用量（位号数 × `boards`）与快照声明的最小起订量 `moq` 的较大值。库存不足采购量即 FAIL。
+  例如用量 20 颗、MOQ 100 颗时，库存和成本均按 100 颗核算。MOQ 不是包装倍数，用量 102 颗时按 102 颗核算。
 - `lifecycle`：`active` / `nrnd` / `eol` / `obsolete` / `discontinued` / `unknown` 之一（大小写不敏感）；
   默认只允许 `["active"]`，可显式写 `allowed_lifecycle: ["active", "nrnd"]` 说明口径；
-- 价格：`unit_price` 或 `price_tiers`。按需求数量取「档位数量 ≤ 需求」中最大的一档；
-  需求小于最小档位时按最小档位（起订量）计价。未设 `max_total_cost` 时价格缺失不影响判定；
+- 价格：`unit_price` 或 `price_tiers`。按采购量取「档位数量 ≤ 采购量」中最大的一档；
+  采购量小于最小档位时按最小档位单价计价。未设 `max_total_cost` 时价格缺失不影响判定；
   设了预算且部分编号缺单价或未收录时，若位号和编号完整，已知小计是总额下限。下限超预算即 FAIL，否则需人工确认。计算溢出时保留已确认的缺货和停产违反。
 - 同一编号先去除首尾空白并统一大写，再汇总数量和选取价格档位。例如 10 块板各用一颗 `C1` 和一颗 `c1`，需要共 20 颗，库存 15 颗时判缺货。
 - 若供应快照声明 `mpn`，逐个位号核对网表 `Manufacturer Part`。缺失或不一致的位号转人工确认，
@@ -129,8 +130,8 @@ python -m assertboard supply --html C6186.html --merge --json supply-snapshot.js
   `unknown`**——默认 `allowed_lifecycle=["active"]` 下不会放行，需人工核实后显式调整。
 - **币种不混算**：`currency` 取自页面 `currencyType`（国际站 `lcsc.com` 通常是 `USD`，不是
   `CNY`）。`max_total_cost` 使用快照币种计价；不同币种混入同一快照会直接报错退出。
-- **MOQ 与阶梯价**：`price_tiers` 按 `ladder` 升序去重，`moq` 取 `minBuyNumber`；按需求数量
-  计价时，若需求数量小于最小档位（含 MOQ），`unit_price_at` 按最小档位价计。
+- **MOQ 与阶梯价**：`price_tiers` 按 `ladder` 升序去重，`moq` 取 `minBuyNumber`。
+  求值器先应用 MOQ，再调用 `unit_price_at` 选择单价。缺少 MOQ 时不从价格档位推断起订量。
 
 ---
 

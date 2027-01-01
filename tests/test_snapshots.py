@@ -240,6 +240,28 @@ class TestLcscSupplyStatus(unittest.TestCase):
         self.assertEqual(v.designator, "R1,R2")
         self.assertIn("库存 ≥ 20", v.expected)
         self.assertIn("库存 15", v.actual)
+        # MOQ 按编号汇总后取一次下限，不是每个位号各买一份，也不是整包倍数。
+        part = {"stock": 99, "lifecycle": "active", "moq": 100,
+                "price_tiers": [{"qty": 1, "unit_price": 2}, {"qty": 100, "unit_price": 1}]}
+        for boards, stock, budget, expected, cost in (
+            (10, 99, None, Verdict.FAIL, None),
+            (10, 100, 99, Verdict.FAIL, "100.00"),
+            (10, 100, 100, Verdict.PASS, "100.00"),
+            (51, 102, 102, Verdict.PASS, "102.00"),
+        ):
+            with self.subTest(boards=boards, stock=stock, budget=budget):
+                self._snapshot({"C1": dict(part, stock=stock)})
+                params = {"boards": boards}
+                if budget is not None:
+                    params["max_total_cost"] = budget
+                result = evaluate(_a("lcsc_supply_status", params), ctx)
+                self.assertEqual(result.verdict, expected, _txt(result))
+                if cost:
+                    self.assertIn(f"BOM 成本 {cost}", _txt(result))
+                if boards == 10:
+                    self.assertIn("MOQ", _txt(result))
+                if stock == 99:
+                    self.assertIn("库存 ≥ 100", result.violations[0].expected)
 
     def test_supply_groups_case_variants_before_stock_and_price_tiers(self):
         part = {"stock": 15, "lifecycle": "active", "price_tiers": [

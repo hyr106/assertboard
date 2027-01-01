@@ -170,7 +170,7 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
 
     params:
       snapshot            离线快照路径（相对案例目录），默认 "supply-snapshot.json"
-      boards              需求板数（正整数，默认 1），库存需求 = 位号数 × boards
+      boards              需求板数（正整数，默认 1），采购量 = max(位号数 × boards, MOQ)
       allowed_lifecycle   允许的生命周期数组（默认 ["active"]），如 ["active", "nrnd"]
       ignore_designators  豁免位号数组（不参与核对）
       max_total_cost      整板 BOM 成本上限（快照货币单位）；需快照给出单价
@@ -242,6 +242,7 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
 
     missing_in_snapshot: list[str] = []
     missing_price: list[str] = []
+    moq_adjustments: list[str] = []
     total_cost = 0.0
     for lcsc in sorted(by_lcsc):
         des_list = by_lcsc[lcsc]
@@ -261,13 +262,18 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
         # 已核实的最低需求仍可证明缺货。型号有缺口时下方不作整板预算判定。
         des_list = confirmed
         label = ",".join(des_list)
-        need = len(des_list) * boards
+        demand = len(des_list) * boards
+        need = max(demand, part.get("moq") or 1)
+        basis = f"{len(des_list)} 个位号 × {boards} 块板"
+        if need > demand:
+            basis += f" = {demand}，MOQ {need}"
+            moq_adjustments.append(f"{lcsc} 用量 {demand}，按 MOQ 采购 {need}")
         stock = part["stock"]
         if stock < need:
             violations.append(
                 Violation(
                     designator=label,
-                    expected=f"贴片库存 ≥ {need}（{len(des_list)} 个位号 × {boards} 块板）",
+                    expected=f"贴片库存 ≥ {need}（{basis}）",
                     actual=f"库存 {stock}",
                     detail=f"{lcsc} 库存不足，投产会缺料",
                 )
@@ -310,7 +316,7 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
                     Violation(
                         expected=f"BOM 总成本 ≤ {_fmt(float(max_total_cost))}（快照货币单位）",
                         actual=actual,
-                        detail=f"按快照单价与 {boards} 块板需求核算",
+                        detail=f"按快照单价与 {boards} 块板的采购量核算",
                     )
                 )
             elif partial:
@@ -330,6 +336,8 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
         f"快照未覆盖 {len(missing_in_snapshot)}，违规 {len(violations)}{cost_note}"
     )
 
+    if moq_adjustments:
+        evidence += "；" + "；".join(moq_adjustments)
     if missing_lcsc:
         gaps.append("缺编号位号: " + ", ".join(missing_lcsc[:10]))
     if missing_in_snapshot:

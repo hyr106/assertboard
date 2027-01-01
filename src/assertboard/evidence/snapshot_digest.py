@@ -76,7 +76,8 @@ def render_offline_snapshots_facts(case_dir: str) -> tuple[str, bool, bool, bool
             )
             lines.append(
                 "- 供应核对口径：某立创编号的总需求件数 = 该编号在网表中的位号数 × 采购板数 boards；"
-                "库存须 ≥ 需求件数且生命周期属于允许列表；BOM 总成本 = Σ（各编号适用单价 × 对应需求件数）。"
+                "采购数量 Q 取需求件数与该编号 MOQ 的较大值，未声明 MOQ 时按需求件数。"
+                "库存须 ≥ Q 且生命周期属于允许列表；BOM 总成本 = Σ（各编号适用单价 × 对应采购数量 Q）。"
             )
 
     # 2) 数据手册快照
