@@ -339,6 +339,8 @@ python -m assertboard datasheet <resistor.pdf> --lcsc C25804 --package 0603 --sn
 ```
 
 - 估算 `Tj = ambient_c + power_w × RθJA`，限值 `tj_max × limit_ratio`（默认 0.8）；
+- 按十进制计算，等于限值时通过。报告保留区分临界值所需的小数位，例如 100.001°C 对 100.00°C 的余量为 −0.001°C。
+  小数位表示计算结果，不代表测量精度。计算结果超出浮点范围时转人工确认。
 - `r_theta_ja` / `tj_max` 可内联，缺省的用 `r_theta_key`（默认 `r_theta_ja`）/ `tj_max_key`
   （默认 `tj_max`）从手册快照取；
 - 用快照取值时，热阻和最高结温必须映射到不同字段。即使单位相同，结到外壳热阻 `r_theta_jc` 也不能代替结到环境热阻 `r_theta_ja`，环境温度上限 `ta_max` 不能代替最高结温 `tj_max`。已知字段错配会返回 `ERROR`。自定义字段应由设计者确认物理含义，内联值优先于同一参数的字段映射。

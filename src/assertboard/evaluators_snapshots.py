@@ -494,6 +494,14 @@ def eval_component_derating(a: Assertion, ctx: Context) -> Result:
 # --------------------------------------------------------------------------
 
 
+def _temperature_text(value: Decimal) -> str:
+    """保留至少两位小数，避免显示为零余量时结论却是超温。"""
+    if not value:
+        return "0.00"
+    rounded = format(value, ".2f")
+    return rounded if Decimal(rounded) == value else format(value.normalize(), "f")
+
+
 @evaluator("thermal_margin")
 def eval_thermal_margin(a: Assertion, ctx: Context) -> Result:
     """按 Tj = Ta + P × RθJA 估算结温，核对是否在降额后的结温限值内。
@@ -584,23 +592,27 @@ def eval_thermal_margin(a: Assertion, ctx: Context) -> Result:
         return _unverifiable(
             a, f"热参数无效（RθJA={_fmt(r_theta)}，Tj,max={_fmt(tj_max)}），无法判定"
         )
-    tj = ambient + power * r_theta
-    limit = tj_max * ratio
+    ta, watts, theta, maximum, factor = (Decimal(str(v)) for v in (ambient, power, r_theta, tj_max, ratio))
+    tj = ta + watts * theta
+    limit = maximum * factor
     margin = limit - tj
+    if not all(math.isfinite(v) for v in (tj, limit, margin)):
+        return _unverifiable(a, f"位号 {des} 热核算数值溢出，请核对输入量级与单位（{source}）")
+    actual = f"Tj={_temperature_text(tj)}°C"
+    threshold = f"{_temperature_text(limit)}°C（{maximum:g}°C × {factor:g}）"
     evidence = (
-        f"热核算 {des}：Ta={_fmt(ambient)}°C + P={_fmt(power)}W × RθJA={_fmt(r_theta)}°C/W "
-        f"→ Tj={tj:.2f}°C；限值 {limit:.2f}°C（{_fmt(tj_max)}°C × {_fmt(ratio)}），"
-        f"余量 {margin:.2f}°C（{source}）"
+        f"热核算 {des}：Ta={ta:g}°C + P={watts:g}W × RθJA={theta:g}°C/W "
+        f"→ {actual}；限值 {threshold}，余量 {_temperature_text(margin)}°C（{source}）"
     )
-    if tj > limit + 1e-9:
-        detail = "超过最高结温 Tj,max" if tj > tj_max + 1e-9 else f"超过降额后的结温限值（降额系数 {_fmt(ratio)}）"
+    if tj > limit:
+        detail = "超过最高结温 Tj,max" if tj > maximum else f"超过降额后的结温限值（降额系数 {factor:g}）"
         return _fail(
             a,
             [
                 Violation(
                     designator=des,
-                    expected=f"Tj ≤ {limit:.2f}°C（{_fmt(tj_max)}°C × {_fmt(ratio)}）",
-                    actual=f"Tj={tj:.2f}°C",
+                    expected=f"Tj ≤ {threshold}",
+                    actual=actual,
                     detail=detail,
                 )
             ],

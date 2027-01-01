@@ -1119,6 +1119,25 @@ class TestThermalMargin(unittest.TestCase):
         )
         self.assertEqual(r3.verdict, Verdict.FAIL)
         self.assertIn("超过最高结温", r3.violations[0].detail)
+        params = {"designator": "U1", "power_w": 1, "r_theta_ja": 75, "tj_max": 125}
+        for ambient, verdict, reading, reason in (
+            (25, Verdict.PASS, "100.00", ""),
+            (25.001, Verdict.FAIL, "100.001", "超过降额"),
+            (25.0000000001, Verdict.FAIL, "100.0000000001", "超过降额"),
+            (50.0000000001, Verdict.FAIL, "125.0000000001", "超过最高结温"),
+        ):
+            with self.subTest(ambient=ambient):
+                result = evaluate(_a("thermal_margin", dict(params, ambient_c=ambient)), ctx)
+                self.assertEqual(result.verdict, verdict, _txt(result))
+                self.assertIn(f"Tj={reading}°C", _txt(result))
+                if reason:
+                    self.assertEqual(result.violations[0].actual, f"Tj={reading}°C")
+                    self.assertIn(reason, result.violations[0].detail)
+                    self.assertNotIn("余量 -0.00°C", _txt(result))
+        huge = dict(params, ambient_c=25, power_w=1e308)
+        result = evaluate(_a("thermal_margin", huge), ctx)
+        self.assertEqual(result.verdict, Verdict.UNVERIFIABLE)
+        self.assertNotIn("inf", _txt(result))
 
     def test_snapshot_driven_thermal_params_and_missing_evidence(self):
         _write_json(
