@@ -1473,6 +1473,99 @@ class EvidenceHardeningTest(unittest.TestCase):
                 )
                 self.assertEqual(r_cc.verdict, Verdict.UNVERIFIABLE)
 
+    def test_creepage_hv_and_tombstone_reject_invalid_layer(self):
+        from assertboard.assertion import Assertion, Verdict
+        from assertboard.evaluators import Context, evaluate
+        from assertboard.evidence.pcb import PcbArc, PcbBoard, PcbComponent, PcbPad, PcbTrack
+
+        def _eval_board(board, assertion_dict):
+            ctx = Context(case_dir=".", netlist_path="", export_dir=".", pcb_path="mem.epcb2")
+            ctx._pcb = board
+            ctx._pcb_loaded = True
+            return evaluate(Assertion.from_dict(assertion_dict), ctx)
+
+        lv_track = PcbTrack(net="GND", layer_id=1, width_mil=10.0, x1=0.0, y1=500.0, x2=100.0, y2=500.0)
+        hv_assertion = {
+            "id": "HV-L",
+            "kind": "pcb_creepage_hv_clearance",
+            "params": {"hv_nets": ["HV"], "lv_nets": ["GND"], "min_clearance_mm": 2.0},
+        }
+        for label, tracks, arcs, pads in (
+            (
+                "bool_track",
+                [PcbTrack(net="HV", layer_id=True, width_mil=10.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0), lv_track],  # type: ignore[arg-type]
+                [],
+                [],
+            ),
+            (
+                "zero_track",
+                [PcbTrack(net="HV", layer_id=0, width_mil=10.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0), lv_track],
+                [],
+                [],
+            ),
+            (
+                "bool_arc",
+                [lv_track],
+                [PcbArc(net="HV", layer_id=True, width_mil=10.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0, angle_deg=90.0)],  # type: ignore[arg-type]
+                [],
+            ),
+            (
+                "float_pad",
+                [lv_track],
+                [],
+                [PcbPad(designator="J1", pin="1", net="HV", x_mil=50.0, y_mil=0.0, width_mil=20.0, height_mil=20.0, layer_id=1.0)],  # type: ignore[arg-type]
+            ),
+        ):
+            board_hv = PcbBoard(path="mem.epcb2", copper_layer_ids={1, 2}, tracks=tracks, arcs=arcs, pads=pads)
+            with self.subTest(kind="creepage_hv", label=label):
+                r_hv = _eval_board(board_hv, hv_assertion)
+                self.assertEqual(r_hv.verdict, Verdict.UNVERIFIABLE)
+
+        ts_assertion = {"id": "TS-L", "kind": "pcb_tombstone_pad_symmetry", "params": {"designators": ["R1"]}}
+        r1_comp = {"R1": PcbComponent(designator="R1", x_mil=0.0, y_mil=0.0, angle=0.0, layer_id=1)}
+        good_pads = [
+            PcbPad(designator="R1", pin="1", net="N1", x_mil=0.0, y_mil=0.0, width_mil=20.0, height_mil=20.0, layer_id=1),
+            PcbPad(designator="R1", pin="2", net="N2", x_mil=60.0, y_mil=0.0, width_mil=20.0, height_mil=20.0, layer_id=1),
+        ]
+        for label, pads, tracks in (
+            (
+                "bool_pad_layer",
+                [
+                    PcbPad(designator="R1", pin="1", net="N1", x_mil=0.0, y_mil=0.0, width_mil=20.0, height_mil=20.0, layer_id=True),  # type: ignore[arg-type]
+                    good_pads[1],
+                ],
+                [],
+            ),
+            (
+                "float_pad_layer",
+                [
+                    PcbPad(designator="R1", pin="1", net="N1", x_mil=0.0, y_mil=0.0, width_mil=20.0, height_mil=20.0, layer_id=12.0),  # type: ignore[arg-type]
+                    good_pads[1],
+                ],
+                [],
+            ),
+            (
+                "unknown_track_layer",
+                good_pads,
+                [
+                    PcbTrack(net="N1", layer_id=1, width_mil=8.0, x1=-40.0, y1=0.0, x2=0.0, y2=0.0, source_layer_known=False),
+                    PcbTrack(net="N2", layer_id=1, width_mil=8.0, x1=60.0, y1=0.0, x2=100.0, y2=0.0),
+                ],
+            ),
+            (
+                "bool_track_layer",
+                good_pads,
+                [
+                    PcbTrack(net="N1", layer_id=True, width_mil=8.0, x1=-40.0, y1=0.0, x2=0.0, y2=0.0),  # type: ignore[arg-type]
+                    PcbTrack(net="N2", layer_id=1, width_mil=8.0, x1=60.0, y1=0.0, x2=100.0, y2=0.0),
+                ],
+            ),
+        ):
+            board_ts = PcbBoard(path="mem.epcb2", copper_layer_ids={1, 2}, components=r1_comp, pads=pads, tracks=tracks)
+            with self.subTest(kind="tombstone", label=label):
+                r_ts = _eval_board(board_ts, ts_assertion)
+                self.assertEqual(r_ts.verdict, Verdict.UNVERIFIABLE)
+
 
 if __name__ == "__main__":
     unittest.main()

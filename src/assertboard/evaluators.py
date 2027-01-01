@@ -9597,6 +9597,7 @@ def eval_pcb_creepage_hv_clearance(a: Assertion, ctx: Context) -> Result:
         relevant = tr.net in hv_nets or _is_lv(tr.net)
         if not (
             tr.source_layer_known and tr.source_geometry_known
+            and type(tr.layer_id) is int and tr.layer_id > 0
             and _finite_nums(tr.width_mil) and tr.width_mil > 0
             and _finite_nums(tr.x1, tr.y1, tr.x2, tr.y2)
         ):
@@ -9615,6 +9616,7 @@ def eval_pcb_creepage_hv_clearance(a: Assertion, ctx: Context) -> Result:
             continue
         if not (
             getattr(arc, "source_layer_known", True) and getattr(arc, "source_geometry_known", True)
+            and type(arc.layer_id) is int and arc.layer_id > 0
             and _finite_nums(arc.width_mil) and arc.width_mil > 0
             and _finite_nums(arc.x1, arc.y1, arc.x2, arc.y2, arc.angle_deg)
         ):
@@ -9634,6 +9636,9 @@ def eval_pcb_creepage_hv_clearance(a: Assertion, ctx: Context) -> Result:
     for pad in board.pads:
         relevant = pad.net in hv_nets or _is_lv(pad.net)
         if not relevant:
+            continue
+        if type(pad.layer_id) is not int or pad.layer_id <= 0:
+            uncertain_geom.append(f"焊盘 {pad.designator}.{pad.pin} 层 ID 无效（{pad.layer_id!r}）")
             continue
         p_ang = _pad_angle_deg(pad)
         if p_ang is None or not _finite_nums(
@@ -9913,6 +9918,9 @@ def eval_pcb_tombstone_pad_symmetry(a: Assertion, ctx: Context) -> Result:
         if any(not _finite_nums(p.hole_mil) or p.hole_mil < 0 for p in pads):
             uncertain_geom.append(f"器件 {des} 焊盘钻孔信息非有限或为负，无法判定贴片类型")
             continue
+        if any(type(p.layer_id) is not int or p.layer_id <= 0 for p in pads):
+            uncertain_geom.append(f"器件 {des} 焊盘层 ID 无效，无法判定立碑热对称")
+            continue
         if any(p.layer_id == 12 or p.hole_mil > 0 for p in pads):
             continue
         if any(
@@ -9935,6 +9943,10 @@ def eval_pcb_tombstone_pad_symmetry(a: Assertion, ctx: Context) -> Result:
                 pad_geom_ok = False
                 break
             for tr in board.tracks_of(p.net):
+                if not tr.source_layer_known or type(tr.layer_id) is not int or tr.layer_id <= 0:
+                    uncertain_geom.append(f"器件 {des} 同网走线 {tr.record_id or '?'} 层 ID 未知或无效")
+                    pad_geom_ok = False
+                    break
                 if tr.layer_id != p.layer_id:
                     continue
                 if not _finite_nums(tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil) or tr.width_mil < 0:
