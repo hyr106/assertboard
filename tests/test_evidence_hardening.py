@@ -2743,6 +2743,21 @@ class EvidenceHardeningTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     check_file_magic(bad_path)  # type: ignore[arg-type]
 
+    def test_doctor_probe_cases_handles_broken_pathlike(self):
+        from assertboard.doctor import _probe_cases
+
+        class _BadReturn:
+            def __fspath__(self):
+                return 123
+
+        class _Raising:
+            def __fspath__(self):
+                raise TypeError("broken")
+
+        for bad in (_BadReturn(), _Raising(), "bad\x00path", "", "   ", None):
+            with self.subTest(bad=repr(bad)):
+                self.assertEqual(_probe_cases(bad), [])  # type: ignore[arg-type]
+
 
 if __name__ == "__main__":
     unittest.main()

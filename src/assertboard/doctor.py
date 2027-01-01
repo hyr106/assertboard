@@ -181,10 +181,16 @@ def _probe_llm_providers() -> list[dict[str, Any]]:
 def _probe_cases(cases_root: str | os.PathLike | None) -> list[dict[str, Any]]:
     if cases_root is None or not isinstance(cases_root, (str, os.PathLike)):
         return []
-    root_str = os.fspath(cases_root)
+    try:
+        root_str = os.fspath(cases_root)
+    except (TypeError, ValueError):
+        return []
     if not isinstance(root_str, str) or not root_str.strip():
         return []
-    if not os.path.isdir(root_str):
+    try:
+        if not os.path.isdir(root_str):
+            return []
+    except (TypeError, ValueError, OSError):
         return []
     out: list[dict[str, Any]] = []
     root = Path(root_str)
