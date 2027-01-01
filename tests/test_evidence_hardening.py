@@ -2720,6 +2720,15 @@ class EvidenceHardeningTest(unittest.TestCase):
         self.assertIsNone(nominal_si("10OHMS", "F"))
         self.assertIsNone(nominal_si("10OHMS", "H"))
 
+    def test_runtime_run_rejects_huge_int_timeout(self):
+        from assertboard.evidence.runtime import _run
+
+        for bad in (10**400, 10**5000, -10**400, float("nan"), float("inf"), 0, -1, True, "10", None):
+            with self.subTest(timeout=type(bad).__name__):
+                payload, err = _run(["python", "--version"], timeout=bad)  # type: ignore[arg-type]
+                self.assertIsNone(payload)
+                self.assertIn("timeout", err)
+
 
 if __name__ == "__main__":
     unittest.main()

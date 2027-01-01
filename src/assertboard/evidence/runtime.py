@@ -844,12 +844,15 @@ def _last_json(stdout: str | bytes | None) -> dict | None:
 
 def _run(cmd: list[str], timeout: float = CMD_TIMEOUT_SEC) -> tuple[dict | None, str]:
     """执行一条 CLI 命令，返回 (payload, 错误描述)。payload 为 None 表示未取得可解析结果。"""
-    if (
-        isinstance(timeout, bool)
-        or not isinstance(timeout, (int, float))
-        or not math.isfinite(timeout)
-        or timeout <= 0
-    ):
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
+        return None, f"非法 timeout 参数（须为有限正数秒）: {timeout!r}"
+    if isinstance(timeout, int) and timeout.bit_length() > 1024:
+        return None, "非法 timeout 参数（须为有限正数秒）: <overflow>"
+    try:
+        finite_timeout = math.isfinite(timeout)
+    except OverflowError:
+        finite_timeout = False
+    if not finite_timeout or timeout <= 0:
         return None, f"非法 timeout 参数（须为有限正数秒）: {timeout!r}"
     label = " ".join(str(x) for x in cmd[:3])
     try:
