@@ -1049,6 +1049,13 @@ class TestComponentDerating(unittest.TestCase):
         self.assertIn("VDS ≤ 24", r_fail.violations[0].expected)
         self.assertIn("超过降额限值", r_fail.violations[0].detail)
 
+        names = [f"Q{i}" for i in range(1, 33)]
+        bank = _ctx([_comp(name, "C1") for name in names], self.dir)
+        checks = [{"designator": name, "stress": "VDS", "applied": 25, "rated": 30} for name in names]
+        batch = evaluate(_a("component_derating", {"checks": checks}), bank)
+        self.assertIn("违规 32", _txt(batch))
+        self.assertEqual([v["designator"] for v in batch.to_dict()["violations"]], names)
+
         # 超过绝对最大额定值：detail 必须点明
         r_abs = evaluate(
             _a(
@@ -1569,6 +1576,17 @@ class TestSpiceOperatingPoint(unittest.TestCase):
         self.assertEqual(r_fail.verdict, Verdict.FAIL)
         self.assertEqual(r_fail.violations[0].designator, "vout")
         self.assertEqual(r_fail.violations[0].actual, "3.312 V")
+
+        nodes = {f"rail{i}": 5.0 for i in range(32)}
+        _write_json(os.path.join(self.dir, "bank.json"), {"nodes": nodes, "currents": {"v_in#branch": -1}})
+        checks = [{"kind": "node", "name": name, "max": 3.6} for name in nodes]
+        checks.append({"kind": "current", "name": "v_in", "min": -0.25})
+        bank = evaluate(_a("spice_operating_point", {"snapshot": "bank.json", "checks": checks}), ctx)
+        self.assertIn("违规 33", _txt(bank))
+        rows = bank.to_dict()["violations"]
+        self.assertEqual(len(rows), 33)
+        self.assertEqual([v["net"] for v in rows[:-1]], list(nodes))
+        self.assertIn("v_in", rows[-1]["expected"])
 
         # 文本输出也可直接作为快照（使用 .txt 快照名，扩展名与内容一致）
         with open(os.path.join(self.dir, "op-text.txt"), "w", encoding="utf-8") as f:

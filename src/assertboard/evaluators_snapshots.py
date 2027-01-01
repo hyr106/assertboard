@@ -510,7 +510,7 @@ def eval_component_derating(a: Assertion, ctx: Context) -> Result:
     if violations:
         if unverified:
             evidence += "；另有无法核对项：" + "；".join(unverified[:4])
-        return _fail(a, violations[:30], evidence)
+        return _fail(a, violations, evidence)
     if unverified:
         return _unverifiable(a, evidence + "：" + "；".join(unverified[:8]))
     return _ok(a, evidence)
@@ -740,7 +740,7 @@ def eval_spice_operating_point(a: Assertion, ctx: Context) -> Result:
     if violations:
         if unverified:
             evidence += "；另有无法核对项：" + "；".join(unverified[:8])
-        return _fail(a, violations[:30], evidence)
+        return _fail(a, violations, evidence)
     if unverified:
         return _unverifiable(a, evidence + "：" + "；".join(unverified[:8]))
     return _ok(a, evidence + "；" + "；".join(matched[:8]))

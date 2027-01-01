@@ -18,6 +18,8 @@ AssertBoard 的定位是**离线、零依赖、可复核**：同一份证据必�
 | `thermal_margin` | `Tj = Ta + P × RθJA ≤ Tj,max × limit_ratio` | 内联热参数或 `datasheet-snapshot.json` |
 | `spice_operating_point` | 节点电压 / 支路电流落在设计窗口 `[min, max]` | `spice-operating-point.json` 或 ngspice 表格式文本 |
 
+批量核对降额或 SPICE 工作点时，JSON 报告的 `violations` 按检查顺序保留全部已确认的违反项。定位时可读取降额项的 `designator`、节点的 `net` 和支路的 `expected`。同一条断言即使有 30 项以上违反，也只计作一条失败断言。
+
 统一的证据纪律：
 
 - **缺失即 UNVERIFIABLE**：快照文件不存在、编号/字段/节点未收录、PDF 抽不出文本，一律
