@@ -257,10 +257,11 @@ def run_preflight(
 
         try:
             ic = evaluate_intent_coverage(str(case_dir), str(assertions_path))
+            ic_summary = ic.get("summary") if isinstance(ic.get("summary"), dict) else {}
             result["intent_coverage"] = {
-                "section_coverage_rate": ic.get("section_coverage_rate"),
-                "source_traceable_rate": ic.get("source_traceable_rate"),
-                "uncovered_sections": ic.get("uncovered_sections") or [],
+                "section_coverage_rate": ic_summary.get("section_coverage_rate"),
+                "source_traceable_rate": ic_summary.get("source_trace_rate"),
+                "uncovered_sections": list(ic_summary.get("uncovered_sections") or []),
             }
         except Exception as exc:
             result["intent_coverage"] = {"error": f"{type(exc).__name__}: {exc}"}

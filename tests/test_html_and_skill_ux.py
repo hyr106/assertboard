@@ -101,7 +101,12 @@ class HtmlAndSkillUxTest(unittest.TestCase):
             self.assertEqual(proc.stdout.strip(), "")
             data = json.loads(out_json.read_text(encoding="utf-8"))
             self.assertIn("intent_coverage", data)
-            self.assertIn("section_coverage_rate", data["intent_coverage"])
+            ic_info = data["intent_coverage"]
+            self.assertIsInstance(ic_info["section_coverage_rate"], (int, float))
+            self.assertIsInstance(ic_info["source_traceable_rate"], (int, float))
+            self.assertGreater(ic_info["section_coverage_rate"], 0.0)
+            self.assertGreater(ic_info["source_traceable_rate"], 0.0)
+            self.assertIsInstance(ic_info["uncovered_sections"], list)
 
             # --diff-html 缺 --since 必须拒绝
             p_diff = subprocess.run(
