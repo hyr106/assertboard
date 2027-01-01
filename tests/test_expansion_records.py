@@ -1547,6 +1547,26 @@ class TestExpansionRecordsQuorum(unittest.TestCase):
             self.assertFalse(plan["review_quorum"]["strict_all_complete"])
             self.assertTrue(plan["review_quorum"]["quorum_satisfied"])
 
+    def test_expansion_tool_json_loaders_reject_duplicate_keys(self):
+        import check_crosscheck_expansion as exp_checker
+        import merge_expansion_candidates as merger
+
+        with tempfile.TemporaryDirectory() as td:
+            dup = Path(td) / "dup.json"
+            dup.write_text('{"schema":1,"schema":2}', encoding="utf-8")
+            for name, fn in (
+                ("check_expansion_records", guard._load_json),
+                ("check_crosscheck_expansion", exp_checker._load_json),
+                ("merge_expansion_candidates", merger._load_json),
+            ):
+                with self.subTest(tool=name):
+                    with self.assertRaises(ValueError) as ctx:
+                        fn(dup)
+                    self.assertIn("重复字段", str(ctx.exception))
+            _m, errs = guard.verify_manifest(dup)
+            self.assertIsNone(_m)
+            self.assertTrue(any("重复字段" in e for e in errs), errs)
+
 
 if __name__ == "__main__":
     unittest.main()

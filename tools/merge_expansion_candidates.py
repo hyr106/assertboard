@@ -66,9 +66,18 @@ def _write_json_atomic(path: Path, payload: Any) -> None:
         raise
 
 
+def _unique_json_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"JSON 存在重复字段: {k!r}")
+        out[k] = v
+    return out
+
+
 def _load_json(path: Path) -> Any:
     with open(path, encoding="utf-8-sig") as f:
-        return json.load(f)
+        return json.load(f, object_pairs_hook=_unique_json_fields)
 
 
 def _read_json_for_merge(path: Path, label: str) -> Any:
