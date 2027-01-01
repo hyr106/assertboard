@@ -94,6 +94,15 @@ def _json_dumps(obj: Any, *, ensure_ascii: bool = False, indent: int | None = 2)
     return _clean_str(text)
 
 
+def _unique_json_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"JSON 存在重复字段: {_safe_text(k)!r}")
+        out[k] = v
+    return out
+
+
 # --------------------------------------------------------------------------
 # 工具实现：每个函数返回 (文本, is_error)
 # --------------------------------------------------------------------------
@@ -285,7 +294,7 @@ def _tool_run_acceptance(args: dict[str, Any]) -> tuple[str, bool]:
             return f"基线报告不存在: {baseline_path}", True
         try:
             with open(baseline_path, encoding="utf-8-sig") as f:
-                old_report = json.load(f)
+                old_report = json.load(f, object_pairs_hook=_unique_json_fields)
         except Exception as exc:
             return f"基线报告读取失败: {type(exc).__name__}: {_safe_text(exc)}", True
         try:
@@ -480,14 +489,6 @@ def _tool_audit_assertions(args: dict[str, Any]) -> tuple[str, bool]:
     from assertboard.cli import _find_netlist
     from assertboard.evidence import load_netlist
     from assertboard.llm.generate import audit_assertion_coverage, validate_assertions
-
-    def _unique_json_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-        out: dict[str, Any] = {}
-        for k, v in pairs:
-            if k in out:
-                raise ValueError(f"JSON 存在重复字段: {_safe_text(k)!r}")
-            out[k] = v
-        return out
 
     try:
         with open(assertion_file, encoding="utf-8-sig") as f:
@@ -863,9 +864,9 @@ def _offline_validate_jlceda_doc(path: Path, rel: str) -> dict[str, Any]:
         head_s, _, rest = line.rstrip().partition("||")
         data_s = rest[:-1]
         try:
-            head = json.loads(head_s)
-        except (ValueError, RecursionError):
-            entry["problems"].append({"code": "HEAD_NOT_JSON", "line": lineno, "message": "HEAD 不是合法 JSON"})
+            head = json.loads(head_s, object_pairs_hook=_unique_json_fields)
+        except (ValueError, RecursionError) as exc:
+            entry["problems"].append({"code": "HEAD_NOT_JSON", "line": lineno, "message": f"HEAD 不是合法 JSON（{_safe_text(exc)}）"})
             break
         if not isinstance(head, dict):
             entry["problems"].append({"code": "HEAD_NOT_OBJECT", "line": lineno, "message": "HEAD 必须是 JSON 对象"})
@@ -876,9 +877,9 @@ def _offline_validate_jlceda_doc(path: Path, rel: str) -> dict[str, Any]:
                 first_type = str(head.get("type") or "")
             continue
         try:
-            data = json.loads(data_s)
-        except (ValueError, RecursionError):
-            entry["problems"].append({"code": "DATA_NOT_JSON", "line": lineno, "message": "DATA 不是合法 JSON"})
+            data = json.loads(data_s, object_pairs_hook=_unique_json_fields)
+        except (ValueError, RecursionError) as exc:
+            entry["problems"].append({"code": "DATA_NOT_JSON", "line": lineno, "message": f"DATA 不是合法 JSON（{_safe_text(exc)}）"})
             break
         if not isinstance(data, dict):
             entry["problems"].append({"code": "DATA_NOT_OBJECT", "line": lineno, "message": "DATA 必须是 JSON 对象"})
@@ -946,7 +947,7 @@ def _tool_check_project_format(args: dict[str, Any]) -> tuple[str, bool]:
 
     manifest_info: dict[str, Any] = {"path": manifest.name, "status": "passed", "problems": []}
     try:
-        mdata = json.loads(manifest.read_text(encoding="utf-8-sig"))
+        mdata = json.loads(manifest.read_text(encoding="utf-8-sig"), object_pairs_hook=_unique_json_fields)
         if not isinstance(mdata, dict):
             raise ValueError("工程清单必须是 JSON 对象")
     except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:

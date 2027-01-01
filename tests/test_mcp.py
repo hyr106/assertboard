@@ -1149,6 +1149,52 @@ class TestV013McpTools(unittest.TestCase):
         self.assertTrue(res["isError"])
         self.assertIn("重复字段", tool_text(res))
 
+    def test_check_project_format_offline_rejects_duplicate_json_keys(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(os.path.join(tmp, "demo.eprj3")).write_text('{"name":"a","name":"b"}', encoding="utf-8")
+            Path(os.path.join(tmp, "ok.epcb2")).write_text('{"type":"DOCHEAD"}||{}|\n', encoding="utf-8")
+            res = call_tool("check_project_format", {"project_path": tmp})
+            self.assertFalse(res["isError"], tool_text(res))
+            data = json.loads(tool_text(res))
+            self.assertEqual(data["status"], "invalid")
+            self.assertEqual(data["manifest"]["problems"][0]["code"], "MANIFEST_NOT_JSON")
+            self.assertIn("重复字段", data["manifest"]["problems"][0]["message"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(os.path.join(tmp, "demo.eprj3")).write_text("{}", encoding="utf-8")
+            Path(os.path.join(tmp, "bad_head.epcb2")).write_text(
+                '{"type":"DOCHEAD","type":"OTHER"}||{}|\n', encoding="utf-8"
+            )
+            res = call_tool("check_project_format", {"project_path": tmp})
+            self.assertFalse(res["isError"], tool_text(res))
+            data = json.loads(tool_text(res))
+            self.assertEqual(data["status"], "invalid")
+            self.assertEqual(data["files"][0]["problems"][0]["code"], "HEAD_NOT_JSON")
+            self.assertIn("重复字段", data["files"][0]["problems"][0]["message"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(os.path.join(tmp, "demo.eprj3")).write_text("{}", encoding="utf-8")
+            Path(os.path.join(tmp, "bad_data.epcb2")).write_text(
+                '{"type":"DOCHEAD"}||{"id":"1","id":"2"}|\n', encoding="utf-8"
+            )
+            res = call_tool("check_project_format", {"project_path": tmp})
+            self.assertFalse(res["isError"], tool_text(res))
+            data = json.loads(tool_text(res))
+            self.assertEqual(data["status"], "invalid")
+            self.assertEqual(data["files"][0]["problems"][0]["code"], "DATA_NOT_JSON")
+            self.assertIn("重复字段", data["files"][0]["problems"][0]["message"])
+
+    def test_run_acceptance_since_report_rejects_duplicate_json_keys(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old_path = os.path.join(tmp, "dup_report.json")
+            Path(old_path).write_text(
+                '{"case":"x","summary":{},"items":[],"items":[]}',
+                encoding="utf-8",
+            )
+            res = call_tool("run_acceptance", {"case_dir": CASE1, "since_report": old_path})
+        self.assertTrue(res["isError"])
+        self.assertIn("重复字段", tool_text(res))
+
 
 if __name__ == "__main__":
     unittest.main()
