@@ -687,6 +687,34 @@ class TestRepairWithCustomAssertions(unittest.TestCase):
         a_ok = Assertion(id="M2", kind="component_value", description="d", params={"value": " 4.7k "})
         self.assertEqual(_mechanical_target(a_ok, v), ("Value", "4.7k"))
 
+    def test_find_comp_rejects_duplicate_designator_and_compare_strips_ids(self):
+        from assertboard.assertion import Report, Result, Verdict
+        from assertboard.repair import RepairError, _find_comp, compare_reports
+
+        dup = {
+            "components": {
+                "g1": {"props": {"Designator": "R1", "Value": "10k"}},
+                "g2": {"props": {"Designator": "R1", "Value": "4.7k"}},
+            }
+        }
+        with self.assertRaisesRegex(RepairError, "重复位号"):
+            _find_comp(dup, "R1")
+
+        before = Report(
+            case="c",
+            generated_at="t1",
+            results=[Result(" A1 ", "component_value", "d", Verdict.FAIL)],
+        )
+        after = Report(
+            case="c",
+            generated_at="t2",
+            results=[Result("A1", "component_value", "d", Verdict.PASS)],
+        )
+        reg = compare_reports(before, after)
+        self.assertTrue(reg["passed"])
+        self.assertEqual(reg["fixed"], ["A1"])
+        self.assertEqual(reg["missing_after"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

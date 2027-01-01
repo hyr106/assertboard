@@ -600,6 +600,7 @@ def _find_comp(data: dict, designator: str) -> dict:
     comps = data.get("components")
     if comps is not None and not isinstance(comps, dict):
         raise RepairError("网表 components 必须是 JSON 对象")
+    matches: list[dict] = []
     for c in (comps or {}).values():
         if not isinstance(c, dict):
             raise RepairError("网表 components 条目必须是 JSON 对象")
@@ -607,8 +608,12 @@ def _find_comp(data: dict, designator: str) -> dict:
         if props is not None and not isinstance(props, dict):
             raise RepairError("网表器件 props 必须是 JSON 对象")
         if isinstance(props, dict) and props.get("Designator") == designator:
-            return c
-    raise RepairError(f"网表中找不到器件 {designator}")
+            matches.append(c)
+    if not matches:
+        raise RepairError(f"网表中找不到器件 {designator}")
+    if len(matches) > 1:
+        raise RepairError(f"网表中存在重复位号 {designator}（{len(matches)} 条），拒绝机械修改")
+    return matches[0]
 
 
 # --------------------------------------------------------------------------
@@ -646,7 +651,7 @@ def compare_reports(before: Report, after: Report) -> dict[str, Any]:
         for r in items:
             if not isinstance(r, (Result, dict)):
                 continue
-            rid = _safe_text(r.get("id") if isinstance(r, dict) else r.assertion_id)
+            rid = _safe_text(r.get("id") if isinstance(r, dict) else r.assertion_id).strip()
             if rid:
                 out[rid] = r
         return out
