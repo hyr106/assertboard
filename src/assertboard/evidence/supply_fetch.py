@@ -187,6 +187,12 @@ def _price_tiers(rows: Any, currency: str) -> list[dict]:
     for row in rows:
         if not isinstance(row, dict):
             return []
+        # 未标注的档位继承页面币种，显式声明不能在导出时被页面币种覆盖。
+        for key in ("currencyType", "currency"):
+            if key in row:
+                code = row[key]
+                if not isinstance(code, str) or code.strip().upper() != currency:
+                    return []
         qty = _to_nonneg_int(row.get("ladder"))
         if not qty:
             return []

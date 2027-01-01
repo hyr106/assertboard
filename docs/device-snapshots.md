@@ -146,6 +146,7 @@ python -m assertboard supply --html C6186.html --merge --json supply-snapshot.js
   `CNY`）。`max_total_cost` 使用快照币种计价；不同币种混入同一快照会直接报错退出。
   采集支持 USD、CNY、HKD、EUR、JPY 和 GBP。页面或待合并快照缺少币种或币种不受支持时拒绝写入，不从货币符号猜测。
   只有 USD 页面能用 `usdPrice` 补充单价。其他币种若某档仅提供美元价，保留库存与生命周期，整组阶梯价留空，预算需人工确认。
+  商品页各档未标币种时沿用页面币种。若某档提供 `currencyType` 或 `currency`，每个声明去除首尾空白并转大写后都必须与页面一致。任一声明为空、格式异常或冲突时，同样保留库存与生命周期，舍弃整组价格。
 - **MOQ 与阶梯价**：`price_tiers` 按 `ladder` 升序去重，`moq` 取 `minBuyNumber`。
   同一数量档位只有价格相同才合并。若同档异价、档位无效或缺少有效价格，采集时保留库存和生命周期，
   不写该型号的单价及阶梯价，避免按相邻档位误算预算。

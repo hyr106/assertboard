@@ -1653,6 +1653,11 @@ class TestSupplySnapshotProducer(unittest.TestCase):
             [good, {"ladder": 200, "currencyPrice": "0,02"}],
             [good, {"ladder": 200, "currencyPrice": 10**400}],
             [good, {"ladder": 200, "currencyPrice": False, "productPrice": 1}],
+            [{**good, "currencyType": "CNY"}],
+            [good, {"ladder": 200, "currencyPrice": 0.002, "currency": "EUR"}],
+            [{**good, "currencyType": "USD", "currency": "JPY"}],
+            [{**good, "currency": None}],
+            [{**good, "currencyType": False}],
         ):
             with self.subTest(rows=rows):
                 parsed = sf.parse_lcsc_product_html(self._html({"productPriceList": rows}))
@@ -1664,7 +1669,7 @@ class TestSupplySnapshotProducer(unittest.TestCase):
                 self.assertNotIn("unit_price", parsed["part"])
                 self.assertNotIn("price_tiers", parsed["part"])
         for value, expected in (("1,234.50", 1234.5), (0, 0.0)):
-            rows = [{"ladder": 100, "currencyPrice": value}]
+            rows = [{"ladder": 100, "currencyPrice": value, "currencyType": " usd ", "currency": "USD"}]
             parsed = sf.parse_lcsc_product_html(self._html({"productPriceList": rows}))
             self.assertEqual(parsed["part"]["unit_price"], expected)
 
