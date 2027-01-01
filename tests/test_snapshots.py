@@ -1099,6 +1099,27 @@ class TestComponentDerating(unittest.TestCase):
         r = evaluate(_a("component_derating", params), ctx)
         self.assertEqual(r.verdict, Verdict.PASS, r.note)
 
+        custom = "revision-b.json"
+        _write_json(os.path.join(self.dir, custom), _datasheet_snapshot({"C1": {"fields": {
+            "vds_max": 10, "r_theta_ja": 80, "tj_max": 150}}}))
+        thermal = {"designator": "Q1", "power_w": 1, "ambient_c": 20}
+        for kind, config, verdict in (
+            ("component_derating", params, Verdict.FAIL),
+            ("component_derating", {"checks": [dict(params["checks"][0], applied=5)]}, Verdict.PASS),
+            ("thermal_margin", thermal, Verdict.PASS),
+            ("thermal_margin", dict(thermal, power_w=2), Verdict.FAIL),
+            ("thermal_margin", dict(thermal, tj_max_key="missing"), Verdict.UNVERIFIABLE),
+        ):
+            with self.subTest(kind=kind, expected=verdict):
+                result = evaluate(_a(kind, dict(config, snapshot=custom)), ctx)
+                self.assertEqual(result.verdict, verdict, _txt(result))
+                self.assertIn(custom, _txt(result))
+        inline = evaluate(_a("thermal_margin", dict(thermal, snapshot=custom, tj_max=90, r_theta_ja=40)), ctx)
+        self.assertNotIn(custom, _txt(inline))
+        external = evaluate(_a("thermal_margin", dict(thermal, snapshot=os.path.join(self.dir, custom))), ctx)
+        self.assertIn(custom, _txt(external))
+        self.assertNotIn(self.dir, _txt(external))
+
         params_fail = {
             "checks": [{"designator": "Q1", "stress": "PD", "applied": 0.45, "rated_key": "pd_max"}]
         }

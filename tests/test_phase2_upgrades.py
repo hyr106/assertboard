@@ -220,6 +220,8 @@ class TestHtmlReport(unittest.TestCase):
         report = run_case(case_psm)
         doc = render_html(report, case_dir=case_psm)
         self.assertIn("离线快照证据摘要", doc)
+        self.assertNotIn("与引擎判定同源", doc)
+        self.assertIn("默认快照", doc)
         self.assertIn("LCSC 供应快照", doc)
         self.assertIn("数据手册额定快照", doc)
         self.assertIn("SPICE 工作点快照", doc)

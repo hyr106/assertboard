@@ -75,6 +75,13 @@ def _snapshot_path(ctx: Context, params: dict, key: str, default: str) -> str:
     return rel if os.path.isabs(rel) else os.path.join(ctx.case_dir, rel)
 
 
+def _custom_datasheet_note(path: str) -> str:
+    if path == DEFAULT_DATASHEET_SNAPSHOT:
+        return ""
+    name = os.path.basename(path) if os.path.isabs(path) else path
+    return f"；指定手册快照：{name}"
+
+
 def _device_index(ctx: Context) -> dict[str, list[Component]]:
     """Use the same uniqueness rule as netlist_designators_valid, retaining collisions."""
     index: dict[str, list[Component]] = {}
@@ -507,6 +514,8 @@ def eval_component_derating(a: Assertion, ctx: Context) -> Result:
         f"降额核对 {len(checks)} 项：合规 {passed}，违规 {len(violations)}，"
         f"无法核对 {len(unverified)}"
     )
+    if snapshot is not None:
+        evidence += _custom_datasheet_note(snapshot_rel)
     if violations:
         if unverified:
             evidence += "；另有无法核对项：" + "；".join(unverified)
@@ -568,6 +577,7 @@ def eval_thermal_margin(a: Assertion, ctx: Context) -> Result:
     r_theta = params.get("r_theta_ja")
     tj_max = params.get("tj_max")
     source_bits: list[str] = []
+    file_note = ""
     if r_theta is not None and tj_max is not None:
         r_theta = float(r_theta)
         tj_max = float(tj_max)
@@ -586,17 +596,18 @@ def eval_thermal_margin(a: Assertion, ctx: Context) -> Result:
             snapshot = load_datasheet_snapshot(snapshot_path, isolate_bad_sources=True)
         except DatasheetError as exc:
             return _unverifiable(a, f"数据手册快照 {snapshot_rel} 格式无效：{exc}")
+        file_note = _custom_datasheet_note(snapshot_rel)
         identity_problem = _snapshot_identity_problem(comp, snapshot, lcsc)
         if identity_problem:
-            return _unverifiable(a, identity_problem)
+            return _unverifiable(a, identity_problem + file_note)
         if r_theta is None:
             key = str(params.get("r_theta_key") or "r_theta_ja").strip().lower()
             field = lookup_field(snapshot, lcsc, key)
             if field is None:
-                return _unverifiable(a, f"数据手册快照里没有 {lcsc} 的热阻字段 {key}")
+                return _unverifiable(a, f"数据手册快照里没有 {lcsc} 的热阻字段 {key}{file_note}")
             r_val, r_err = field_value_as(field, "°C/W")
             if r_err or r_val is None:
-                return _unverifiable(a, f"数据手册快照 {lcsc}.{key} 不可用：{r_err or '数值无效'}")
+                return _unverifiable(a, f"数据手册快照 {lcsc}.{key} 不可用：{r_err or '数值无效'}{file_note}")
             r_theta = r_val
             conv = f"（由 {field.get('unit')} 换算为 °C/W）" if field.get("unit") and field.get("unit") != "°C/W" else ""
             source_bits.append(f"RθJA 取自 {lcsc}.{key}{conv}")
@@ -606,19 +617,20 @@ def eval_thermal_margin(a: Assertion, ctx: Context) -> Result:
             key = str(params.get("tj_max_key") or "tj_max").strip().lower()
             field = lookup_field(snapshot, lcsc, key)
             if field is None:
-                return _unverifiable(a, f"数据手册快照里没有 {lcsc} 的最高结温字段 {key}")
+                return _unverifiable(a, f"数据手册快照里没有 {lcsc} 的最高结温字段 {key}{file_note}")
             t_val, t_err = field_value_as(field, "°C")
             if t_err or t_val is None:
-                return _unverifiable(a, f"数据手册快照 {lcsc}.{key} 不可用：{t_err or '数值无效'}")
+                return _unverifiable(a, f"数据手册快照 {lcsc}.{key} 不可用：{t_err or '数值无效'}{file_note}")
             tj_max = t_val
             source_bits.append(f"Tj,max 取自 {lcsc}.{key}")
         else:
             tj_max = float(tj_max)
         source = "；".join(source_bits) if source_bits else "混合来源（内联 + 手册快照）"
+        source += file_note
 
     if r_theta <= 0 or tj_max <= 0:
         return _unverifiable(
-            a, f"热参数无效（RθJA={_fmt(r_theta)}，Tj,max={_fmt(tj_max)}），无法判定"
+            a, f"热参数无效（RθJA={_fmt(r_theta)}，Tj,max={_fmt(tj_max)}），无法判定{file_note}"
         )
     ta, watts, theta, maximum, factor = (Decimal(str(v)) for v in (ambient, power, r_theta, tj_max, ratio))
     tj = ta + watts * theta

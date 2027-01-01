@@ -309,7 +309,7 @@ def _render_snapshot_section(snapshots: dict[str, dict[str, Any]]) -> str:
     return (
         '\n  <section class="card snapshot-card">\n'
         '    <div class="card-head"><div><h2>离线快照证据摘要</h2>'
-        '<p class="sub">以下数据取自案例目录内已归档的离线快照 JSON，与引擎判定同源。</p></div></div>\n'
+        '<p class="sub">本面板展示生成报告时案例目录中的默认快照。断言可指定其他文件或直接给出参数，复核时请查看各条断言的取值来源。</p></div></div>\n'
         f'    <div class="snapshot-grid">{"".join(blocks)}</div>\n'
         '  </section>\n'
     )
