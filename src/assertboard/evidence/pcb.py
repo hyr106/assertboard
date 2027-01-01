@@ -594,13 +594,18 @@ def _parse_path(path: list) -> tuple[list[tuple[float, float]], bool]:
             rot = float(path[5]) if len(path) >= 6 and _finite_number(path[5]) else 0.0
             radius = float(path[6]) if len(path) >= 7 and _finite_number(path[6]) else 0.0
             pts = [(x, y), (x + w, y), (x + w, y - h), (x, y - h), (x, y)]
+            if not all(math.isfinite(px) and math.isfinite(py) for px, py in pts):
+                return [], True
             has_arc = (radius != 0.0) or (rot != 0.0)
             return pts, has_arc
         if tag == "CIRCLE" and len(path) >= 4:
             if not all(_finite_number(v) for v in path[1:4]):
                 return [], True
             cx, cy, r = float(path[1]), float(path[2]), abs(float(path[3]))
-            return [(cx - r, cy - r), (cx + r, cy + r)], True
+            pts = [(cx - r, cy - r), (cx + r, cy + r)]
+            if not all(math.isfinite(px) and math.isfinite(py) for px, py in pts):
+                return [], True
+            return pts, True
 
     i = 0
     n = len(path)
@@ -651,6 +656,8 @@ def _parse_silk_polyline(path: object) -> tuple[list[tuple[float, float]], bool]
                 pts = [(cx + (px - cx) * math.cos(math.radians(rot)) - (py - cy) * math.sin(math.radians(rot)),
                         cy + (px - cx) * math.sin(math.radians(rot)) + (py - cy) * math.cos(math.radians(rot)))
                        for px, py in pts]
+            if not all(math.isfinite(px) and math.isfinite(py) for px, py in pts):
+                return [], True
             return pts, True
         if tag == "CIRCLE" and len(path) >= 4:
             if not all(_finite_number(v) for v in path[1:4]):
@@ -658,8 +665,11 @@ def _parse_silk_polyline(path: object) -> tuple[list[tuple[float, float]], bool]
             cx, cy, r = float(path[1]), float(path[2]), abs(float(path[3]))
             if r <= 0:
                 return [], True
-            return [(cx + r * math.cos(2.0 * math.pi * k / 48),
-                     cy + r * math.sin(2.0 * math.pi * k / 48)) for k in range(49)], True
+            pts = [(cx + r * math.cos(2.0 * math.pi * k / 48),
+                    cy + r * math.sin(2.0 * math.pi * k / 48)) for k in range(49)]
+            if not all(math.isfinite(px) and math.isfinite(py) for px, py in pts):
+                return [], True
+            return pts, True
 
     pts: list[tuple[float, float]] = []
     i = 0
@@ -752,7 +762,11 @@ def _polygon_pad_extent(default_pad: dict) -> tuple[float, float]:
         return 0.0, 0.0
     xs = [p[0] for p in pts]
     ys = [p[1] for p in pts]
-    return max(xs) - min(xs), max(ys) - min(ys)
+    w = max(xs) - min(xs)
+    h = max(ys) - min(ys)
+    if not (math.isfinite(w) and math.isfinite(h)):
+        return 0.0, 0.0
+    return w, h
 
 
 def load_pcb(path: str) -> PcbBoard:

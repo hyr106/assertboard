@@ -278,6 +278,19 @@ class TestPcbReadErrors(unittest.TestCase):
         self.assertTrue(math.isnan(b_ov.width_mm))
         self.assertTrue(math.isnan(b_ov.height_mm))
 
+    def test_parse_path_silk_polyline_and_polygon_pad_extent_guard_overflow(self):
+        from assertboard.evidence.pcb import (
+            _parse_path,
+            _parse_silk_polyline,
+            _polygon_pad_extent,
+        )
+
+        self.assertEqual(_parse_path(["R", 1e308, 0.0, 1e308, 10.0]), ([], True))
+        self.assertEqual(_parse_path(["CIRCLE", 1e308, 0.0, 1e308]), ([], True))
+        self.assertEqual(_parse_silk_polyline(["R", 1e308, 0.0, 1e308, 10.0, 45.0]), ([], True))
+        self.assertEqual(_parse_silk_polyline(["CIRCLE", 1e308, 0.0, 1e308]), ([], True))
+        self.assertEqual(_polygon_pad_extent({"path": [-1e308, 0.0, "L", 1e308, 10.0]}), (0.0, 0.0))
+
 
 if __name__ == "__main__":
     unittest.main()
