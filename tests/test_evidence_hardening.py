@@ -1769,6 +1769,39 @@ class EvidenceHardeningTest(unittest.TestCase):
             p.write_text('\ufeff{"a": 1}', encoding="utf-8")
             self.assertEqual(mod._read_json(p), {"a": 1})
 
+    def test_quality_pct_and_crosscheck_path_resolver_skip_dirs(self):
+        import pathlib
+        import tempfile
+        from assertboard import crosscheck, quality
+
+        # 1) quality.default_sets skips matching directory
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            fake_arch = root / "docs" / "model-runs" / "breath-led.generated.json"
+            fake_arch.mkdir(parents=True)
+            sets = quality.default_sets(str(root / "case"), str(root))
+            self.assertEqual(list(sets.keys()), ["手写断言集"])
+
+        # 2) quality.render_report._pct guards bool / nan / inf
+        for bad_rate in (True, float("nan"), float("inf")):
+            md = quality.render_report(
+                {
+                    "injected": ["d1"],
+                    "results": [{"name": "s1", "detection_rate": bad_rate}],
+                }
+            )
+            self.assertIn("0.0%", md)
+            self.assertNotIn("100.0%", md)
+            self.assertNotIn("nan%", md.lower())
+            self.assertNotIn("inf%", md.lower())
+
+        # 3) crosscheck._resolve_case_path skips matching directory
+        with tempfile.TemporaryDirectory() as td:
+            case_dir = pathlib.Path(td) / "case"
+            rel_decoy = "docs/model-runs/breath-led.generated.json"
+            (case_dir / rel_decoy).mkdir(parents=True)
+            self.assertTrue(os.path.isfile(crosscheck._resolve_case_path(str(case_dir), rel_decoy)))
+
 
 if __name__ == "__main__":
     unittest.main()

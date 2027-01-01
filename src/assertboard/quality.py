@@ -23,6 +23,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -357,7 +358,7 @@ def default_sets(case_dir: str, repo_root: str) -> dict[str, str]:
     sets: dict[str, str] = {"手写断言集": os.path.join(case_dir, "assertions.json")}
     for name, rel in ARCHIVED_MODEL_SETS:
         path = os.path.join(repo_root, *rel.split("/"))
-        if os.path.exists(path):
+        if os.path.isfile(path):
             sets[name] = path
     return sets
 
@@ -373,10 +374,15 @@ def render_report(study: dict) -> str:
         return v if isinstance(v, dict) else {}
 
     def _pct(v: object) -> str:
+        if isinstance(v, bool):
+            return "0.0%"
         try:
-            return f"{float(v) * 100:.1f}%"  # type: ignore[arg-type]
+            num = float(v)  # type: ignore[arg-type]
         except (TypeError, ValueError, OverflowError):
             return "0.0%"
+        if not math.isfinite(num):
+            return "0.0%"
+        return f"{num * 100:.1f}%"
 
     injected = _lst(study.get("injected"))
     raw_results = study.get("results")

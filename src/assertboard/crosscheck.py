@@ -456,11 +456,11 @@ def _resolve_case_path(case_dir: str, raw: str) -> str:
     if os.path.isabs(raw):
         return raw
     candidate = os.path.join(case_dir, raw)
-    if os.path.exists(candidate):
+    if os.path.isfile(candidate):
         return candidate
     repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
     candidate_repo = os.path.join(repo_root, raw)
-    if os.path.exists(candidate_repo):
+    if os.path.isfile(candidate_repo):
         return candidate_repo
     return candidate
 
