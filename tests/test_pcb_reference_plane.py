@@ -319,3 +319,27 @@ class TestPcbReferencePlane(unittest.TestCase):
             self.assertEqual(evaluate(dp_a, dp_ctx).verdict, Verdict.UNVERIFIABLE)
         with mock.patch("assertboard.evaluators.merge_connected_gaps", side_effect=TypeError("merge boom")):
             self.assertEqual(evaluate(dp_a, dp_ctx).verdict, Verdict.UNVERIFIABLE)
+
+    def test_large_radius_circle_and_arc_half_chord_do_not_overflow(self):
+        import math
+        from assertboard.evidence.reference_plane import _arc_crossings, _ring_intervals
+
+        proj = lambda x, y: (x * 10.0, y * 10.0)
+        iv = _ring_intervals(["CIRCLE", 0.0, 0.0, 1e199], proj, 100.0)
+        self.assertEqual(len(iv), 1)
+        self.assertTrue(math.isfinite(iv[0][0]) and math.isfinite(iv[0][1]))
+        self.assertTrue(math.isclose(iv[0][0], -1e200))
+        self.assertTrue(math.isclose(iv[0][1], 1e200))
+
+        iv2 = _ring_intervals(["CIRCLE", 0.0, 6e198, 1e199], proj, 100.0)
+        self.assertEqual(len(iv2), 1)
+        self.assertTrue(math.isclose(iv2[0][0], -8e199))
+        self.assertTrue(math.isclose(iv2[0][1], 8e199))
+
+        with self.assertRaises(ValueError):
+            _ring_intervals(["CIRCLE", 0.0, 0.0, 1e308], proj, 100.0)
+
+        xs = _arc_crossings((0.0, -1e200), (0.0, 1e200), 180.0, 100.0)
+        self.assertEqual(len(xs), 1)
+        self.assertTrue(math.isfinite(xs[0]))
+        self.assertTrue(math.isclose(xs[0], 1e200))

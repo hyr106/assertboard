@@ -10,7 +10,12 @@ from .pcb import PcbBoard, mil_to_mm
 def project_track_minima(board: PcbBoard) -> tuple[str, dict[int, float], str]:
     """Return the rule name, active copper layer minima in mil, and any evidence gap."""
     parse_stats = getattr(board, "parse_stats", None)
-    if getattr(parse_stats, "bad_records", 0):
+    bad_records = (
+        parse_stats.get("bad_records", 0)
+        if isinstance(parse_stats, dict)
+        else getattr(parse_stats, "bad_records", 0)
+    )
+    if bad_records:
         return "", {}, "PCB 存在无法解析的记录，无法确认完整规则"
     selectors = getattr(board, "rule_selectors", None) or []
     if not isinstance(selectors, (list, tuple)):

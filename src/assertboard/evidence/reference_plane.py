@@ -69,6 +69,15 @@ def _line_crossing(a: Point, b: Point, length: float) -> list[float]:
     return [x1 + (x2 - x1) * (-y1 / (y2 - y1))]
 
 
+def _circle_x_half_chord(radius: float, cy: float) -> float:
+    if not (math.isfinite(radius) and math.isfinite(cy) and radius > 0):
+        raise ValueError("覆铜圆或圆弧半径无效")
+    if abs(cy) >= radius:
+        return 0.0
+    ratio = cy / radius
+    return radius * math.sqrt(max(0.0, (1.0 - ratio) * (1.0 + ratio)))
+
+
 def _arc_crossings(a: Point, b: Point, angle: float, length: float) -> list[float]:
     if abs(angle) < EPS:
         return _line_crossing(a, b, length)
@@ -79,6 +88,8 @@ def _arc_crossings(a: Point, b: Point, angle: float, length: float) -> list[floa
     cx = (a[0] + b[0]) / 2 - (b[1] - a[1]) * offset
     cy = (a[1] + b[1]) / 2 + (b[0] - a[0]) * offset
     radius = math.hypot(a[0] - cx, a[1] - cy)
+    if not (math.isfinite(cx) and math.isfinite(cy) and math.isfinite(radius) and radius > 0):
+        raise ValueError("覆铜圆弧几何溢出或无效")
     initial_angle = math.atan2(a[1] - cy, a[0] - cx)
     direction = math.copysign(1, angle)
     # Split at the y extrema so that the half-open crossing rule works for arcs too.
@@ -102,7 +113,7 @@ def _arc_crossings(a: Point, b: Point, angle: float, length: float) -> list[floa
             crossings.append(start[0] if start_y == 0 else end[0])
             continue
         mid = initial_angle + direction * ((start_t + end_t) / 2)
-        dx = math.sqrt(max(0.0, (radius - cy) * (radius + cy)))
+        dx = _circle_x_half_chord(radius, cy)
         crossings.append(cx + math.copysign(dx, math.cos(mid)))
     return crossings
 
@@ -113,12 +124,15 @@ def _ring_intervals(ring: list, project, length: float) -> list[Interval]:
     if ring[0] == "CIRCLE" and len(ring) in (4, 5):
         cx, cy = project(ring[1], ring[2])
         radius = _number(ring[3]) * POURED_TO_MIL
-        if radius <= 0:
+        if not (math.isfinite(cx) and math.isfinite(cy) and math.isfinite(radius)) or radius <= 0:
             raise ValueError("覆铜圆的半径无效")
         if abs(cy) >= radius:
             return []
-        dx = math.sqrt((radius - cy) * (radius + cy))
-        return [(cx - dx, cx + dx)]
+        dx = _circle_x_half_chord(radius, cy)
+        lo, hi = cx - dx, cx + dx
+        if not (math.isfinite(lo) and math.isfinite(hi)):
+            raise ValueError("覆铜圆区间溢出")
+        return [(lo, hi)]
 
     first = point = project(ring[0], ring[1])
     crossings = []

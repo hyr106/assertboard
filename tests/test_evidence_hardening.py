@@ -259,6 +259,24 @@ class EvidenceHardeningTest(unittest.TestCase):
         self.assertEqual(minima, {})
         self.assertIn("TRACK", reason)
 
+    def test_track_rules_rejects_dict_parse_stats_with_bad_records(self):
+        board = SimpleNamespace(
+            copper_layer_ids={1, 2},
+            parse_stats={"bad_records": 2},
+            rule_selectors=[],
+            rules={
+                "TRACK:DEFAULT": {
+                    "ruleState": "DEFAULT",
+                    "ruleContext": {"track": {"isOpen": True, "content": [{"layerId": 1, "stroMin": 6.0}]}},
+                }
+            },
+            tracks=[],
+        )
+        name, minima, reason = project_track_minima(board)
+        self.assertEqual(name, "")
+        self.assertEqual(minima, {})
+        self.assertIn("无法解析", reason)
+
 
 if __name__ == "__main__":
     unittest.main()
