@@ -387,6 +387,22 @@ class TestLcscSupplyStatus(unittest.TestCase):
         # 预算足够时通过
         r_ok = evaluate(_a("lcsc_supply_status", {"boards": 2, "max_total_cost": 14}), ctx)
         self.assertEqual(r_ok.verdict, Verdict.PASS, r_ok.note)
+        single = _ctx([_comp("R1", "C1")], self.dir)
+        for price, boards, limit, cost, verdict in (
+            (0.0014, 3, 0.004, "0.0042", Verdict.FAIL),
+            (0.0014, 3, 0.0042, "0.0042", Verdict.PASS),
+            (32.02, 1_000_000, 32_020_000, "32020000.00", Verdict.PASS),
+            (0.123456789, 1, 0.1234567889, "0.123456789", Verdict.FAIL),
+        ):
+            with self.subTest(price=price, limit=limit):
+                self._snapshot({"C1": {"stock": boards, "lifecycle": "active", "unit_price": price}})
+                params = {"boards": boards, "max_total_cost": limit}
+                result = evaluate(_a("lcsc_supply_status", params), single)
+                self.assertEqual(result.verdict, verdict, _txt(result))
+                self.assertIn(f"BOM 成本 {cost} CNY", _txt(result))
+                if verdict == Verdict.FAIL:
+                    self.assertEqual(result.violations[0].actual, cost)
+                    self.assertIn(str(limit), result.violations[0].expected)
         for currency, part_currency, tier_currency in (
             (None, "CNY", "CNY"), ("  ", "CNY", "CNY"), ("CNY", "USD", "CNY"),
             ("CNY", "CNY", "USD"), ("CNY", "CNY", 123), (" cny ", "CNY", "cny"),

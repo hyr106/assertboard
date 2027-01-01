@@ -246,7 +246,7 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
     missing_price: list[str] = []
     currency_conflicts: list[str] = []
     moq_adjustments: list[str] = []
-    total_cost = 0.0
+    total_cost = Decimal(0)
     for lcsc in sorted(by_lcsc):
         des_list = by_lcsc[lcsc]
         part = part_lookup(snapshot, lcsc)
@@ -301,10 +301,8 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
         if price is None:
             missing_price.append(lcsc)
         else:
-            try:
-                total_cost += price * need
-            except OverflowError:
-                total_cost = math.inf
+            # 阶梯单价常小于一分，按原始十进制精度累加，显示精度不参与预算判定。
+            total_cost += Decimal(str(price)) * need
 
     cost_note = ""
     if max_total_cost is not None:
@@ -319,13 +317,14 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
             cost_note = "；采购证据不完整，无法确定 BOM 成本"
         else:
             partial = bool(missing_price or missing_in_snapshot)
-            actual = ("至少 " if partial else "") + f"{total_cost:.2f}"
+            budget = Decimal(str(max_total_cost))
+            actual = ("至少 " if partial else "") + _decimal_text(total_cost)
             cost_note = f"；BOM 成本 {actual} {currency}"
-            if total_cost > float(max_total_cost) + 1e-9:
-                cost_note += f" > 上限 {_fmt(float(max_total_cost))}"
+            if total_cost > budget:
+                cost_note += f" > 上限 {budget:f}"
                 violations.append(
                     Violation(
-                        expected=f"BOM 总成本 ≤ {_fmt(float(max_total_cost))}（快照货币单位）",
+                        expected=f"BOM 总成本 ≤ {budget:f}（{currency}）",
                         actual=actual,
                         detail=f"按快照单价与 {boards} 块板的采购量核算",
                     )
@@ -333,7 +332,7 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
             elif partial:
                 cost_note += "，总额待核实"
             else:
-                cost_note += f" ≤ 上限 {_fmt(float(max_total_cost))}"
+                cost_note += f" ≤ 上限 {budget:f}"
 
     meta_bits = []
     if snapshot.get("captured_at"):
@@ -494,8 +493,8 @@ def eval_component_derating(a: Assertion, ctx: Context) -> Result:
 # --------------------------------------------------------------------------
 
 
-def _temperature_text(value: Decimal) -> str:
-    """保留至少两位小数，避免显示为零余量时结论却是超温。"""
+def _decimal_text(value: Decimal) -> str:
+    """金额和温度至少保留两位小数，避免掩盖临界差异。"""
     if not value:
         return "0.00"
     rounded = format(value, ".2f")
@@ -598,11 +597,11 @@ def eval_thermal_margin(a: Assertion, ctx: Context) -> Result:
     margin = limit - tj
     if not all(math.isfinite(v) for v in (tj, limit, margin)):
         return _unverifiable(a, f"位号 {des} 热核算数值溢出，请核对输入量级与单位（{source}）")
-    actual = f"Tj={_temperature_text(tj)}°C"
-    threshold = f"{_temperature_text(limit)}°C（{maximum:g}°C × {factor:g}）"
+    actual = f"Tj={_decimal_text(tj)}°C"
+    threshold = f"{_decimal_text(limit)}°C（{maximum:g}°C × {factor:g}）"
     evidence = (
         f"热核算 {des}：Ta={ta:g}°C + P={watts:g}W × RθJA={theta:g}°C/W "
-        f"→ {actual}；限值 {threshold}，余量 {_temperature_text(margin)}°C（{source}）"
+        f"→ {actual}；限值 {threshold}，余量 {_decimal_text(margin)}°C（{source}）"
     )
     if tj > limit:
         detail = "超过最高结温 Tj,max" if tj > maximum else f"超过降额后的结温限值（降额系数 {factor:g}）"
