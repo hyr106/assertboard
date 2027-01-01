@@ -1130,6 +1130,29 @@ class TestSpiceOperatingPoint(unittest.TestCase):
                 if expected == Verdict.FAIL:
                     self.assertEqual(result.violations[0].actual, "0.2 A")
 
+    def test_spice_picoamp_limits_are_closed_without_hidden_tolerance(self):
+        ctx = _ctx([], self.dir)
+        for edge, limit, outside in (("max", 1e-12, 1.5e-12), ("min", -1e-12, -1.5e-12),
+                                     ("max", 0, 5e-13), ("min", 0, -5e-13)):
+            for actual, verdict in ((limit, Verdict.PASS), (outside, Verdict.FAIL)):
+                with self.subTest(edge=edge, limit=limit, actual=actual):
+                    with open(os.path.join(self.dir, "leak.log"), "w", encoding="utf-8") as f:
+                        f.write(f"Node Voltage\nvin 5\nSource Current\nv1#branch {actual}\n")
+                    r = evaluate(_a("spice_operating_point", {
+                        "snapshot": "leak.log", "checks": [{"kind": "current", "name": "v1", edge: limit}],
+                    }), ctx)
+                    self.assertEqual(r.verdict, verdict, _txt(r))
+
+    def test_spice_report_distinguishes_close_voltage_and_limit(self):
+        ctx = _ctx([], self.dir)
+        _write_json(os.path.join(self.dir, "spice-operating-point.json"), {"nodes": {"out": 3.3000002}})
+        r = evaluate(_a("spice_operating_point", {
+            "checks": [{"kind": "node", "name": "out", "min": 3, "max": 3.3000001}],
+        }), ctx)
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertEqual(r.violations[0].actual, "3.3000002 V")
+        self.assertIn("3.3000001", r.violations[0].expected)
+
     def test_real_ngspice41_log_does_not_leak_model_parameter_tables(self):
         """真实 ngspice-41 -b 输出：Source 表后紧跟 Resistor models / Vsource 参数表。"""
         text = (

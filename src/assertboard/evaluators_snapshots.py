@@ -563,6 +563,11 @@ def eval_thermal_margin(a: Assertion, ctx: Context) -> Result:
 # --------------------------------------------------------------------------
 
 
+def _spice_number(value: float) -> str:
+    """Keep enough digits to distinguish the measured value from a nearby limit."""
+    return str(value).removesuffix(".0")
+
+
 @evaluator("spice_operating_point")
 def eval_spice_operating_point(a: Assertion, ctx: Context) -> Result:
     """核对离线 SPICE 工作点快照中的节点电压 / 支路电流是否落在设计窗口内。
@@ -610,25 +615,26 @@ def eval_spice_operating_point(a: Assertion, ctx: Context) -> Result:
             continue
         window_bits = []
         if low is not None:
-            window_bits.append(f"≥ {_fmt(float(low))}")
+            window_bits.append(f"≥ {_spice_number(low)}")
         if high is not None:
-            window_bits.append(f"≤ {_fmt(float(high))}")
+            window_bits.append(f"≤ {_spice_number(high)}")
         window = " 且 ".join(window_bits) + f" {unit}"
-        bad_low = low is not None and value < float(low) - 1e-12
-        bad_high = high is not None and value > float(high) + 1e-12
+        # Both operands are input values. The design window already defines the tolerance.
+        bad_low = low is not None and value < low
+        bad_high = high is not None and value > high
         if bad_low or bad_high:
             violations.append(
                 Violation(
                     designator=name if kind == "node" else "",
                     net=name if kind == "node" else "",
-                    expected=f"{label} ∈ [{_fmt(float(low)) if low is not None else '-∞'}, "
-                             f"{_fmt(float(high)) if high is not None else '+∞'}] {unit}",
-                    actual=f"{_fmt(value)} {unit}",
+                    expected=f"{label} ∈ [{_spice_number(low) if low is not None else '-∞'}, "
+                             f"{_spice_number(high) if high is not None else '+∞'}] {unit}",
+                    actual=f"{_spice_number(value)} {unit}",
                     detail="SPICE 工作点偏离设计窗口",
                 )
             )
         else:
-            matched.append(f"{name}={_fmt(value)} {unit}（要求 {window}）")
+            matched.append(f"{name}={_spice_number(value)} {unit}（要求 {window}）")
 
     meta_bits = []
     if result.get("simulator"):
