@@ -243,6 +243,24 @@ class TestHtmlReport(unittest.TestCase):
             card = _render_snapshot_section(_load_case_snapshots(tmp))
             self.assertIn("-0.25 A", card)
             self.assertNotIn("节点电压", card)
+            manual = Path(tmp, "datasheet-snapshot.json")
+            for bad in ({"pdf_sha256": "bad", "fields": {"vds_max": 98765}},
+                        {"fields": {"vds_max": 98765, " VDS_MAX ": 30}},
+                        {"mpn": False, "fields": {"vds_max": 98765}}):
+                with self.subTest(bad=bad):
+                    manual.write_text(json.dumps({"parts": {
+                        "C101": bad, "C102": {"fields": {"vds_max": {"value": 42, "unit": "V"}}}
+                    }}), encoding="utf-8")
+                    card = _render_snapshot_section(_load_case_snapshots(tmp))
+                    self.assertNotIn("98765", card)
+                    self.assertIn("C101", card)
+                    self.assertIn("手册记录不可用", card)
+                    self.assertIn("vds_max=42.0V", card)
+                    self.assertIn("-0.25 A", card)
+            manual.write_text('{"parts":{"C1":{"fields":{"x":3,"x":98765}}}}', encoding="utf-8")
+            card = _render_snapshot_section(_load_case_snapshots(tmp))
+            self.assertIn("数据手册额定快照不可用", card)
+            self.assertNotIn("98765", card)
         self.assertIn("C6186", doc)
         self.assertIn("AMS1117-3.3", doc)
         self.assertIn("3v3", doc)

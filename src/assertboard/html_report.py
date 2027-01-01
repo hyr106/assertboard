@@ -109,7 +109,7 @@ def _layer_label(board: PcbBoard, layer_id: int) -> str:
 
 
 def _load_case_snapshots(case_dir: str | None) -> dict[str, dict[str, Any]]:
-    """只读加载案例快照，工作点沿用引擎的数值与信号校验。"""
+    """只读加载案例快照，手册和工作点沿用引擎校验。"""
     out: dict[str, dict[str, Any]] = {}
     if not case_dir or not os.path.isdir(case_dir):
         return out
@@ -121,9 +121,16 @@ def _load_case_snapshots(case_dir: str | None) -> dict[str, dict[str, Any]]:
             out["spice"] = load_operating_point(spice_path, include_source=True)
         except SpiceError:
             out["invalid_spice"] = {}
+    datasheet_path = os.path.join(case_dir, "datasheet-snapshot.json")
+    if os.path.isfile(datasheet_path):
+        from .evidence.datasheet import DatasheetError, load_datasheet_snapshot
+
+        try:
+            out["datasheet"] = load_datasheet_snapshot(datasheet_path, isolate_bad_sources=True)
+        except DatasheetError:
+            out["invalid_datasheet"] = {}
     for key, fname in (
         ("supply", "supply-snapshot.json"),
-        ("datasheet", "datasheet-snapshot.json"),
     ):
         path = os.path.join(case_dir, fname)
         if not os.path.isfile(path):
@@ -176,11 +183,23 @@ def _render_snapshot_section(snapshots: dict[str, dict[str, Any]]) -> str:
         )
 
     ds = snapshots.get("datasheet")
-    if isinstance(ds, dict):
+    if "invalid_datasheet" in snapshots:
+        blocks.append(
+            '<div class="snapshot-sub"><h3>数据手册额定快照不可用</h3>'
+            '<p class="sub">请核对 datasheet-snapshot.json 的文件格式、重复字段和立创编号后重新生成报告。</p></div>'
+        )
+    elif isinstance(ds, dict):
         parts = ds.get("parts") if isinstance(ds.get("parts"), dict) else {}
         rows = []
         for lcsc, info in sorted(parts.items()):
             if not isinstance(info, dict):
+                continue
+            if info.get("source_error"):
+                reason = "核对 PDF 文件名与 SHA256 摘要" if info.get("invalid_pdf") else "核对型号、封装与字段格式"
+                rows.append(
+                    f"<tr><td><code>{_esc(lcsc)}</code></td>"
+                    f'<td colspan="4">手册记录不可用，请{reason}。</td></tr>'
+                )
                 continue
             fields = info.get("fields") if isinstance(info.get("fields"), dict) else {}
             kv_items = []
