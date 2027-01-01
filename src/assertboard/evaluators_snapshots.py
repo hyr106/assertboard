@@ -22,7 +22,9 @@ from __future__ import annotations
 
 import math
 import os
-from decimal import Decimal
+from decimal import Context as DecimalContext
+from decimal import Decimal, localcontext
+from functools import wraps
 
 from .assertion import Assertion, Result, Violation
 from .evaluators import (
@@ -167,7 +169,19 @@ def _netlist_ready(a: Assertion, ctx: Context):
 # --------------------------------------------------------------------------
 
 
+def _isolated_decimal(fn):
+    """隔离宿主的精度、舍入、异常陷阱及标志位。"""
+    @wraps(fn)
+    def run(a: Assertion, ctx: Context) -> Result:
+        # 覆盖两个有限浮点数相乘后与另一乘积相减的十进制位跨度。
+        with localcontext(DecimalContext(prec=1400)):
+            return fn(a, ctx)
+
+    return run
+
+
 @evaluator("lcsc_supply_status")
+@_isolated_decimal
 def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
     """基于离线快照判定贴片器件的库存、生命周期与 BOM 成本是否满足要求。
 
@@ -382,6 +396,7 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
 
 
 @evaluator("component_derating")
+@_isolated_decimal
 def eval_component_derating(a: Assertion, ctx: Context) -> Result:
     """逐项核对器件工作应力 ≤ 额定值 × 降额系数。
 
@@ -515,6 +530,7 @@ def _decimal_text(value: Decimal) -> str:
 
 
 @evaluator("thermal_margin")
+@_isolated_decimal
 def eval_thermal_margin(a: Assertion, ctx: Context) -> Result:
     """按 Tj = Ta + P × RθJA 估算结温，核对是否在降额后的结温限值内。
 

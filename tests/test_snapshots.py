@@ -2118,6 +2118,32 @@ class TestDatasheetUnitAndPackageSafety(unittest.TestCase):
         self.assertIn("量纲不兼容", err2)
 
     def test_derating_and_thermal_evaluator_convert_manual_units(self):
+        from decimal import Inexact, localcontext
+
+        # 嵌入宿主可能为显示金额临时降低精度，不能改变板级判定或污染宿主标志位。
+        _write_json(os.path.join(self.dir, "supply-snapshot.json"), _supply_snapshot({
+            "C1": {"stock": 1, "lifecycle": "active", "unit_price": 10.04}
+        }))
+        ctx = _ctx([_comp("Q1", "C1")], self.dir)
+        checks = [
+            _a("lcsc_supply_status", {"max_total_cost": 10}),
+            _a("component_derating", {"checks": [
+                {"designator": "Q1", "stress": "VDS", "rated": 29.99, "applied": 24}]}),
+            _a("thermal_margin", {"designator": "Q1", "power_w": 1, "ambient_c": 40,
+                                  "r_theta_ja": 80.04, "tj_max": 150}),
+        ]
+        with localcontext() as host:
+            host.prec = 3
+            host.clear_flags()
+            for check in checks:
+                with self.subTest(kind=check.kind):
+                    result = evaluate(check, ctx)
+                    self.assertEqual(result.verdict, Verdict.FAIL, _txt(result))
+            with self.subTest(conversion="mW"):
+                self.assertEqual(ds.field_value_as({"value": 500.4, "unit": "mW"}, "W"), (0.5004, ""))
+            self.assertEqual(host.prec, 3)
+            self.assertFalse(host.flags[Inexact])
+
         _write_json(
             os.path.join(self.dir, "datasheet-snapshot.json"),
             _datasheet_snapshot({
