@@ -1320,7 +1320,8 @@ function resetPcbZoom() {{
   if (badge) badge.textContent = '100%';
 }}
 function csvCell(val) {{
-  const s = String(val == null ? '' : val);
+  let s = String(val == null ? '' : val);
+  if (/^[=+\\-@\\t\\r]/.test(s)) s = "'" + s;
   return '"' + s.replace(/"/g, '""') + '"';
 }}
 function exportVisibleCsv() {{
@@ -1630,7 +1631,8 @@ function applyDiffFilters() {{
   if (el) el.textContent = '显示 ' + shown + ' / ' + total + ' 条';
 }}
 function diffCsvCell(val) {{
-  const s = String(val == null ? '' : val);
+  let s = String(val == null ? '' : val);
+  if (/^[=+\\-@\\t\\r]/.test(s)) s = "'" + s;
   return '"' + s.replace(/"/g, '""') + '"';
 }}
 function exportDiffCsv() {{
@@ -1816,7 +1818,8 @@ function applyGateFilters() {{
   if (el) el.textContent = '显示 ' + shown + ' / ' + total + ' 条';
 }}
 function gateCsvCell(val) {{
-  const s = String(val == null ? '' : val);
+  let s = String(val == null ? '' : val);
+  if (/^[=+\\-@\\t\\r]/.test(s)) s = "'" + s;
   return '"' + s.replace(/"/g, '""') + '"';
 }}
 function exportGateCsv() {{

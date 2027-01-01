@@ -120,6 +120,22 @@ class TestPcbReferencePlane(unittest.TestCase):
         else:
             self.assertEqual(pair_gaps[0].length_mil, 20.0)
 
+        # _chain_midpoint 跨越 ±1e308 时不得因 b-a 溢出产生 nan/inf
+        from assertboard.evidence.reference_plane import GapSegment, _chain_midpoint
+
+        wide = GapSegment(
+            track=self.trace,
+            start_mil=0.0,
+            end_mil=10.0,
+            p_start=(-1e308, 0.0),
+            p_end=(1e308, 0.0),
+            at_track_start=True,
+            at_track_end=True,
+        )
+        mx, my = _chain_midpoint([(wide, False)])
+        self.assertTrue(math.isfinite(mx) and math.isfinite(my))
+        self.assertEqual(mx, 0.0)
+
     def test_filled_outline_passes_then_hole_fails_with_location(self):
         self.assertEqual(self.result().verdict, Verdict.PASS)
         self.board.filled_pours["pour"][0]["path"].append(CUTOUT)

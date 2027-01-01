@@ -293,6 +293,16 @@ class HtmlAndSkillUxTest(unittest.TestCase):
         self.assertIn("2（2 档阶梯）", snap_html)
         self.assertIn("<td>—</td>", snap_html)
 
+    def test_csv_exports_guard_formula_injection(self):
+        from assertboard.html_report import render_diff_html, render_gate_html
+
+        rep = run_case(str(CASE_BREATH))
+        html = render_html(rep, case_dir=str(CASE_BREATH))
+        diff_html = render_diff_html({"old": {}, "new": {}, "gate": {"passed": True}, "summary": {}, "buckets": {}})
+        gate_html = render_gate_html({"case": "demo", "gate": {"passed": True}, "release": {}})
+        for out in (html, diff_html, gate_html):
+            self.assertIn("/^[=+\\-@\\t\\r]/.test(s)", out)
+
 
 if __name__ == "__main__":
     unittest.main()

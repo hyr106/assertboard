@@ -271,16 +271,19 @@ def _point_along(track: PcbTrack, distance_mil: float, length_mil: float) -> Poi
 
 def _chain_midpoint(chain: list[tuple[GapSegment, bool]]) -> Point:
     """Midpoint along the cumulative arclength of an ordered chain of (GapSegment, reversed)."""
-    total = sum(seg.length_mil for seg, _ in chain)
+    total = math.fsum(seg.length_mil for seg, _ in chain)
     half = total / 2.0
     acc = 0.0
     for seg, rev in chain:
         seg_len = seg.length_mil
         if acc + seg_len >= half - EPS:
             offset = half - acc
-            frac = offset / seg_len if seg_len > EPS else 0.5
+            frac = max(0.0, min(1.0, offset / seg_len)) if seg_len > EPS else 0.5
             a, b = (seg.p_end, seg.p_start) if rev else (seg.p_start, seg.p_end)
-            return a[0] + frac * (b[0] - a[0]), a[1] + frac * (b[1] - a[1])
+            return (
+                a[0] * (1.0 - frac) + b[0] * frac,
+                a[1] * (1.0 - frac) + b[1] * frac,
+            )
         acc += seg_len
     last_seg, rev = chain[-1]
     return last_seg.p_start if rev else last_seg.p_end
