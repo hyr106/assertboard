@@ -42,6 +42,7 @@ from .evidence.datasheet import (
     lookup_field,
     normalize_package_name,
 )
+from .evidence.netlist import Component
 from .evidence.spice import SpiceError, load_operating_point, lookup_signal
 from .evidence.supply import SnapshotError, load_supply_snapshot, part_lookup, unit_price_at
 from .intent_params import snapshot_intent_error
@@ -71,12 +72,23 @@ def _snapshot_path(ctx: Context, params: dict, key: str, default: str) -> str:
     return rel if os.path.isabs(rel) else os.path.join(ctx.case_dir, rel)
 
 
-def _designator_lcsc(ctx: Context, designator: str):
-    """按位号查立创编号：返回 (found, lcsc)。found=False 表示网表里没有该位号。"""
+def _device_index(ctx: Context) -> dict[str, list[Component]]:
+    """Use the same uniqueness rule as netlist_designators_valid, retaining collisions."""
+    index: dict[str, list[Component]] = {}
     for comp in ctx.netlist.components.values():
-        if comp.designator == designator:
-            return True, str(getattr(comp, "supplier_part", "") or "").strip()
-    return False, ""
+        key = (comp.designator or "").strip().upper()
+        index.setdefault(key, []).append(comp)
+    return index
+
+
+def _device_problem(designator: str, matches: list[Component]) -> str:
+    if not matches:
+        return f"网表里没有位号 {designator}"
+    if not designator or "?" in designator:
+        return f"位号 {designator} 尚未完成编号"
+    if len(matches) > 1:
+        return f"网表位号 {designator} 重复 {len(matches)} 次，无法唯一定位器件"
+    return ""
 
 
 _FP_PKG_RE = re.compile(
@@ -85,15 +97,12 @@ _FP_PKG_RE = re.compile(
 )
 
 
-def _snapshot_package_problem(ctx: Context, designator: str, snapshot: dict, lcsc: str) -> str:
+def _snapshot_package_problem(comp: Component, snapshot: dict, lcsc: str) -> str:
     """当快照条目声明了 package 时，核对网表位号封装是否与之相符；不一致返回原因（防错封装额定值）。"""
     parts = snapshot.get("parts") if isinstance(snapshot, dict) else {}
     entry = parts.get(str(lcsc or "").strip().upper()) if isinstance(parts, dict) else None
     snap_pkg = str((entry or {}).get("package") or "").strip()
     if not snap_pkg:
-        return ""
-    comp = next((c for c in ctx.netlist.components.values() if c.designator == designator), None)
-    if comp is None:
         return ""
     sf = str(getattr(comp, "supplier_footprint", "") or "").strip()
     fn = str(getattr(comp, "footprint_name", "") or "").strip()
@@ -108,7 +117,7 @@ def _snapshot_package_problem(ctx: Context, designator: str, snapshot: dict, lcs
         target = "SO8"
     if found and target not in found:
         return (
-            f"快照 {lcsc} 参数对应封装 {snap_pkg}，但位号 {designator} 网表封装为 "
+            f"快照 {lcsc} 参数对应封装 {snap_pkg}，但位号 {comp.designator} 网表封装为 "
             f"{sf or fn}，封装不一致拒绝混用额定值"
         )
     return ""
@@ -168,27 +177,30 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
 
     by_lcsc: dict[str, list[str]] = {}
     missing_lcsc: list[str] = []
-    missing_designators = 0
-    for comp in ctx.netlist.components.values():
-        des = (comp.designator or "").strip()
-        if not des:
-            missing_designators += 1
+    index = _device_index(ctx)
+    gaps: list[str] = []
+    missing_designators = len(index.pop("", []))
+    if missing_designators:
+        gaps.append(f"缺位号器件 {missing_designators} 个")
+    for key, matches in index.items():
+        if all(c.designator.strip() in ignore for c in matches):
             continue
-        if des in ignore:
+        issue = _device_problem(key, matches)
+        if issue:
+            gaps.append(issue)
             continue
+        comp = matches[0]
+        des = comp.designator.strip()
         # Match part_lookup's identity rule before counting stock or selecting a price tier.
         lcsc = str(getattr(comp, "supplier_part", "") or "").strip().upper()
         if not lcsc:
-            if des not in missing_lcsc:
-                missing_lcsc.append(des)
+            missing_lcsc.append(des)
             continue
-        bucket = by_lcsc.setdefault(lcsc, [])
-        if des not in bucket:
-            bucket.append(des)
+        by_lcsc.setdefault(lcsc, []).append(des)
     for des_list in by_lcsc.values():
         des_list.sort()
     missing_lcsc.sort()
-    if not by_lcsc and not missing_lcsc and not missing_designators:
+    if not by_lcsc and not missing_lcsc and not gaps:
         return _unverifiable(a, "全部位号均已豁免，没有可核对的供应需求")
 
     violations: list[Violation] = []
@@ -245,13 +257,10 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
                 total_cost = math.inf
 
     cost_note = ""
-    gaps: list[str] = []
-    if missing_designators:
-        gaps.append(f"缺位号器件 {missing_designators} 个")
     if max_total_cost is not None:
         if not math.isfinite(total_cost):
             gaps.append("BOM 总成本计算溢出（非有限数），无法核算预算")
-        elif missing_designators or missing_lcsc:
+        elif gaps or missing_lcsc:
             # Unknown quantities can change the applicable price tier for a known part.
             cost_note = "；位号或编号不完整，无法确定 BOM 成本"
         else:
@@ -342,9 +351,17 @@ def eval_component_derating(a: Assertion, ctx: Context) -> Result:
     violations: list[Violation] = []
     unverified: list[str] = []
     passed = 0
+    index = _device_index(ctx)
     for check in checks:
         des = str(check.get("designator", "")).strip()
         stress = str(check.get("stress") or "stress").strip()
+        matches = index.get(des.upper(), [])
+        issue = _device_problem(des, matches)
+        if issue:
+            unverified.append(f"{des}.{stress}: {issue}")
+            continue
+        comp = matches[0]
+        des = comp.designator.strip()
         applied = float(check["applied"])
         ratio = float(check.get("limit_ratio", 0.8))
         rated_raw = check.get("rated")
@@ -356,14 +373,11 @@ def eval_component_derating(a: Assertion, ctx: Context) -> Result:
             if snapshot is None:
                 unverified.append(f"{des}.{stress}: {snapshot_problem}")
                 continue
-            found, lcsc = _designator_lcsc(ctx, des)
-            if not found:
-                unverified.append(f"{des}.{stress}: 网表里没有位号 {des}，无法定位立创编号取额定值")
-                continue
+            lcsc = (comp.supplier_part or "").strip()
             if not lcsc:
                 unverified.append(f"{des}.{stress}: 位号 {des} 没有立创编号，无法从手册快照取额定值")
                 continue
-            pkg_problem = _snapshot_package_problem(ctx, des, snapshot, lcsc)
+            pkg_problem = _snapshot_package_problem(comp, snapshot, lcsc)
             if pkg_problem:
                 unverified.append(f"{des}.{stress}: {pkg_problem}")
                 continue
@@ -443,6 +457,12 @@ def eval_thermal_margin(a: Assertion, ctx: Context) -> Result:
 
     params = a.params
     des = params["designator"].strip()
+    matches = _device_index(ctx).get(des.upper(), [])
+    issue = _device_problem(des, matches)
+    if issue:
+        return _unverifiable(a, issue)
+    comp = matches[0]
+    des = comp.designator.strip()
     power = float(params["power_w"])
     ambient = float(params["ambient_c"])
     ratio = float(params.get("limit_ratio", 0.8))
@@ -456,9 +476,7 @@ def eval_thermal_margin(a: Assertion, ctx: Context) -> Result:
         tj_max = float(tj_max)
         source = "内联热参数"
     else:
-        found, lcsc = _designator_lcsc(ctx, des)
-        if not found:
-            return _unverifiable(a, f"网表里没有位号 {des}，无法定位立创编号取热参数")
+        lcsc = (comp.supplier_part or "").strip()
         if not lcsc:
             return _unverifiable(a, f"位号 {des} 没有立创编号，无法从数据手册快照取热参数")
         snapshot_path = _snapshot_path(ctx, params, "snapshot", DEFAULT_DATASHEET_SNAPSHOT)
@@ -471,7 +489,7 @@ def eval_thermal_margin(a: Assertion, ctx: Context) -> Result:
             snapshot = load_datasheet_snapshot(snapshot_path)
         except DatasheetError as exc:
             return _unverifiable(a, f"数据手册快照 {snapshot_rel} 格式无效：{exc}")
-        pkg_problem = _snapshot_package_problem(ctx, des, snapshot, lcsc)
+        pkg_problem = _snapshot_package_problem(comp, snapshot, lcsc)
         if pkg_problem:
             return _unverifiable(a, pkg_problem)
         if r_theta is None:

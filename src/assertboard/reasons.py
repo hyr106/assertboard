@@ -44,6 +44,14 @@ REASON_HINTS = {
 }
 
 
+def _unresolved_snapshot_device(kind: str, text: str) -> bool:
+    return kind in ("lcsc_supply_status", "component_derating", "thermal_margin") and any(
+        marker in text for marker in (
+            "网表里没有位号", "无法唯一定位器件", "尚未完成编号", "缺位号器件",
+        )
+    )
+
+
 def classify_unverifiable(kind: str, note: str = "", evidence: str = "") -> str:
     """把 UNVERIFIABLE 的自由文本归入稳定原因码。"""
     k = _safe_text(kind).strip()
@@ -52,6 +60,8 @@ def classify_unverifiable(kind: str, note: str = "", evidence: str = "") -> str:
 
     if "分歧" in text or "disagree" in low:
         return "MODEL_DISAGREEMENT"
+    if _unresolved_snapshot_device(k, text):
+        return "EVIDENCE_MISSING"
     # 几何线索要先于泛化的「缺失/不可用」判断：例如「铺铜几何数据缺失」
     # 的根因是几何证据不完整，而不是普通导出文件缺失。
     if any(w in text for w in ("铺铜", "铜皮", "几何", "零尺寸", "孔径/坐标未知", "层信息未知")):
@@ -90,6 +100,10 @@ def extract_remediation(note: str, code: str) -> str:
 def annotation_for(kind: str, note: str = "", evidence: str = "") -> tuple[str, str]:
     """返回 (原因码, 补齐建议)。"""
     code = classify_unverifiable(kind, note, evidence)
+    if code == "EVIDENCE_MISSING" and _unresolved_snapshot_device(
+        _safe_text(kind).strip(), f"{_safe_text(note)} {_safe_text(evidence)}"
+    ):
+        return code, "核对断言与原理图中的位号，确认每个位号只对应一个器件，重新导出网表后复验"
     return code, extract_remediation(note, code)
 
 

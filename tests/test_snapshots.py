@@ -38,6 +38,7 @@ from assertboard.evidence import supply_fetch as sf  # noqa: E402
 from assertboard.evidence.netlist import Component, Netlist  # noqa: E402
 from assertboard.intent_params import snapshot_intent_error  # noqa: E402
 from assertboard.llm.prompt import KIND_SPECS, PARAM_TYPES, check_param_types  # noqa: E402
+from assertboard.reasons import annotation_for  # noqa: E402
 
 
 def _comp(des: str, lcsc: str = "") -> Component:
@@ -632,6 +633,86 @@ class TestDatasheetExtraction(unittest.TestCase):
 # --------------------------------------------------------------------------
 # 3. 降额断言
 # --------------------------------------------------------------------------
+
+
+class TestSnapshotDesignators(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = tmp.name
+        _write_json(os.path.join(self.dir, "datasheet-snapshot.json"), _datasheet_snapshot({
+            "C1": {"fields": {"vds_max": 30, "r_theta_ja": 50, "tj_max": 150}},
+            "C2": {"fields": {"vds_max": 5, "r_theta_ja": 300, "tj_max": 100}},
+        }))
+        _write_json(os.path.join(self.dir, "supply-snapshot.json"), _supply_snapshot({
+            "C1": {"stock": 1, "lifecycle": "active", "unit_price": 1},
+            "C2": {"stock": 1, "lifecycle": "active", "unit_price": 2},
+            "C3": {"stock": 0, "lifecycle": "active", "unit_price": 1},
+        }))
+
+    def _checks(self, des):
+        thermal = {"designator": des, "power_w": 0.5, "ambient_c": 25}
+        rating = {"designator": des, "stress": "VDS", "applied": 10}
+        return [
+            _a("component_derating", {"checks": [{**rating, "rated": 30}]}),
+            _a("thermal_margin", {**thermal, "r_theta_ja": 50, "tj_max": 150}),
+            _a("component_derating", {"checks": [{**rating, "rated_key": "vds_max"}]}),
+            _a("thermal_margin", thermal),
+        ]
+
+    def test_inline_values_still_require_a_real_designator(self):
+        ctx = _ctx([_comp("Q1")], self.dir)
+        for check in self._checks("Q9"):
+            with self.subTest(params=check.params):
+                r = evaluate(check, ctx)
+                self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+                self.assertIn("没有位号 Q9", _txt(r))
+                self.assertEqual(annotation_for(r.kind, r.note)[0], "EVIDENCE_MISSING")
+        for check in self._checks("Q1")[:2]:
+            self.assertEqual(evaluate(check, ctx).verdict, Verdict.PASS)
+
+    def test_duplicate_designators_do_not_pick_the_first_device(self):
+        for second in ("Q1", " q1 "):
+            for ids in (("C1", "C2"), ("C2", "C1")):
+                ctx = _ctx([_comp("Q1", ids[0])], self.dir)
+                ctx.netlist.components["second"] = _comp(second, ids[1])
+                for check in self._checks("Q1") + [_a("lcsc_supply_status", {"max_total_cost": 2})]:
+                    with self.subTest(second=second, ids=ids, params=check.params):
+                        r = evaluate(check, ctx)
+                        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+                        self.assertIn("重复", _txt(r))
+                        self.assertIn("Q1", _txt(r))
+                        code, hint = annotation_for(r.kind, r.note)
+                        self.assertEqual(code, "EVIDENCE_MISSING")
+                        self.assertIn("重新导出网表", hint)
+
+    def test_unique_designator_keeps_netlist_spelling_and_package_check(self):
+        ctx = _ctx([_comp("Q1", "C2")], self.dir)
+        for check in self._checks("q1")[2:]:
+            result = evaluate(check, ctx)
+            self.assertEqual(result.verdict, Verdict.FAIL)
+            self.assertEqual(result.violations[0].designator, "Q1")
+        _write_json(os.path.join(self.dir, "datasheet-snapshot.json"), _datasheet_snapshot({
+            "C2": {"package": "SOT-23", "fields": {"vds_max": 30, "r_theta_ja": 50, "tj_max": 150}},
+        }))
+        for check in self._checks("q1")[2:]:
+            result = evaluate(check, ctx)
+            self.assertEqual(result.verdict, Verdict.UNVERIFIABLE)
+            self.assertIn("封装不一致", _txt(result))
+
+    def test_unannotated_target_does_not_hide_independent_violation(self):
+        ctx = _ctx([_comp("Q?", "C1"), _comp("U1", "C3")], self.dir)
+        for check in self._checks("Q?"):
+            with self.subTest(params=check.params):
+                self.assertEqual(evaluate(check, ctx).verdict, Verdict.UNVERIFIABLE)
+        for check in (_a("lcsc_supply_status", {}), _a("component_derating", {"checks": [
+            {"designator": "Q?", "applied": 10, "rated": 30},
+            {"designator": "U1", "applied": 11, "rated": 10},
+        ]})):
+            result = evaluate(check, ctx)
+            self.assertEqual(result.verdict, Verdict.FAIL)
+            self.assertEqual([v.designator for v in result.violations], ["U1"])
+            self.assertIn("Q?", _txt(result))
 
 
 class TestComponentDerating(unittest.TestCase):
