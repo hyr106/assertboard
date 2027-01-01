@@ -440,6 +440,32 @@ class HtmlAndSkillUxTest(unittest.TestCase):
         layer_ids = [item["id"] for item in meta["layer_entries"]]
         self.assertEqual(layer_ids, [2])
 
+    def test_preflight_doctor_ok_and_baseline_gate_fail_closed(self):
+        import importlib.util
+        from unittest import mock
+
+        script = Path(__file__).resolve().parents[1] / "skill" / "assertboard" / "scripts" / "preflight.py"
+        spec = importlib.util.spec_from_file_location("ab_skill_preflight_r55", script)
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dup_af = Path(tmp) / "dup.json"
+            dup_af.write_text(
+                '{"assertions":[{"id":"A-1","kind":"net_exists","kind":"manual_confirm"}]}',
+                encoding="utf-8",
+            )
+            fake_since = Path(tmp) / "since.json"
+            fake_since.write_text('{"case":"breath-led","results":[]}', encoding="utf-8")
+            with mock.patch.object(mod, "run_doctor", return_value={"ok": "false", "assertion_kinds_count": 144}), \
+                 mock.patch.object(mod, "compare_reports", return_value={"summary": {}, "gate": {"passed": "true"}}):
+                res = mod.run_preflight(Path(CASE_BREATH), assertions_file=dup_af, since_report=fake_since)
+        self.assertFalse(res["doctor_ok"])
+        # 审计阻断 (blocked, exit=2) 不得被失败的基线对比降级为 rejected (exit=1)
+        self.assertEqual(res["gate"], "blocked")
+        self.assertEqual(res["exit_code"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -162,7 +162,7 @@ def run_preflight(
             "case": str(case_dir),
             "gate": "blocked",
             "exit_code": 2,
-            "doctor_ok": bool(doctor_report.get("ok")),
+            "doctor_ok": doctor_report.get("ok") is True,
             "assertion_kinds_count": doctor_report.get("assertion_kinds_count"),
             "assertion_audit": audit_info,
             "summary": {},
@@ -210,7 +210,7 @@ def run_preflight(
             "case": str(case_dir),
             "gate": "blocked",
             "exit_code": 2,
-            "doctor_ok": bool(doctor_report.get("ok")),
+            "doctor_ok": doctor_report.get("ok") is True,
             "assertion_kinds_count": doctor_report.get("assertion_kinds_count"),
             "assertion_audit": audit_info,
             "summary": {},
@@ -243,7 +243,7 @@ def run_preflight(
         "case": str(case_dir),
         "gate": gate,
         "exit_code": exit_code,
-        "doctor_ok": bool(doctor_report.get("ok")),
+        "doctor_ok": doctor_report.get("ok") is True,
         "assertion_kinds_count": doctor_report.get("assertion_kinds_count"),
         "assertion_audit": audit_info,
         "summary": summary,
@@ -267,9 +267,10 @@ def run_preflight(
             result["intent_coverage"] = {"error": f"{type(exc).__name__}: {exc}"}
     if baseline_comparison is not None:
         result["baseline_comparison"] = baseline_comparison
-        if not baseline_comparison["gate"]["passed"]:
-            result["gate"] = "rejected"
-            result["exit_code"] = 1
+        if baseline_comparison["gate"].get("passed") is not True:
+            if result["gate"] != "blocked":
+                result["gate"] = "rejected"
+                result["exit_code"] = 1
         elif error_count == 0 and audit_info["audit_ok"] and (fail_count > 0 or unverifiable_count > 0):
             # 增量门禁通过（存量 FAIL/UNVERIFIABLE 未新增），保留明细供查阅，退出码放行。
             result["gate"] = "passed"
