@@ -50,6 +50,8 @@ def _col_to_index(col: str) -> int:
 
 
 def _read_xml_member(zf: zipfile.ZipFile, name: str) -> bytes:
+    if "\x00" in name:
+        raise ValueError(f"xlsx 内部成员名非法: {name!r}")
     infolist = getattr(zf, "infolist", None)
     if callable(infolist):
         matches = [i for i in infolist() if i.filename == name]
@@ -58,6 +60,10 @@ def _read_xml_member(zf: zipfile.ZipFile, name: str) -> bytes:
         info = matches[0] if matches else zf.getinfo(name)
     else:
         info = zf.getinfo(name)
+    if getattr(info, "flag_bits", 0) & 0x1:
+        raise ValueError(f"xlsx 内部成员被加密，无法读取: {name}")
+    if info.file_size < 0:
+        raise ValueError(f"xlsx 内部 XML 大小非法（{info.file_size} 字节）: {name}")
     if info.file_size > _MAX_XML_BYTES:
         raise ValueError(
             f"xlsx 内部 XML 过大（{info.file_size} 字节，上限 {_MAX_XML_BYTES}）: {name}"

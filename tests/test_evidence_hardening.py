@@ -299,6 +299,20 @@ class EvidenceHardeningTest(unittest.TestCase):
                     self.assertEqual(res.entries, [])
                     self.assertEqual(res.entry_sizes, {})
 
+    def test_xlsx_reader_rejects_encrypted_negative_and_nul_members(self):
+        from assertboard.evidence import xlsx_reader
+
+        with self.assertRaisesRegex(ValueError, "成员名非法"):
+            xlsx_reader._read_xml_member(SimpleNamespace(getinfo=lambda _n: None), "xl/a\x00.xml")
+
+        enc_zf = SimpleNamespace(getinfo=lambda _n: SimpleNamespace(file_size=10, flag_bits=0x1))
+        with self.assertRaisesRegex(ValueError, "被加密"):
+            xlsx_reader._read_xml_member(enc_zf, "xl/worksheets/sheet1.xml")
+
+        neg_zf = SimpleNamespace(getinfo=lambda _n: SimpleNamespace(file_size=-5, flag_bits=0))
+        with self.assertRaisesRegex(ValueError, "大小非法"):
+            xlsx_reader._read_xml_member(neg_zf, "xl/worksheets/sheet1.xml")
+
 
 if __name__ == "__main__":
     unittest.main()

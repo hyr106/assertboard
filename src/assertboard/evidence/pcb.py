@@ -374,8 +374,16 @@ class PcbBoard:
         if not self.outline_points:
             return None
         try:
-            xs = [float(p[0]) for p in self.outline_points]
-            ys = [float(p[1]) for p in self.outline_points]
+            xs: list[float] = []
+            ys: list[float] = []
+            for p in self.outline_points:
+                if isinstance(p[0], bool) or isinstance(p[1], bool):
+                    return None
+                vx, vy = float(p[0]), float(p[1])
+                if not (math.isfinite(vx) and math.isfinite(vy)):
+                    return None
+                xs.append(vx)
+                ys.append(vy)
             return (min(xs), min(ys), max(xs), max(ys))
         except (TypeError, ValueError, OverflowError, IndexError):
             return None
@@ -386,7 +394,8 @@ class PcbBoard:
         if not b:
             return 0.0
         try:
-            return mil_to_mm(b[2] - b[0])
+            res = mil_to_mm(b[2] - b[0])
+            return res if math.isfinite(res) else math.nan
         except (TypeError, ValueError, OverflowError):
             return math.nan
 
@@ -396,7 +405,8 @@ class PcbBoard:
         if not b:
             return 0.0
         try:
-            return mil_to_mm(b[3] - b[1])
+            res = mil_to_mm(b[3] - b[1])
+            return res if math.isfinite(res) else math.nan
         except (TypeError, ValueError, OverflowError):
             return math.nan
 

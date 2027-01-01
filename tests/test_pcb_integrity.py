@@ -268,6 +268,16 @@ class TestPcbReadErrors(unittest.TestCase):
         self.assertEqual(arc_points(0.0, 0.0, 10.0, 0.0, 1e20), [])
         self.assertTrue(math.isnan(arc_rect_distance(0.0, 0.0, 10.0, 0.0, 1e20, "DOT", 5.0, 5.0, 2.0, 2.0)))
 
+    def test_board_bbox_and_dimensions_guard_nonfinite_and_overflow(self):
+        import math
+        from assertboard.evidence.pcb import PcbBoard
+
+        self.assertIsNone(PcbBoard(path="x", outline_points=[(0.0, 0.0), (math.nan, 10.0)]).bbox_mil)
+        self.assertIsNone(PcbBoard(path="x", outline_points=[(True, 0.0), (10.0, 10.0)]).bbox_mil)
+        b_ov = PcbBoard(path="x", outline_points=[(-1e308, -1e308), (1e308, 1e308)])
+        self.assertTrue(math.isnan(b_ov.width_mm))
+        self.assertTrue(math.isnan(b_ov.height_mm))
+
 
 if __name__ == "__main__":
     unittest.main()
