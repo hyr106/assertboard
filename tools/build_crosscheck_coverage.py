@@ -66,9 +66,18 @@ def _write_text_atomic(path: Path, text: str) -> None:
         raise
 
 
+def _unique_json_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    out: dict[str, object] = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"JSON 存在重复字段: {k!r}")
+        out[k] = v
+    return out
+
+
 def _load_json(path: Path):
     with open(path, encoding="utf-8-sig") as f:
-        return json.load(f)
+        return json.load(f, object_pairs_hook=_unique_json_fields)
 
 
 def _rel(path: Path) -> str:

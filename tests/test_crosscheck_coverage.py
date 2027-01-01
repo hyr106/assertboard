@@ -122,6 +122,17 @@ class CoverageLedgerTest(unittest.TestCase):
             self.assertEqual(ne_row["assertion_count"], 1)
             self.assertEqual(ne_row["case_count"], 1)
 
+    def test_load_json_rejects_duplicate_keys(self):
+        from pathlib import Path
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "dup.json"
+            p.write_text('{"kinds":[],"kinds":[]}', encoding="utf-8")
+            with self.assertRaises(ValueError) as ctx:
+                cov._load_json(p)
+            self.assertIn("重复字段", str(ctx.exception))
+
 
 if __name__ == "__main__":
     unittest.main()

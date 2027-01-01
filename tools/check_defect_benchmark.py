@@ -138,14 +138,23 @@ def validate_benchmark_data(data: dict) -> list[str]:
     return errors
 
 
+def _unique_json_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    out: dict[str, object] = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"JSON 存在重复字段: {k!r}")
+        out[k] = v
+    return out
+
+
 def main() -> int:
     path = os.path.join(REPO, "docs", "defect-injection-unified", "summary.json")
     if not os.path.isfile(path):
         print("DEFECT_BENCHMARK_GUARD: FAIL — 缺少 docs/defect-injection-unified/summary.json")
         return 1
     try:
-        with open(path, encoding="utf-8") as f:
-            data = json.load(f)
+        with open(path, encoding="utf-8-sig") as f:
+            data = json.load(f, object_pairs_hook=_unique_json_fields)
     except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
         print(f"DEFECT_BENCHMARK_GUARD: FAIL — 归档不可读或不是合法 JSON: {type(exc).__name__}: {exc}")
         return 1

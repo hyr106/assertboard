@@ -348,6 +348,45 @@ class HtmlAndSkillUxTest(unittest.TestCase):
             self.assertFalse(res["assertion_audit"]["audit_ok"])
             self.assertIn("重复字段", res["assertion_audit"]["schema_errors"][0])
 
+    def test_repo_guard_tools_reject_duplicate_json_keys(self):
+        import contextlib
+        import importlib.util
+        import io
+        from unittest import mock
+
+        root = Path(__file__).resolve().parents[1]
+        s_spec = importlib.util.spec_from_file_location("ab_sync_r20", root / "tools" / "sync_doc_numbers.py")
+        assert s_spec and s_spec.loader
+        sync_mod = importlib.util.module_from_spec(s_spec)
+        s_spec.loader.exec_module(sync_mod)
+
+        b_spec = importlib.util.spec_from_file_location("ab_bench_r20", root / "tools" / "check_defect_benchmark.py")
+        assert b_spec and b_spec.loader
+        bench_mod = importlib.util.module_from_spec(b_spec)
+        b_spec.loader.exec_module(bench_mod)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bpath = Path(tmp) / "docs" / "baselines" / "current.json"
+            bpath.parent.mkdir(parents=True)
+            bpath.write_text('{"tests":1,"tests":2}', encoding="utf-8")
+            base, msg = sync_mod.load_baseline(tmp)
+            self.assertIsNone(base)
+            self.assertIn("重复字段", msg)
+
+            bpath.write_text("[]", encoding="utf-8")
+            base2, msg2 = sync_mod.load_baseline(tmp)
+            self.assertIsNone(base2)
+            self.assertIn("对象", msg2)
+
+            spath = Path(tmp) / "docs" / "defect-injection-unified" / "summary.json"
+            spath.parent.mkdir(parents=True)
+            spath.write_text('{"summary":{},"summary":{}}', encoding="utf-8")
+            out = io.StringIO()
+            with mock.patch.object(bench_mod, "REPO", tmp), contextlib.redirect_stdout(out):
+                rc = bench_mod.main()
+            self.assertEqual(rc, 1)
+            self.assertIn("重复字段", out.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

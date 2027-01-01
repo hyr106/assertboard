@@ -205,15 +205,27 @@ def update_readme_block(readme: str, block: str) -> str | None:
     return pattern.sub(lambda _m: block, readme, count=1)
 
 
+def _unique_json_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    out: dict[str, object] = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"JSON 存在重复字段: {k!r}")
+        out[k] = v
+    return out
+
+
 def load_baseline(root: str) -> tuple[dict | None, str]:
     path = os.path.join(root, *BASELINE_REL.split("/"))
     text = _read(path)
     if not text:
         return None, f"缺少或不可读: {BASELINE_REL}"
     try:
-        return json.loads(text), BASELINE_REL
-    except json.JSONDecodeError as exc:
+        data = json.loads(text, object_pairs_hook=_unique_json_fields)
+    except (ValueError, RecursionError) as exc:
         return None, f"JSON 损坏: {exc}"
+    if not isinstance(data, dict):
+        return None, "JSON 顶层必须是对象"
+    return data, BASELINE_REL
 
 
 def check_docs(root: str, baseline: dict | None = None) -> list[tuple[str, bool, str]]:
