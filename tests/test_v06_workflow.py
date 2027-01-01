@@ -881,7 +881,8 @@ class TestDiffAndGate(unittest.TestCase):
                         code = main(argv)
                     self.assertEqual(code, 2)
                     self.assertIn("无法写入输出文件", err.getvalue())
-            self.assertEqual(open(out_path, encoding="utf-8").read(), "old-output\n")
+            with open(out_path, encoding="utf-8") as f:
+                self.assertEqual(f.read(), "old-output\n")
 
     def test_cli_run_empty_assertion_file_exits_2(self):
         case = _case("crystal-guard-min")
@@ -1043,8 +1044,10 @@ class TestDiffAndGate(unittest.TestCase):
         self.assertEqual(rc_gate, 1)
         for fn in ("d.json", "d.md", "d.sarif", "d.xml", "g.json", "g.sarif", "g.xml"):
             self.assertTrue(os.path.isfile(os.path.join(out, fn)), fn)
-        self.assertEqual(json.load(open(os.path.join(out, "d.json"), encoding="utf-8"))["summary"]["new_fail"], 1)
-        self.assertEqual(json.load(open(os.path.join(out, "g.json"), encoding="utf-8"))["gate"]["policy"], "new-fail")
+        with open(os.path.join(out, "d.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["summary"]["new_fail"], 1)
+        with open(os.path.join(out, "g.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["gate"]["policy"], "new-fail")
         with open(os.path.join(out, "d.xml"), encoding="utf-8") as f:
             ET.fromstring(f.read())
         with open(os.path.join(out, "g.xml"), encoding="utf-8") as f:
@@ -1065,13 +1068,17 @@ class TestDiffAndGate(unittest.TestCase):
             self.assertEqual(main(["gate", p_unv, "--since", p_pass, "--fail-on", "new-fail-or-unverifiable", "--junit", os.path.join(out, "u3.xml"), "--quiet"]), 1)
             self.assertEqual(main(["gate", p_fail, "--since", p_fail, "--fail-on", "any-fail", "--junit", os.path.join(out, "u4.xml"), "--quiet"]), 1)
         for name, expect_fail in (("u1.xml", True), ("u2.xml", False), ("u3.xml", True), ("u4.xml", True)):
-            sx = ET.fromstring(open(os.path.join(out, name), encoding="utf-8").read()).find("testsuite")
+            with open(os.path.join(out, name), encoding="utf-8") as f:
+                sx = ET.fromstring(f.read()).find("testsuite")
             nf = int(sx.get("failures")) + int(sx.get("errors"))
             self.assertEqual(nf > 0, expect_fail, name)
 
-        old_before = open(p_old, encoding="utf-8").read()
-        pass_before = open(p_pass, encoding="utf-8").read()
-        fail_before = open(p_fail, encoding="utf-8").read()
+        with open(p_old, encoding="utf-8") as f:
+            old_before = f.read()
+        with open(p_pass, encoding="utf-8") as f:
+            pass_before = f.read()
+        with open(p_fail, encoding="utf-8") as f:
+            fail_before = f.read()
         same_out = os.path.join(tmp, "clash.out")
         for argv in (
             ["diff", p_old, p_pass, "--json", p_pass],
@@ -1087,9 +1094,12 @@ class TestDiffAndGate(unittest.TestCase):
             self.assertEqual(rc_bad, 2, argv)
             self.assertNotIn("Traceback", err.getvalue())
         self.assertFalse(os.path.exists(same_out))
-        self.assertEqual(open(p_old, encoding="utf-8").read(), old_before)
-        self.assertEqual(open(p_pass, encoding="utf-8").read(), pass_before)
-        self.assertEqual(open(p_fail, encoding="utf-8").read(), fail_before)
+        with open(p_old, encoding="utf-8") as f:
+            self.assertEqual(f.read(), old_before)
+        with open(p_pass, encoding="utf-8") as f:
+            self.assertEqual(f.read(), pass_before)
+        with open(p_fail, encoding="utf-8") as f:
+            self.assertEqual(f.read(), fail_before)
 
 
 class TestTemplatesAndSuggest(unittest.TestCase):
@@ -1691,16 +1701,19 @@ class TestTemplatesAndSuggest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, tmp, True)
         case_dir = _case("i2c-pullup-min")
         apath = os.path.join(case_dir, "assertions.json")
-        before = hashlib.sha256(open(apath, "rb").read()).hexdigest()
+        with open(apath, "rb") as f:
+            before = hashlib.sha256(f.read()).hexdigest()
         out_json = os.path.join(tmp, "suggest.json")
         out_md = os.path.join(tmp, "suggest.md")
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             rc = main(["suggest", case_dir, "--json", out_json, "--md", out_md, "--quiet"])
         self.assertEqual(rc, 0)
-        after = hashlib.sha256(open(apath, "rb").read()).hexdigest()
+        with open(apath, "rb") as f:
+            after = hashlib.sha256(f.read()).hexdigest()
         self.assertEqual(before, after, "suggest 不得写入案例目录")
-        data = json.load(open(out_json, encoding="utf-8"))
+        with open(out_json, encoding="utf-8") as f:
+            data = json.load(f)
         self.assertEqual(data["detected_modules"], ["i2c"])
         self.assertEqual(data["selected_modules"], ["i2c"])
         self.assertFalse(data["auto_write"])
