@@ -481,9 +481,17 @@ def _tool_audit_assertions(args: dict[str, Any]) -> tuple[str, bool]:
     from assertboard.evidence import load_netlist
     from assertboard.llm.generate import audit_assertion_coverage, validate_assertions
 
+    def _unique_json_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        for k, v in pairs:
+            if k in out:
+                raise ValueError(f"JSON 存在重复字段: {_safe_text(k)!r}")
+            out[k] = v
+        return out
+
     try:
         with open(assertion_file, encoding="utf-8-sig") as f:
-            doc = json.load(f)
+            doc = json.load(f, object_pairs_hook=_unique_json_fields)
         nl_path = _find_netlist(case_dir)
         if not nl_path or not os.path.isfile(nl_path):
             return "该案例缺少可解析网表，无法执行断言静态盲区审计", True

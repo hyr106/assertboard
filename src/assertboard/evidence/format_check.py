@@ -153,6 +153,16 @@ def save_validation_archive(pcb_path: str, archive_path: str) -> dict | None:
     return payload
 
 
+def _unique_json_fields(pairs: list[tuple[str, object]]) -> dict:
+    """拒绝归档校验 JSON 中的重复键，避免 {"ok":false,"ok":true} 覆盖失败结果。"""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"JSON 存在重复字段: {key!r}")
+        result[key] = value
+    return result
+
+
 def load_validation_archive(archive_path: str, pcb_path: str) -> FormatValidation | None:
     """读归档的官方 format validate 结果，并严格核对 PCB 文件 sha256。
 
@@ -161,7 +171,7 @@ def load_validation_archive(archive_path: str, pcb_path: str) -> FormatValidatio
     """
     try:
         with open(archive_path, encoding="utf-8-sig") as f:
-            data = json.load(f)
+            data = json.load(f, object_pairs_hook=_unique_json_fields)
     except (OSError, UnicodeDecodeError, ValueError, RecursionError):
         return None
     if (

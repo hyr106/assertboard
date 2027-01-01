@@ -1425,6 +1425,16 @@ def save_archived(ev: RuntimeEvidence, path: str) -> None:
     _write_text_atomic(path, json.dumps(ev.to_dict(), ensure_ascii=False, indent=2))
 
 
+def _unique_json_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """拒绝归档证据 JSON 中的重复键，避免 {"available":false,"available":true} 覆盖失败状态。"""
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"JSON 存在重复字段: {key!r}")
+        result[key] = value
+    return result
+
+
 def load_archived(path: str, project_dir: str) -> RuntimeEvidence:
     """读归档证据并校验它仍对应当前工程。
 
@@ -1435,7 +1445,7 @@ def load_archived(path: str, project_dir: str) -> RuntimeEvidence:
         return unavailable(f"没有归档证据：{path}")
     try:
         with open(path, encoding="utf-8-sig") as f:
-            data = json.load(f)
+            data = json.load(f, object_pairs_hook=_unique_json_fields)
     except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
         return unavailable(f"归档证据不可读：{type(exc).__name__}: {exc}")
 

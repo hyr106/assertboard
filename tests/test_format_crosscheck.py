@@ -608,6 +608,17 @@ class TestProjectFormat(unittest.TestCase):
                     if status == "passed":
                         self.assertEqual(report["advisory_files"], ["source.esch2"])
 
+    def test_load_validation_archive_rejects_duplicate_json_keys(self):
+        pcb_path = os.path.join(CASE3, "pcb", "PCB1.epcb2")
+        sha = hashlib.sha256(Path(pcb_path).read_bytes()).hexdigest()
+        with TemporaryDirectory() as folder:
+            arch = Path(folder) / "format-validation.json"
+            arch.write_text(
+                f'{{"schema":1,"pcb_sha256":"{sha}","result":{{"ok":false,"ok":true,"records":703,"docs":13}}}}',
+                encoding="utf-8",
+            )
+            self.assertIsNone(format_check.load_validation_archive(str(arch), pcb_path))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1138,6 +1138,17 @@ class TestV013McpTools(unittest.TestCase):
         self.assertTrue(data["can_continue_handoff_for_review"])
         self.assertIn("FORMAT-REVIEW", data["note"])
 
+    def test_audit_assertions_rejects_duplicate_json_keys(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = os.path.join(tmp, "dup.json")
+            Path(bad).write_text(
+                '{"assertions":[{"id":"A-1","kind":"net_exists","kind":"manual_confirm"}]}',
+                encoding="utf-8",
+            )
+            res = call_tool("audit_assertions", {"case_dir": CASE1, "assertions_file": bad})
+        self.assertTrue(res["isError"])
+        self.assertIn("重复字段", tool_text(res))
+
 
 if __name__ == "__main__":
     unittest.main()

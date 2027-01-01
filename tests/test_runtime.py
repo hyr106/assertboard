@@ -1506,6 +1506,19 @@ class TestArchive(unittest.TestCase):
         got = rt.load_archived(os.path.join(p, "nope.json"), p)
         self.assertFalse(got.available)
 
+    def test_duplicate_json_keys_rejected_in_archive(self):
+        p = self._project()
+        path = os.path.join(p, "runtime", "evidence.json")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        sha = rt.project_manifest_sha256(p)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(
+                f'{{"available":false,"available":true,"project_sha256":"{sha}"}}'
+            )
+        got = rt.load_archived(path, p)
+        self.assertFalse(got.available)
+        self.assertIn("重复字段", got.reason)
+
     def test_roundtrip(self):
         ev = evidence(sch_pages=[page()], pcbs=[pcb()])
         back = rt.RuntimeEvidence.from_dict(json.loads(json.dumps(ev.to_dict())))
