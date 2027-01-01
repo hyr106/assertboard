@@ -1622,6 +1622,24 @@ class TestSpiceOperatingPoint(unittest.TestCase):
         self.assertEqual(r4.verdict, Verdict.UNVERIFIABLE)
         self.assertIn("格式无效", _txt(r4))
 
+        _write_json(os.path.join(self.dir, "spice-operating-point.json"), {"nodes": {"vin": 5}})
+        current = {"kind": "current", "name": "V1", "min": -0.1}
+        for expected, result in (
+            ([".op", "snapshot"], r),
+            (["Node Voltage", "nodes"], r2),
+            (["assertboard spice", "JSON"], r4),
+            (["Source Current", "currents", "#branch"], evaluate(
+                _a("spice_operating_point", {"checks": [current]}), ctx)),
+            (["Node Voltage", "Source Current"], evaluate(
+                _a("spice_operating_point", {"checks": [*checks["checks"], current]}), ctx)),
+        ):
+            with self.subTest(expected=expected):
+                code, hint = annotation_for(result.kind, result.note, result.evidence)
+                self.assertEqual(code, "EVIDENCE_MISSING")
+                for marker in expected:
+                    self.assertIn(marker, hint)
+        self.assertEqual(annotation_for("manual_confirm", "需要 SPICE 实测")[0], "MANUAL_JUDGMENT")
+
     def test_cli_spice_parses_text_and_json(self):
         txt = os.path.join(self.dir, "op.out")
         with open(txt, "w", encoding="utf-8") as f:

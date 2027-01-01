@@ -54,6 +54,17 @@ def _unresolved_snapshot_device(kind: str, text: str) -> bool:
 
 def _snapshot_hint(kind: str, text: str) -> str:
     """只匹配取证缺口明细，不能将汇总中的「快照未覆盖 0」当成缺料。"""
+    if kind == "spice_operating_point":
+        if "缺少 SPICE 工作点快照" in text:
+            return "从仿真器导出 .op 工作点结果，按断言的 snapshot 路径归档后复验"
+        if "SPICE 工作点快照" in text and "格式无效" in text:
+            return "核对 JSON 或 ngspice 单次工作点表中的重复信号和非有限值，用 assertboard spice <文件> 验证后复验"
+        hints = []
+        if "结果中无此节点" in text:
+            hints.append("核对节点名称，补导同一工作点的 Node Voltage 表或 JSON nodes 电压值")
+        if "结果中无此支路" in text:
+            hints.append("核对电压源编号与 #branch 后缀，补导同一工作点的 Source Current 表或 JSON currents 带符号电流值")
+        return "；".join(hints)
     if kind not in ("lcsc_supply_status", "component_derating", "thermal_margin"):
         return ""
     hints = []
