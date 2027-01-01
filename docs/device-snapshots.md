@@ -132,6 +132,8 @@ python -m assertboard supply --html C6186.html --merge --json supply-snapshot.js
   `unknown`**——默认 `allowed_lifecycle=["active"]` 下不会放行，需人工核实后显式调整。
 - **币种不混算**：`currency` 取自页面 `currencyType`（国际站 `lcsc.com` 通常是 `USD`，不是
   `CNY`）。`max_total_cost` 使用快照币种计价；不同币种混入同一快照会直接报错退出。
+  采集支持 USD、CNY、HKD、EUR、JPY 和 GBP。页面或待合并快照缺少币种或币种不受支持时拒绝写入，不从货币符号猜测。
+  只有 USD 页面能用 `usdPrice` 补充单价。其他币种若某档仅提供美元价，保留库存与生命周期，整组阶梯价留空，预算需人工确认。
 - **MOQ 与阶梯价**：`price_tiers` 按 `ladder` 升序去重，`moq` 取 `minBuyNumber`。
   求值器先应用 MOQ，再调用 `unit_price_at` 选择单价。缺少 MOQ 时不从价格档位推断起订量。
 

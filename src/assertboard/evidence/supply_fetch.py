@@ -129,6 +129,13 @@ def _to_nonneg_price(value: Any) -> float | None:
     return None
 
 
+def _require_currency(value: Any, source: str) -> str:
+    code = value.strip().upper() if isinstance(value, str) else ""
+    if code not in ("USD", "CNY", "HKD", "EUR", "JPY", "GBP"):
+        raise SnapshotError(f"{source} 币种缺失或不支持，无法确认单价币种")
+    return code
+
+
 def parse_lcsc_product_html(
     html: str, expected_lcsc: str | None = None, source_url: str | None = None
 ) -> dict:
@@ -158,10 +165,7 @@ def parse_lcsc_product_html(
     if stock is None:
         raise SnapshotError(f"{lcsc}: 页面未给出可用的 stockNumber/stockSz，拒绝伪造库存")
 
-    raw_currency = str(chosen.get("currencyType") or "").strip().upper()
-    currency = raw_currency if raw_currency in ("USD", "CNY", "HKD", "EUR", "JPY", "GBP") else (
-        "USD" if chosen.get("currencySymbol") == "$" else "CNY"
-    )
+    currency = _require_currency(chosen.get("currencyType"), f"{lcsc} 商品页 currencyType")
 
     tiers: list[dict] = []
     seen_qty: set[int] = set()
@@ -174,10 +178,16 @@ def parse_lcsc_product_html(
             if not qty or qty < 1 or qty in seen_qty:
                 continue
             price = None
-            for key in ("currencyPrice", "productPrice", "usdPrice"):
+            for key in ("currencyPrice", "productPrice"):
                 price = _to_nonneg_price(item.get(key))
                 if price is not None:
                     break
+            if price is None and "usdPrice" in item:
+                if currency != "USD":
+                    # 跳过单档会导致邻档价格误用，保留库存但不输出不完整的价格表。
+                    tiers.clear()
+                    break
+                price = _to_nonneg_price(item["usdPrice"])
             if price is None:
                 continue
             seen_qty.add(qty)
@@ -267,18 +277,14 @@ def build_supply_snapshot(
 
     if merge_path:
         base = load_supply_snapshot(merge_path)
-        currency = base["currency"]
+        currency = _require_currency(base.get("currency"), "原供应快照")
         parts = dict(base["parts"])
     else:
-        base = None
-        currencies = {str(it["currency"]).upper() for it in parsed_items if it.get("currency")}
-        if len(currencies) > 1:
-            raise SnapshotError(f"商品页币种不一致: {sorted(currencies)}；一份快照只能使用单一币种")
-        currency = next(iter(currencies), "CNY")
+        currency = _require_currency(parsed_items[0].get("currency"), "商品页")
         parts = {}
 
     for it in parsed_items:
-        c = str(it.get("currency") or currency).upper()
+        c = _require_currency(it.get("currency"), str(it.get("lcsc") or "商品页"))
         if c != currency:
             raise SnapshotError(
                 f"{it.get('lcsc')} 币种 {c} 与快照币种 {currency} 不一致，不能混入同一快照"

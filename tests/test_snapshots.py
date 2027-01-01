@@ -1560,6 +1560,26 @@ class TestSupplySnapshotProducer(unittest.TestCase):
         with self.assertRaises(sup.SnapshotError):
             sf.normalize_lcsc_code("R1")
         usd = sf.parse_lcsc_product_html(self._html())
+        for code in (None, " ", "UNKNOWN", 0):
+            with self.subTest(code=code), self.assertRaisesRegex(sup.SnapshotError, "币种"):
+                sf.parse_lcsc_product_html(self._html({"currencyType": code}))
+        for items in ([dict(usd, currency=None)], [usd, dict(usd, currency=" ")]):
+            with self.subTest(items=len(items)), self.assertRaisesRegex(sup.SnapshotError, "币种"):
+                sf.build_supply_snapshot(items)
+        old_path = os.path.join(self.dir, "missing-currency.json")
+        _write_json(old_path, {"parts": {"C1": {"stock": 5, "lifecycle": "active"}}})
+        with self.assertRaisesRegex(sup.SnapshotError, "币种"):
+            sf.build_supply_snapshot([usd], merge_path=old_path)
+        tiers = [{"ladder": 1, "usdPrice": 0.12}]
+        dollar = sf.parse_lcsc_product_html(self._html({"productPriceList": tiers}))
+        self.assertEqual(dollar["part"]["unit_price"], 0.12)
+        for rows in (tiers, [*tiers, {"ladder": 100, "currencyPrice": 0.5}]):
+            with self.subTest(rows=len(rows)):
+                local = sf.parse_lcsc_product_html(self._html({
+                    "currencyType": " cny ", "currencySymbol": "¥", "productPriceList": rows,
+                }))
+                self.assertEqual(local["part"]["stock"], 12672300)
+                self.assertIsNone(sup.unit_price_at(local["part"], 1))
         cny = sf.parse_lcsc_product_html(
             self._html({"productCode": "C100", "currencyType": "CNY", "currencySymbol": "¥"})
         )
@@ -1597,6 +1617,12 @@ class TestSupplySnapshotProducer(unittest.TestCase):
             with contextlib.redirect_stderr(io.StringIO()):
                 rc_mix = cli_main(["supply", "--html", p_cny, "--merge", "--json", out])
             self.assertEqual(rc_mix, 2)
+            unknown = self._write_html("unknown.html", self._html({"currencyType": None}))
+            original = Path(out).read_bytes()
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(cli_main(["supply", "--html", unknown, "--merge", "--json", out]), 2)
+            self.assertIn("币种", err.getvalue())
+            self.assertEqual(Path(out).read_bytes(), original)
             u_open.assert_not_called()
 
         # 正常合并同币种两份不同型号，并保留原有型号
