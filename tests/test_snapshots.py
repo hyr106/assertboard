@@ -1647,6 +1647,27 @@ class TestSupplySnapshotProducer(unittest.TestCase):
                 self.assertEqual(cli_main(["supply", "--html", unknown, "--merge", "--json", out]), 2)
             self.assertIn("币种", err.getvalue())
             self.assertEqual(Path(out).read_bytes(), original)
+            page = self._html()
+            for name, bad in (
+                ("stock", page.replace('"stockNumber":', '"stockNumber": 0, "stockNumber":')),
+                ("price", page.replace('"currencyPrice":', '"currencyPrice": 9, "currencyPrice":', 1)),
+                ("scripts", page + self._html({"stockNumber": 0})),
+                ("attribute", page.replace('id="__NEXT_DATA__"', 'data-id="__NEXT_DATA__"')),
+                ("comment", "<!--" + page + "-->"),
+                ("duplicate-id", page.replace("<script ", '<script id="other" ')),
+                ("unclosed", page.replace("</script>", "")),
+            ):
+                with self.subTest(name=name), contextlib.redirect_stderr(io.StringIO()) as err:
+                    path = self._write_html(name + ".html", bad)
+                    self.assertEqual(cli_main(["supply", "--html", path, "--merge", "--json", out]), 2)
+                    self.assertIn("__NEXT_DATA__", err.getvalue())
+                    self.assertEqual(Path(out).read_bytes(), original)
+            decoy = self._html({"stockNumber": 0}).replace('id="__NEXT_DATA__"', 'data-id="__NEXT_DATA__"')
+            actual = page.replace('id="__NEXT_DATA__"', "ID = '__NEXT_DATA__'")
+            self.assertEqual(sf.parse_lcsc_product_html(decoy + actual)["part"]["stock"], 12672300)
+            with mock.patch.object(sf.json, "loads", side_effect=RecursionError):
+                with self.assertRaisesRegex(sup.SnapshotError, "__NEXT_DATA__"):
+                    sf.parse_lcsc_product_html(page)
             u_open.assert_not_called()
 
         # 正常合并同币种两份不同型号，并保留原有型号

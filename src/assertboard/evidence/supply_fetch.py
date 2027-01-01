@@ -20,15 +20,13 @@ import re
 import urllib.error
 import urllib.request
 from datetime import datetime
+from html.parser import HTMLParser
 from typing import Any
 
+from ._snapshot_json import unique_fields
 from .supply import SnapshotError, load_supply_snapshot, validate_supply_snapshot
 
 LCSC_CODE_RE = re.compile(r"^C\d{1,12}$")
-_NEXT_DATA_RE = re.compile(
-    r'<script\b[^>]*\bid=["\']__NEXT_DATA__["\'][^>]*>(.*?)</script>',
-    re.S | re.I,
-)
 MAX_HTML_BYTES = 16 * 1024 * 1024
 DEFAULT_PRODUCT_URL = "https://www.lcsc.com/product-detail/{code}.html"
 
@@ -66,15 +64,49 @@ def map_lcsc_lifecycle(raw: Any) -> str:
     return _LIFECYCLE_EXACT.get(key, "unknown")
 
 
+class _NextDataParser(HTMLParser):
+    """只接受一个带明确 id 的数据脚本，忽略注释、其他脚本和 data-id。"""
+
+    def __init__(self):
+        super().__init__()
+        self.collecting = False
+        self.payload: list[str] | None = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag != "script":
+            return
+        ids = [v for k, v in attrs if k == "id"]
+        if "__NEXT_DATA__" in ids:
+            if self.payload is not None or len(ids) != 1:
+                raise SnapshotError("商品页 __NEXT_DATA__ 脚本或 id 重复，无法确定来源")
+            self.collecting = True
+            self.payload = []
+
+    def handle_data(self, data):
+        if self.collecting and self.payload is not None:
+            self.payload.append(data)
+
+    def handle_endtag(self, tag):
+        if tag == "script":
+            self.collecting = False
+
+
 def _extract_next_data(html: str) -> dict:
     if not isinstance(html, str) or not html.strip():
         raise SnapshotError("商品页 HTML 为空")
-    m = _NEXT_DATA_RE.search(html)
-    if not m:
-        raise SnapshotError("HTML 中未找到 __NEXT_DATA__ 脚本（可能是验证页/非 LCSC 商品页）")
+    parser = _NextDataParser()
     try:
-        data = json.loads(m.group(1))
-    except ValueError as exc:
+        parser.feed(html)
+        parser.close()
+    except SnapshotError:
+        raise
+    except (AssertionError, ValueError) as exc:
+        raise SnapshotError(f"商品页 __NEXT_DATA__ HTML 解析失败: {exc}") from None
+    if parser.collecting or not parser.payload:
+        raise SnapshotError("HTML 中未找到完整的 __NEXT_DATA__ 脚本（可能是验证页/非 LCSC 商品页）")
+    try:
+        data = json.loads("".join(parser.payload), object_pairs_hook=unique_fields)
+    except (ValueError, RecursionError) as exc:
         raise SnapshotError(f"__NEXT_DATA__ 不是合法 JSON: {exc}") from None
     if not isinstance(data, dict):
         raise SnapshotError("__NEXT_DATA__ 顶层不是 JSON 对象")

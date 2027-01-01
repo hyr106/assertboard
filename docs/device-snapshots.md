@@ -127,6 +127,8 @@ python -m assertboard supply --html C6186.html --merge --json supply-snapshot.js
   `productModel` / `stockNumber` / `productPriceList` / `productCycle` / `minBuyNumber`。
   `stock` 取 `stockNumber`（同时另存 `stock_sz` 备查）；页面缺库存字段时报错，**不伪造库存 0**；
   页面 `productCode` 与请求编号不符时拒绝写入，防张冠李戴。
+  商品页须有唯一且完整的 `id="__NEXT_DATA__"` 脚本。注释和 `data-id` 不作为来源。
+  脚本重复、同一脚本重复声明 id 或 JSON 任意层出现重复字段时，拒绝写入并保留原快照。
 - **生命周期保守映射**：`productCycle` 为 `normal` / `active` 等明确量产值才映射为 `active`；
   `nrnd` / `eol` / `obsolete` / `discontinued` 按原语义映射；**任何未识别或缺失值一律写
   `unknown`**——默认 `allowed_lifecycle=["active"]` 下不会放行，需人工核实后显式调整。
