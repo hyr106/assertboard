@@ -128,7 +128,7 @@ class Schematic:
         if c is None or not isinstance(getattr(c, "pins", None), dict):
             return None
         xy = c.pins.get(_safe_text(pin))
-        if not xy:
+        if not isinstance(xy, (tuple, list)) or len(xy) < 2:
             return None
         try:
             if isinstance(xy[0], bool) or isinstance(xy[1], bool):
@@ -229,6 +229,8 @@ def _extract_symbol_pins(docs: list[list[tuple[dict, dict]]]) -> dict[str, list[
     """从前置 SYMBOL 文档块提取各符号的引脚局部坐标：symbol_uuid -> [(pin_number, x, y, part_id), ...]。"""
     symbols: dict[str, list[tuple[str, float, float, str]]] = {}
     for doc in docs:
+        if not doc or not isinstance(doc[0][1], dict):
+            continue
         dh = doc[0][1]
         if dh.get("docType") != "SYMBOL":
             continue

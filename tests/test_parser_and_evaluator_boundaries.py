@@ -306,6 +306,34 @@ class HighOrderEvaluatorBoundaryTest(unittest.TestCase):
         names = {c.designator for c in sch.all_components()}
         self.assertEqual(names, {"R1"})
 
+    def test_schematic_pin_position_and_empty_symbol_doc_guards(self):
+        from assertboard.evidence.schematic import (
+            SchComponent,
+            Schematic,
+            SchematicPage,
+            _extract_symbol_pins,
+        )
+
+        self.assertEqual(_extract_symbol_pins([[]]), {})
+        comp = SchComponent(
+            designator="U1",
+            page="P1",
+            page_file="P1.esch2",
+            x=0.0,
+            y=0.0,
+            pins={
+                "1": (10.0, 20.0),
+                "2": "12",  # type: ignore[dict-item]
+                "3": {0: 1.0, 1: 2.0},  # type: ignore[dict-item]
+                "4": (10.0,),  # type: ignore[dict-item]
+            },
+        )
+        sch = Schematic(pages=[SchematicPage(name="P1", file="P1.esch2", components={"U1": comp})])
+        self.assertEqual(sch.pin_position("U1", "1"), ("P1", 10.0, 20.0))
+        self.assertIsNone(sch.pin_position("U1", "2"))
+        self.assertIsNone(sch.pin_position("U1", "3"))
+        self.assertIsNone(sch.pin_position("U1", "4"))
+
 
 if __name__ == "__main__":
     unittest.main()
