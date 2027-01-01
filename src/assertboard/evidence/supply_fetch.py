@@ -113,22 +113,33 @@ def _extract_next_data(html: str) -> dict:
     return data
 
 
-def _find_product_nodes(obj: Any, depth: int = 0, out: list[dict] | None = None) -> list[dict]:
-    """递归定位同时含 productCode 与 productPriceList 的商品字典。"""
-    if out is None:
-        out = []
-    if depth > 12 or len(out) >= 16:
-        return out
-    if isinstance(obj, dict):
-        if "productCode" in obj and ("productPriceList" in obj or "stockNumber" in obj):
-            out.append(obj)
-            return out
-        for v in obj.values():
-            _find_product_nodes(v, depth + 1, out)
-    elif isinstance(obj, list):
-        for item in obj[:64]:
-            _find_product_nodes(item, depth + 1, out)
-    return out
+def _select_product(data: dict, expected: str | None) -> dict:
+    """优先核对主商品。兼容其他页面布局时必须能唯一定位所需编号。"""
+    props = data.get("props")
+    page = props.get("pageProps") if isinstance(props, dict) else None
+    main = page.get("webData") if isinstance(page, dict) else None
+    if isinstance(main, dict) and "productCode" in main:
+        code = normalize_lcsc_code(main["productCode"])
+        if expected and code != expected:
+            raise SnapshotError(f"页面主商品编号为 {code}，与要求的 {expected} 不一致")
+        return main
+
+    pending = [data]
+    chosen = None
+    while pending:
+        node = pending.pop()
+        if isinstance(node, list):
+            pending.extend(node)
+        elif isinstance(node, dict):
+            if "productCode" in node and ("productPriceList" in node or "stockNumber" in node):
+                if not expected or str(node["productCode"]).strip().upper() == expected:
+                    if chosen is not None:
+                        raise SnapshotError("页面存在多个候选商品，无法唯一确定库存与价格来源")
+                    chosen = node
+            pending.extend(node.values())
+    if chosen is None:
+        raise SnapshotError(f"页面 __NEXT_DATA__ 未找到匹配的商品结构化数据（{expected or '未指定编号'}）")
+    return chosen
 
 
 def _to_nonneg_int(value: Any) -> int | None:
@@ -203,18 +214,8 @@ def parse_lcsc_product_html(
     页面 `productCode` 与 `expected_lcsc` 不一致时同样拒绝（防张冠李戴）。
     """
     data = _extract_next_data(html)
-    nodes = _find_product_nodes(data)
-    if not nodes:
-        raise SnapshotError("HTML 的 __NEXT_DATA__ 中未找到商品结构化数据（productCode/productPriceList）")
-
     expected = normalize_lcsc_code(expected_lcsc) if expected_lcsc else None
-    chosen = nodes[0]
-    if expected:
-        matched = [n for n in nodes if str(n.get("productCode", "")).strip().upper() == expected]
-        if not matched:
-            got = str(chosen.get("productCode") or "未知")
-            raise SnapshotError(f"页面商品编号为 {got}，与要求的 {expected} 不一致（拒绝写入错误快照）")
-        chosen = matched[0]
+    chosen = _select_product(data, expected)
 
     lcsc = normalize_lcsc_code(str(chosen.get("productCode") or ""))
     stock = _to_nonneg_int(chosen.get("stockNumber"))

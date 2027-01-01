@@ -1584,6 +1584,25 @@ class TestSupplySnapshotProducer(unittest.TestCase):
         with self.assertRaises(sup.SnapshotError):
             sf.normalize_lcsc_code("R1")
         usd = sf.parse_lcsc_product_html(self._html())
+        # 推荐商品先出现时，不能把它当成主商品，更不能用它满足错误的请求编号。
+        page = json.loads(self._html().split('application/json">')[1].split("</script>")[0])
+        main = page["props"]["pageProps"]["webData"]
+        other = dict(main, productCode="C999", stockNumber=0)
+
+        def render(data):
+            return '<script id="__NEXT_DATA__">' + json.dumps(data) + "</script>"
+
+        mixed = render({"recommended": [other], **page})
+        self.assertEqual(sf.parse_lcsc_product_html(mixed)["lcsc"], "C25804")
+        with self.assertRaises(sup.SnapshotError):
+            sf.parse_lcsc_product_html(mixed, expected_lcsc="C999")
+        fallback = render({"items": [other, main]})
+        with self.assertRaises(sup.SnapshotError):
+            sf.parse_lcsc_product_html(fallback)
+        self.assertEqual(sf.parse_lcsc_product_html(fallback, expected_lcsc="C999")["part"]["stock"], 0)
+        ambiguous = render({"items": [main] + [None] * 70 + [dict(main, stockNumber=0)]})
+        with self.assertRaises(sup.SnapshotError):
+            sf.parse_lcsc_product_html(ambiguous, expected_lcsc="C25804")
         for code in (None, " ", "UNKNOWN", 0):
             with self.subTest(code=code), self.assertRaisesRegex(sup.SnapshotError, "币种"):
                 sf.parse_lcsc_product_html(self._html({"currencyType": code}))
