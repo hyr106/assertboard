@@ -107,6 +107,20 @@ class TestParseStats(unittest.TestCase):
         self.assertEqual(b.parse_stats.bad_body, 1)
         self.assertEqual(b.parse_stats.bad_records, 2)
 
+    def test_duplicate_json_keys_in_pcb_records_are_counted_as_bad(self):
+        with open(PCB, encoding="utf-8") as f:
+            raw = f.read()
+        with tempfile.TemporaryDirectory() as td:
+            p = os.path.join(td, "dup-keys.epcb2")
+            with open(p, "w", encoding="utf-8") as f:
+                f.write('{"type":"LINE","type":"PAD","id":"x"}||{}\n')
+                f.write('{"type":"LINE","id":"y"}||{"width":3,"width":10}|\n')
+                f.write(raw)
+            b = load_pcb(p)
+        self.assertEqual(b.parse_stats.bad_head, 1)
+        self.assertEqual(b.parse_stats.bad_body, 1)
+        self.assertEqual(b.parse_stats.bad_records, 2)
+
     def test_non_object_head_and_body_json_are_counted_not_crashing(self):
         with open(PCB, encoding="utf-8") as f:
             raw = f.read()

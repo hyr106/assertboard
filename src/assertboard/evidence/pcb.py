@@ -430,6 +430,16 @@ class PcbBoard:
 # --------------------------------------------------------------------------
 
 
+def _unique_json_fields(pairs: list[tuple[str, object]]) -> dict:
+    """拒绝 .epcb2 记录 JSON 中的重复键，防止坐标/网络/层号/线宽被后者静默覆盖。"""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key!r}")
+        result[key] = value
+    return result
+
+
 def _read_records(path: str) -> tuple[list[tuple[dict, dict]], ParseStats]:
     """读取全部记录：(head, body) 与解析完整性统计。
 
@@ -454,7 +464,7 @@ def _read_records(path: str) -> tuple[list[tuple[dict, dict]], ParseStats]:
         stats.lines += 1
         head_raw, _, rest = line.partition("||")
         try:
-            head = json.loads(head_raw)
+            head = json.loads(head_raw, object_pairs_hook=_unique_json_fields)
         except (ValueError, RecursionError):
             stats.bad_head += 1
             continue
@@ -465,7 +475,7 @@ def _read_records(path: str) -> tuple[list[tuple[dict, dict]], ParseStats]:
         body: dict = {}
         if body_raw:
             try:
-                body = json.loads(body_raw)
+                body = json.loads(body_raw, object_pairs_hook=_unique_json_fields)
             except (ValueError, RecursionError):
                 stats.bad_body += 1
                 body = {}
