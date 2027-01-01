@@ -150,7 +150,12 @@ def inspect_gerber(path: str) -> GerberInfo:
                 seen_names: set[str] = set()
                 dup_or_invalid = False
                 for i in infos:
-                    if i.file_size < 0 or i.filename in seen_names:
+                    if (
+                        i.file_size < 0
+                        or (i.flag_bits & 0x1)
+                        or "\x00" in i.filename
+                        or i.filename in seen_names
+                    ):
                         dup_or_invalid = True
                         break
                     seen_names.add(i.filename)

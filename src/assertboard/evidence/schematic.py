@@ -131,6 +131,8 @@ class Schematic:
         if not xy:
             return None
         try:
+            if isinstance(xy[0], bool) or isinstance(xy[1], bool):
+                return None
             x, y = float(xy[0]), float(xy[1])
         except (TypeError, ValueError, IndexError, KeyError, OverflowError):
             return None
@@ -268,8 +270,11 @@ def _extract_symbol_pins(docs: list[list[tuple[dict, dict]]]) -> dict[str, list[
             if not pnum_s:
                 continue
             try:
-                px = float(body["x"])
-                py = float(body["y"])
+                raw_x, raw_y = body["x"], body["y"]
+                if isinstance(raw_x, bool) or isinstance(raw_y, bool):
+                    continue
+                px = float(raw_x)
+                py = float(raw_y)
             except (KeyError, TypeError, ValueError, OverflowError):
                 continue
             if not (math.isfinite(px) and math.isfinite(py)):
@@ -400,10 +405,15 @@ def parse_schematic(path: str) -> Schematic:
         des = _safe_text(a.get("Designator") or "").strip()
         if not des:
             continue  # 电源/地符号等无位号对象不是器件
+        raw_x = body.get("x", 0)
+        raw_y = body.get("y", 0)
+        raw_rot = body.get("rotation", 0)
+        if isinstance(raw_x, bool) or isinstance(raw_y, bool) or isinstance(raw_rot, bool):
+            continue
         try:
-            x = float(body.get("x", 0) or 0)
-            y = float(body.get("y", 0) or 0)
-            rot = float(body.get("rotation", 0) or 0)
+            x = float(raw_x or 0)
+            y = float(raw_y or 0)
+            rot = float(raw_rot or 0)
         except (TypeError, ValueError, OverflowError):
             continue
         if not (math.isfinite(x) and math.isfinite(y) and math.isfinite(rot)):

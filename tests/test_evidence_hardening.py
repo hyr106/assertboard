@@ -277,6 +277,28 @@ class EvidenceHardeningTest(unittest.TestCase):
         self.assertEqual(minima, {})
         self.assertIn("无法解析", reason)
 
+    def test_inspect_gerber_rejects_encrypted_and_nul_entries(self):
+        import contextlib
+        import zipfile
+        from unittest import mock
+
+        def _fake_zip(filename: str, flag_bits: int):
+            info = SimpleNamespace(filename=filename, file_size=12, flag_bits=flag_bits, is_dir=lambda: False)
+            return contextlib.nullcontext(SimpleNamespace(infolist=lambda: [info]))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            gp = os.path.join(tmp, "g.zip")
+            with zipfile.ZipFile(gp, "w") as zf:
+                zf.writestr("Gerber_TopLayer.GTL", b"G04 ok*\n")
+
+            for fname, bits in (("Gerber_TopLayer.GTL", 0x1), ("Gerber_Top\x00.GTL", 0)):
+                with self.subTest(fname=fname, bits=bits):
+                    with mock.patch("assertboard.evidence.production.zipfile.ZipFile", return_value=_fake_zip(fname, bits)):
+                        res = inspect_gerber(gp)
+                    self.assertFalse(res.magic_ok)
+                    self.assertEqual(res.entries, [])
+                    self.assertEqual(res.entry_sizes, {})
+
 
 if __name__ == "__main__":
     unittest.main()

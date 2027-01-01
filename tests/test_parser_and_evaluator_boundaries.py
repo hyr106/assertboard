@@ -286,6 +286,26 @@ class HighOrderEvaluatorBoundaryTest(unittest.TestCase):
         self.assertGreater(void_dist, 19.0)
         self.assertLess(void_dist, 21.0)
 
+    def test_schematic_rejects_boolean_component_and_pin_coordinates(self):
+        from assertboard.evidence.schematic import load_schematic
+
+        with tempfile.TemporaryDirectory() as tmp:
+            p = os.path.join(tmp, "sheet.esch2")
+            lines = [
+                '{"type":"DOCHEAD"}||{"docType":"SCH_PAGE"}|',
+                '{"type":"COMPONENT","id":"c_ok"}||{"x":10,"y":20,"rotation":0}|',
+                '{"type":"ATTR","id":"a_ok"}||{"parentId":"c_ok","key":"Designator","value":"R1"}|',
+                '{"type":"COMPONENT","id":"c_bad_x"}||{"x":true,"y":20,"rotation":0}|',
+                '{"type":"ATTR","id":"a_bad_x"}||{"parentId":"c_bad_x","key":"Designator","value":"R_BAD"}|',
+                '{"type":"COMPONENT","id":"c_bad_rot"}||{"x":10,"y":20,"rotation":false}|',
+                '{"type":"ATTR","id":"a_bad_rot"}||{"parentId":"c_bad_rot","key":"Designator","value":"R_ROT_BAD"}|',
+            ]
+            with open(p, "w", encoding="utf-8") as f:
+                f.write("\n".join(lines) + "\n")
+            sch = load_schematic(tmp)
+        names = {c.designator for c in sch.all_components()}
+        self.assertEqual(names, {"R1"})
+
 
 if __name__ == "__main__":
     unittest.main()
