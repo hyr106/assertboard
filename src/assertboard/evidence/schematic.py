@@ -235,7 +235,7 @@ def _extract_symbol_pins(docs: list[list[tuple[dict, dict]]]) -> dict[str, list[
     """从前置 SYMBOL 文档块提取各符号的引脚局部坐标：symbol_uuid -> [(pin_number, x, y, part_id), ...]。"""
     symbols: dict[str, list[tuple[str, float, float, str]]] = {}
     for doc in docs:
-        if not doc or not isinstance(doc[0][1], dict):
+        if not doc or not isinstance(doc[0], (tuple, list)) or len(doc[0]) < 2 or not isinstance(doc[0][1], dict):
             continue
         dh = doc[0][1]
         if dh.get("docType") != "SYMBOL":
@@ -246,7 +246,12 @@ def _extract_symbol_pins(docs: list[list[tuple[dict, dict]]]) -> dict[str, list[
         raw_pins: dict[str, dict] = {}
         pin_attrs: dict[str, dict[str, object]] = {}
         pin_attr_locs: dict[str, tuple[str, str]] = {}
-        for head, body in doc:
+        for item in doc:
+            if not isinstance(item, (tuple, list)) or len(item) < 2:
+                continue
+            head, body = item[0], item[1]
+            if not isinstance(head, dict) or (body is not None and not isinstance(body, dict)):
+                continue
             t = head.get("type")
             hid = _safe_text(head.get("id") or "")
             if t == "PIN":
@@ -297,7 +302,7 @@ def _extract_symbol_pin_names(docs: list[list[tuple[dict, dict]]]) -> dict[str, 
     """从前置 SYMBOL 文档块提取符号引脚名：symbol_uuid -> {(part_id, pin_number): pin_name}。"""
     result: dict[str, dict[tuple[str, str], str]] = {}
     for doc in docs:
-        if not doc:
+        if not doc or not isinstance(doc[0], (tuple, list)) or len(doc[0]) < 2 or not isinstance(doc[0][1], dict):
             continue
         dh = doc[0][1]
         if dh.get("docType") != "SYMBOL":
@@ -308,7 +313,12 @@ def _extract_symbol_pin_names(docs: list[list[tuple[dict, dict]]]) -> dict[str, 
         raw_pins: dict[str, str] = {}
         pin_attrs: dict[str, dict[str, object]] = {}
         pin_attr_locs: dict[str, tuple[str, str]] = {}
-        for head, body in doc:
+        for item in doc:
+            if not isinstance(item, (tuple, list)) or len(item) < 2:
+                continue
+            head, body = item[0], item[1]
+            if not isinstance(head, dict) or (body is not None and not isinstance(body, dict)):
+                continue
             t = head.get("type")
             hid = _safe_text(head.get("id") or "")
             if t == "PIN":

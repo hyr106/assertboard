@@ -276,10 +276,14 @@ def point_in_pour_island(x_mil: float, y_mil: float, path: list) -> bool:
 
 
 def _point_along(track: PcbTrack, distance_mil: float, length_mil: float) -> Point:
-    frac = distance_mil / length_mil
+    frac = max(0.0, min(1.0, distance_mil / length_mil))
+    if frac == 0.0:
+        return (track.x1, track.y1)
+    if frac == 1.0:
+        return (track.x2, track.y2)
     return (
-        track.x1 + frac * (track.x2 - track.x1),
-        track.y1 + frac * (track.y2 - track.y1),
+        track.x1 * (1.0 - frac) + track.x2 * frac,
+        track.y1 * (1.0 - frac) + track.y2 * frac,
     )
 
 
@@ -307,6 +311,7 @@ def merge_connected_gaps(track_gaps: list[tuple[PcbTrack, list[Interval]]]) -> l
     """Merge uncovered gaps that meet at shared straight-trace endpoints into continuous chains."""
     pieces: list[GapSegment] = []
     seen: set[tuple] = set()
+    incomplete_pieces: set[int] = set()
     if not isinstance(track_gaps, (list, tuple)):
         return []
     for item in track_gaps:
@@ -339,11 +344,16 @@ def merge_connected_gaps(track_gaps: list[tuple[PcbTrack, list[Interval]]]) -> l
             # Duplicate exports (including reversed records) are one physical path.
             # Keep exact trace endpoints separate from the looser junction tolerance.
             lo, hi = (start, end) if a <= b else (length - end, length - start)
+            quant_overflow = False
             try:
-                lo_q = round(lo / EPS)
-                hi_q = round(hi / EPS)
+                lo_scaled = lo / EPS
+                hi_scaled = hi / EPS
+                if not (math.isfinite(lo_scaled) and math.isfinite(hi_scaled)):
+                    raise OverflowError
+                span_key: tuple = ("q", round(lo_scaled), round(hi_scaled))
             except (OverflowError, ValueError):
-                continue
+                quant_overflow = True
+                span_key = ("raw", lo, hi)
             p_start = _point_along(track, start, length)
             p_end = _point_along(track, end, length)
             if not (
@@ -351,10 +361,12 @@ def merge_connected_gaps(track_gaps: list[tuple[PcbTrack, list[Interval]]]) -> l
                 and math.isfinite(p_end[0]) and math.isfinite(p_end[1])
             ):
                 continue
-            key = (track.net, track.layer_id, min(a, b), max(a, b), lo_q, hi_q)
+            key = (track.net, track.layer_id, min(a, b), max(a, b), span_key)
             if key in seen:
                 continue
             seen.add(key)
+            if quant_overflow:
+                incomplete_pieces.add(len(pieces))
             pieces.append(GapSegment(
                 track=track,
                 start_mil=start,
@@ -372,7 +384,6 @@ def merge_connected_gaps(track_gaps: list[tuple[PcbTrack, list[Interval]]]) -> l
     adj: dict[tuple[int, int], list[tuple[int, int]]] = {(i, e): [] for i in range(len(pieces)) for e in (0, 1)}
     # Index only endpoints that actually reach a junction, including adjacent grid cells.
     cells = {}
-    incomplete_pieces: set[int] = set()
     for i, piece in enumerate(pieces):
         track = piece.track
         for end, point, touches in ((0, piece.p_start, piece.at_track_start),

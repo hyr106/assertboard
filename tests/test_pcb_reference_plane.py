@@ -368,3 +368,21 @@ class TestPcbReferencePlane(unittest.TestCase):
         d = _segment_to_primitive_distance_mil(-2e200, 1.5e200, 2e200, 1.5e200, ("C", 0.0, 0.0, 1e200))
         self.assertTrue(math.isfinite(d))
         self.assertTrue(math.isclose(d, 5e199))
+
+    def test_merge_connected_gaps_preserves_huge_length_gap_and_point_along_no_overflow(self):
+        import math
+        from assertboard.evidence.reference_plane import _point_along, merge_connected_gaps
+
+        wide = PcbTrack("SIG", 1, 6, -1e308, 0.0, 1e308, 0.0, record_id="wide")
+        self.assertEqual(_point_along(wide, 0.0, 1e308), (-1e308, 0.0))
+        self.assertEqual(_point_along(wide, 5e307, 1e308), (0.0, 0.0))
+
+        t1 = PcbTrack("SIG", 1, 6, 0.0, 0.0, 1e305, 0.0, record_id="t1")
+        t2 = PcbTrack("SIG", 1, 6, 1e305, 0.0, 0.0, 0.0, record_id="t2")
+        gaps = merge_connected_gaps([(t1, [(0.0, 1e305)]), (t2, [(0.0, 1e305)])])
+        self.assertEqual(len(gaps), 1)
+        gap = gaps[0]
+        self.assertTrue(math.isclose(gap.length_mil, 1e305))
+        self.assertIs(gap.complete, False)
+        self.assertTrue(math.isfinite(gap.midpoint_mil[0]) and math.isfinite(gap.midpoint_mil[1]))
+        self.assertTrue(math.isclose(gap.midpoint_mil[0], 5e304))

@@ -424,6 +424,30 @@ class EvidenceHardeningTest(unittest.TestCase):
                     with self.assertRaises(exc_cls):
                         fn(bad)  # type: ignore[arg-type]
 
+    def test_extract_symbol_pins_and_pin_names_skip_malformed_doc_headers_and_bodies(self):
+        from assertboard.evidence.schematic import _extract_symbol_pin_names, _extract_symbol_pins
+
+        valid_doc = [
+            ({"type": "DOCHEAD"}, {"docType": "SYMBOL", "uuid": "sym-ok"}),
+            ({"type": "PIN", "id": "p1"}, {"x": 10, "y": -20, "partId": "A"}),
+            ({"type": "PIN", "id": "p-bad"}, "not-a-dict"),
+            ({"type": "ATTR", "id": "a1"}, {"parentId": "p1", "key": "Pin Number", "value": "1"}),
+            ({"type": "ATTR", "id": "a2"}, {"parentId": "p1", "key": "Pin Name", "value": "VCC"}),
+            ({"type": "ATTR", "id": "a-bad"}, "not-a-dict"),
+            "not-a-pair",
+            ("bad-head", {}),
+        ]
+        docs = [
+            [({}, "not-a-dict")],
+            [("only-one-elem",)],
+            [],
+            valid_doc,
+        ]
+        pins = _extract_symbol_pins(docs)  # type: ignore[arg-type]
+        names = _extract_symbol_pin_names(docs)  # type: ignore[arg-type]
+        self.assertEqual(pins, {"sym-ok": [("1", 10.0, -20.0, "A")]})
+        self.assertEqual(names, {"sym-ok": {("A", "1"): "VCC"}})
+
 
 if __name__ == "__main__":
     unittest.main()
