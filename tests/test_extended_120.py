@@ -397,6 +397,34 @@ class TestAdvancedPcbAndOrphanKinds111To120(unittest.TestCase):
         r_ov = evaluate(_a("pcb_stub_trace_max_length", params), _ctx([], b_ov))
         self.assertEqual(r_ov.verdict, Verdict.UNVERIFIABLE, r_ov.evidence)
 
+    def test_slot_cutout_clearance_guards_nan_edge_dist_and_overflow(self):
+        from unittest.mock import patch
+
+        # 1) 非首个开槽边返回 NaN 时，Python min([100, nan, ...]) 会静默吞掉 NaN；必须降级 UNVERIFIABLE
+        b_nan = PcbBoard(
+            path="cut_nan.epcb2",
+            tracks=[PcbTrack("SIG", 1, 6.0, 500.0, 500.0, 600.0, 500.0, record_id="t1")],
+        )
+        params = {
+            "min_clearance_mm": 0.5,
+            "cutouts": [{"name": "SLOT1", "x_min_mm": 0.0, "y_min_mm": 0.0, "x_max_mm": 2.0, "y_max_mm": 2.0}],
+        }
+        with patch("assertboard.evidence.connectivity.segment_to_segment", side_effect=[100.0, float("nan"), 100.0, 100.0]):
+            r_nan = evaluate(_a("pcb_slot_and_board_cutout_clearance", params), _ctx([], b_nan))
+        self.assertEqual(r_nan.verdict, Verdict.UNVERIFIABLE, r_nan.evidence)
+
+        # 2) 开槽 mm->mil 转换溢出时，焊盘检查不得误判 PASS
+        b_ov = PcbBoard(
+            path="cut_ov.epcb2",
+            pads=[PcbPad("U1", "1", "SIG", 0.0, 0.0, 10.0, 10.0, 1)],
+        )
+        params_ov = {
+            "min_clearance_mm": 0.5,
+            "cutouts": [{"name": "HUGE", "x_min_mm": 1e307, "y_min_mm": 0.0, "x_max_mm": 1.1e307, "y_max_mm": 2.0}],
+        }
+        r_ov = evaluate(_a("pcb_slot_and_board_cutout_clearance", params_ov), _ctx([], b_ov))
+        self.assertEqual(r_ov.verdict, Verdict.UNVERIFIABLE, r_ov.evidence)
+
 
 class TestRegistry140Kinds(unittest.TestCase):
     def test_exact_140_kinds_and_all_examples_valid(self):

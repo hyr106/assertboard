@@ -1015,11 +1015,15 @@ def eval_pcb_slot_and_board_cutout_clearance(a: Assertion, ctx: Context) -> Resu
         x0, y0 = float(c["x_min_mm"]), float(c["y_min_mm"])
         x1, y1 = float(c["x_max_mm"]), float(c["y_max_mm"])
 
-        cut_cx_mil = (x0 + x1) / 2.0 / MIL_TO_MM
-        cut_cy_mil = (y0 + y1) / 2.0 / MIL_TO_MM
+        cut_cx_mil = (x0 / 2.0 + x1 / 2.0) / MIL_TO_MM
+        cut_cy_mil = (y0 / 2.0 + y1 / 2.0) / MIL_TO_MM
         cut_w_mil = (x1 - x0) / MIL_TO_MM
         cut_h_mil = (y1 - y0) / MIL_TO_MM
+        cut_rect_ok = _finite_nums(cut_cx_mil, cut_cy_mil, cut_w_mil, cut_h_mil)
         for pad in board.pads:
+            if not cut_rect_ok:
+                unknown = True
+                continue
             p_ang = _pad_angle_deg(pad)
             if p_ang is None or not (
                 _finite_nums(pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil, p_ang)
@@ -1034,8 +1038,11 @@ def eval_pcb_slot_and_board_cutout_clearance(a: Assertion, ctx: Context) -> Resu
                 pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil, p_ang,
                 cut_cx_mil, cut_cy_mil, cut_w_mil, cut_h_mil, 0.0,
             )
+            if not math.isfinite(d_mil):
+                unknown = True
+                continue
             gap = max(0.0, mil_to_mm(d_mil))
-            if not (math.isfinite(gap) and math.isfinite(d_mil)):
+            if not math.isfinite(gap):
                 unknown = True
                 continue
             checked_entities += 1
@@ -1113,8 +1120,12 @@ def eval_pcb_slot_and_board_cutout_clearance(a: Assertion, ctx: Context) -> Resu
                 unknown = True
                 continue
             else:
-                d_mil = min(segment_to_segment(tr.x1, tr.y1, tr.x2, tr.y2, *e) for e in rect_edges)
-                raw_gap = mil_to_mm(d_mil - tr.width_mil / 2.0) if math.isfinite(d_mil) else math.nan
+                edge_dists = [segment_to_segment(tr.x1, tr.y1, tr.x2, tr.y2, *e) for e in rect_edges]
+                if not all(math.isfinite(d) for d in edge_dists):
+                    unknown = True
+                    continue
+                d_mil = min(edge_dists)
+                raw_gap = mil_to_mm(d_mil - tr.width_mil / 2.0)
                 if not math.isfinite(raw_gap):
                     unknown = True
                     continue
@@ -1155,8 +1166,12 @@ def eval_pcb_slot_and_board_cutout_clearance(a: Assertion, ctx: Context) -> Resu
                 if not rect_edges_ok:
                     arc_gap = math.nan
                     break
-                d_seg = min(segment_to_segment(sx1, sy1, sx2, sy2, *e) for e in rect_edges)
-                raw_g = mil_to_mm(d_seg - arc.width_mil / 2.0) if math.isfinite(d_seg) else math.nan
+                edge_dists = [segment_to_segment(sx1, sy1, sx2, sy2, *e) for e in rect_edges]
+                if not all(math.isfinite(d) for d in edge_dists):
+                    arc_gap = math.nan
+                    break
+                d_seg = min(edge_dists)
+                raw_g = mil_to_mm(d_seg - arc.width_mil / 2.0)
                 if not math.isfinite(raw_g):
                     arc_gap = math.nan
                     break
