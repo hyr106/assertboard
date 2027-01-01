@@ -103,6 +103,21 @@ def _unique_json_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return out
 
 
+def _coerce_path_arg(raw: Any, key: str) -> tuple[str | None, str | None]:
+    """校验路径参数类型并排除返回 bytes 的 PathLike；返回 (文本或 None, 错误信息或 None)。"""
+    if raw is None:
+        return None, None
+    if not isinstance(raw, (str, os.PathLike)):
+        return None, f"参数 {key} 必须是路径字符串，实际类型 {type(raw).__name__}"
+    try:
+        path = os.fspath(raw)
+    except TypeError:
+        return None, f"参数 {key} 必须是有效的路径字符串"
+    if not isinstance(path, str):
+        return None, f"参数 {key} 必须是文本路径，不能是 {type(path).__name__}"
+    return path, None
+
+
 # --------------------------------------------------------------------------
 # 工具实现：每个函数返回 (文本, is_error)
 # --------------------------------------------------------------------------
@@ -227,21 +242,23 @@ def _tool_list_cases(args: dict[str, Any]) -> tuple[str, bool]:
 
 
 def _tool_run_acceptance(args: dict[str, Any]) -> tuple[str, bool]:
-    raw_case_dir = args.get("case_dir")
-    if raw_case_dir is not None and not isinstance(raw_case_dir, (str, os.PathLike)):
-        return f"参数 case_dir 必须是路径字符串，实际类型 {type(raw_case_dir).__name__}", True
-    case_dir = os.fspath(raw_case_dir) if raw_case_dir else ""
-    if not case_dir:
+    case_dir, path_err = _coerce_path_arg(args.get("case_dir"), "case_dir")
+    if path_err:
+        return path_err, True
+    if not case_dir or not case_dir.strip():
         return "缺少参数 case_dir", True
     case_dir = os.path.abspath(case_dir)
     if not os.path.isdir(case_dir):
         return f"案例目录不存在: {case_dir}", True
 
-    assertion_file = args.get("assertions_file")
-    if assertion_file:
-        if not isinstance(assertion_file, (str, os.PathLike)):
-            return "参数 assertions_file 必须是路径字符串", True
-        assertion_file = os.path.abspath(os.fspath(assertion_file))
+    raw_af, af_err = _coerce_path_arg(args.get("assertions_file"), "assertions_file")
+    if af_err:
+        return af_err, True
+    if raw_af is not None and raw_af != "" and not raw_af.strip():
+        return "参数 assertions_file 不能为空白字符串", True
+    assertion_file: str | None = None
+    if raw_af:
+        assertion_file = os.path.abspath(raw_af)
         if not os.path.isfile(assertion_file):
             return f"断言集文件不存在: {_safe_text(assertion_file)}", True
 
@@ -349,11 +366,10 @@ def _tool_run_handoff(args: dict[str, Any]) -> tuple[str, bool]:
 
 
 def _tool_run_defect_injection(args: dict[str, Any]) -> tuple[str, bool]:
-    raw_case_dir = args.get("case_dir")
-    if raw_case_dir is not None and not isinstance(raw_case_dir, (str, os.PathLike)):
-        return f"参数 case_dir 必须是路径字符串，实际类型 {type(raw_case_dir).__name__}", True
-    case_dir = os.fspath(raw_case_dir) if raw_case_dir else ""
-    if not case_dir:
+    case_dir, path_err = _coerce_path_arg(args.get("case_dir"), "case_dir")
+    if path_err:
+        return path_err, True
+    if not case_dir or not case_dir.strip():
         return "缺少参数 case_dir", True
     case_dir = os.path.abspath(case_dir)
     if not os.path.isdir(case_dir):
@@ -365,7 +381,12 @@ def _tool_run_defect_injection(args: dict[str, Any]) -> tuple[str, bool]:
     if raw is None:
         ids: list[str] | None = None
     elif isinstance(raw, list):
-        ids = [x.strip() for x in raw if isinstance(x, str) and x.strip()]
+        if not all(isinstance(x, str) and x.strip() for x in raw):
+            return (
+                "参数 defects 数组只能包含非空字符串缺陷编号（不会静默放大或丢弃无效项）",
+                True,
+            )
+        ids = [x.strip() for x in raw]
     elif isinstance(raw, str):
         ids = [s.strip() for s in raw.split(",") if s.strip()]
     else:
@@ -411,16 +432,23 @@ def _tool_run_defect_injection(args: dict[str, Any]) -> tuple[str, bool]:
 
 
 def _tool_propose_repairs(args: dict[str, Any]) -> tuple[str, bool]:
-    case_dir = str(args.get("case_dir") or "")
-    if not case_dir:
+    case_dir, path_err = _coerce_path_arg(args.get("case_dir"), "case_dir")
+    if path_err:
+        return path_err, True
+    if not case_dir or not case_dir.strip():
         return "缺少参数 case_dir", True
     case_dir = os.path.abspath(case_dir)
     if not os.path.isdir(case_dir):
         return f"案例目录不存在: {case_dir}", True
 
-    assertion_file = args.get("assertions_file")
-    if assertion_file:
-        assertion_file = os.path.abspath(str(assertion_file))
+    raw_af, af_err = _coerce_path_arg(args.get("assertions_file"), "assertions_file")
+    if af_err:
+        return af_err, True
+    if raw_af is not None and raw_af != "" and not raw_af.strip():
+        return "参数 assertions_file 不能为空白字符串", True
+    assertion_file: str | None = None
+    if raw_af:
+        assertion_file = os.path.abspath(raw_af)
         if not os.path.isfile(assertion_file):
             return f"断言集文件不存在: {assertion_file}", True
 
@@ -459,17 +487,21 @@ def _tool_propose_repairs(args: dict[str, Any]) -> tuple[str, bool]:
 
 
 def _tool_audit_assertions(args: dict[str, Any]) -> tuple[str, bool]:
-    case_dir = str(args.get("case_dir") or "")
-    if not case_dir:
+    case_dir, path_err = _coerce_path_arg(args.get("case_dir"), "case_dir")
+    if path_err:
+        return path_err, True
+    if not case_dir or not case_dir.strip():
         return "缺少参数 case_dir", True
     case_dir = os.path.abspath(case_dir)
     if not os.path.isdir(case_dir):
         return f"案例目录不存在: {case_dir}", True
 
-    raw_af = args.get("assertions_file")
-    if raw_af is not None and not isinstance(raw_af, (str, os.PathLike)):
-        return "参数 assertions_file 必须是路径字符串", True
-    assertion_file = os.path.abspath(os.fspath(raw_af) if raw_af else os.path.join(case_dir, "assertions.json"))
+    raw_af, af_err = _coerce_path_arg(args.get("assertions_file"), "assertions_file")
+    if af_err:
+        return af_err, True
+    if raw_af is not None and raw_af != "" and not raw_af.strip():
+        return "参数 assertions_file 不能为空白字符串", True
+    assertion_file = os.path.abspath(raw_af if raw_af else os.path.join(case_dir, "assertions.json"))
     if not os.path.isfile(assertion_file):
         return f"断言集文件不存在: {assertion_file}", True
 
@@ -526,8 +558,10 @@ def _tool_audit_assertions(args: dict[str, Any]) -> tuple[str, bool]:
 
 
 def _tool_inspect_board_summary(args: dict[str, Any]) -> tuple[str, bool]:
-    case_dir = str(args.get("case_dir") or "")
-    if not case_dir:
+    case_dir, path_err = _coerce_path_arg(args.get("case_dir"), "case_dir")
+    if path_err:
+        return path_err, True
+    if not case_dir or not case_dir.strip():
         return "缺少参数 case_dir", True
     case_dir = os.path.abspath(case_dir)
     if not os.path.isdir(case_dir):
@@ -720,7 +754,9 @@ def _tool_check_environment(args: dict[str, Any]) -> tuple[str, bool]:
 
 
 def _resolve_contained_file(base_dir: Path, raw_file: str | None, default_name: str) -> Path:
-    name = default_name if not raw_file or not str(raw_file).strip() else str(raw_file).strip()
+    if raw_file is not None and not isinstance(raw_file, str):
+        raise ValueError(f"快照路径参数必须是字符串，实际类型 {type(raw_file).__name__}")
+    name = default_name if not raw_file or not raw_file.strip() else raw_file.strip()
     candidate = Path(name)
     resolved_base = base_dir.resolve()
     resolved = candidate.resolve() if candidate.is_absolute() else (resolved_base / candidate).resolve()
@@ -1479,7 +1515,7 @@ def serve(
         if not line:
             continue
         try:
-            msg = json.loads(line)
+            msg = json.loads(line, object_pairs_hook=_unique_json_fields)
         except (ValueError, RecursionError):
             _write_frame(_error(None, -32700, "解析失败：不是合法 JSON"))
             continue

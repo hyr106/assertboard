@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import subprocess
@@ -1194,6 +1195,46 @@ class TestV013McpTools(unittest.TestCase):
             res = call_tool("run_acceptance", {"case_dir": CASE1, "since_report": old_path})
         self.assertTrue(res["isError"])
         self.assertIn("重复字段", tool_text(res))
+
+    def test_handler_input_hardening_and_serve_rejects_duplicate_json_keys(self):
+        class _BytesPath:
+            def __fspath__(self):
+                return b"cases/breath-led"
+
+        # run_defect_injection 列表不得静默丢弃非字符串或空白缺陷编号
+        for bad_list in (["D01", 123], ["D01", "   "]):
+            text, is_err = mcp._tool_run_defect_injection({"case_dir": CASE1, "defects": bad_list})
+            self.assertTrue(is_err, text)
+            self.assertIn("defects", text)
+
+        # 直调 handler 也必须拒绝非字符串、纯空白与返回 bytes 的 PathLike
+        for fn in (
+            mcp._tool_propose_repairs,
+            mcp._tool_audit_assertions,
+            mcp._tool_inspect_board_summary,
+            mcp._tool_run_acceptance,
+            mcp._tool_run_defect_injection,
+        ):
+            for bad_case in (123, "   ", _BytesPath()):
+                text, is_err = fn({"case_dir": bad_case})
+                self.assertTrue(is_err, f"{fn.__name__}({bad_case!r}) -> {text}")
+
+        for fn in (mcp._tool_propose_repairs, mcp._tool_audit_assertions, mcp._tool_run_acceptance):
+            text, is_err = fn({"case_dir": CASE1, "assertions_file": "   "})
+            self.assertTrue(is_err, f"{fn.__name__} whitespace assertions_file -> {text}")
+            text2, is_err2 = fn({"case_dir": CASE1, "assertions_file": _BytesPath()})
+            self.assertTrue(is_err2, f"{fn.__name__} bytes assertions_file -> {text2}")
+
+        # _resolve_contained_file 拒绝非字符串路径参数
+        with self.assertRaises(ValueError):
+            mcp._resolve_contained_file(Path(CASE1), 123, "supply-snapshot.json")  # type: ignore[arg-type]
+
+        # serve() 拒绝 JSON-RPC 帧中的重复字段，避免后键覆盖前键
+        inp = io.StringIO('{"jsonrpc":"2.0","id":1,"method":"ping","method":"tools/list"}\n')
+        out = io.StringIO()
+        mcp.serve(stdin=inp, stdout=out)
+        resp = json.loads(out.getvalue().strip())
+        self.assertEqual(resp["error"]["code"], -32700)
 
 
 if __name__ == "__main__":
