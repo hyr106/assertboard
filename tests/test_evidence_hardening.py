@@ -1317,6 +1317,57 @@ class EvidenceHardeningTest(unittest.TestCase):
         )
         self.assertEqual(r_bal.verdict, Verdict.UNVERIFIABLE)
 
+    def test_stub_trace_and_silkscreen_over_pad_reject_bool_or_non_int_layer(self):
+        from assertboard.assertion import Assertion, Verdict
+        from assertboard.evaluators import Context, evaluate
+        from assertboard.evidence.pcb import PcbBoard, PcbPad, PcbSilkMark, PcbTrack
+
+        def _eval_board(board, assertion_dict):
+            ctx = Context(case_dir=".", netlist_path="", export_dir=".", pcb_path="mem.epcb2")
+            ctx._pcb = board
+            ctx._pcb_loaded = True
+            return evaluate(Assertion.from_dict(assertion_dict), ctx)
+
+        # 1) pcb_stub_trace_max_length: bool/non-positive track layer_id or pad layer_id
+        for label, tr_layer, pad_layer in (
+            ("bool_track_layer", True, 1),
+            ("zero_track_layer", 0, 1),
+            ("bool_pad_layer", 1, True),
+        ):
+            board_st = PcbBoard(
+                path="mem.epcb2",
+                copper_layer_ids={1, 2},
+                tracks=[PcbTrack(net="HS", layer_id=tr_layer, width_mil=6.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0)],  # type: ignore[arg-type]
+                pads=[PcbPad(designator="U1", pin="1", net="HS", x_mil=0.0, y_mil=0.0, width_mil=20.0, height_mil=20.0, layer_id=pad_layer)],  # type: ignore[arg-type]
+            )
+            with self.subTest(kind="stub_trace", label=label):
+                res = _eval_board(
+                    board_st,
+                    {"id": "ST-BOOL", "kind": "pcb_stub_trace_max_length", "params": {"nets": ["HS"], "max_stub_mm": 0.5}},
+                )
+                self.assertEqual(res.verdict, Verdict.UNVERIFIABLE)
+
+        # 2) pcb_silkscreen_over_pad: bool/float pad or silkscreen layer_id
+        for label, pad_layer, silk_layer in (
+            ("bool_pad_layer", True, 3),
+            ("float_silk_layer", 1, 3.0),
+        ):
+            board_sk = PcbBoard(
+                path="mem.epcb2",
+                copper_layer_ids={1, 2},
+                pads=[
+                    PcbPad(designator="U1", pin="1", net="SIG", x_mil=0.0, y_mil=0.0, width_mil=20.0, height_mil=20.0, layer_id=pad_layer),  # type: ignore[arg-type]
+                    PcbPad(designator="U1", pin="2", net="GND", x_mil=200.0, y_mil=0.0, width_mil=20.0, height_mil=20.0, layer_id=1),
+                ],
+                silk_marks=[PcbSilkMark(kind="TEXT", layer_id=silk_layer, x_mil=200.0, y_mil=200.0, text="U1")],  # type: ignore[arg-type]
+            )
+            with self.subTest(kind="silkscreen_over_pad", label=label):
+                res = _eval_board(
+                    board_sk,
+                    {"id": "SK-BOOL", "kind": "pcb_silkscreen_over_pad", "params": {"margin_mm": 0.0}},
+                )
+                self.assertEqual(res.verdict, Verdict.UNVERIFIABLE)
+
 
 if __name__ == "__main__":
     unittest.main()

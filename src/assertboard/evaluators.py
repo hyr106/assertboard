@@ -10301,6 +10301,9 @@ def eval_pcb_silkscreen_over_pad(a: Assertion, ctx: Context) -> Result:
         if p_ang is None:
             uncertain = True
             continue
+        if type(p.layer_id) is not int or p.layer_id <= 0:
+            uncertain = True
+            continue
         if (
             not _finite_nums(p.x_mil, p.y_mil, p.width_mil, p.height_mil, p_ang, p.hole_mil)
             or p.width_mil <= 0 or p.height_mil <= 0 or p.hole_mil < 0
@@ -10325,6 +10328,9 @@ def eval_pcb_silkscreen_over_pad(a: Assertion, ctx: Context) -> Result:
     violations: list[Violation] = []
     seen: set[tuple[str, str, str]] = set()
     for mk in marks:
+        if type(mk.layer_id) is not int or mk.layer_id <= 0:
+            uncertain = True
+            continue
         side = silk_to_copper.get(mk.layer_id)
         if side is None:
             continue

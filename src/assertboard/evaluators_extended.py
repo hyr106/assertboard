@@ -1471,6 +1471,9 @@ def eval_pcb_stub_trace_max_length(a: Assertion, ctx: Context) -> Result:
             if not (tr.source_geometry_known and tr.source_layer_known):
                 net_unknown = True
                 continue
+            if type(tr.layer_id) is not int or tr.layer_id <= 0:
+                net_unknown = True
+                continue
             if layer_filter and tr.layer_id not in layer_filter:
                 continue
             if not _finite_nums(tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil) or tr.width_mil < 0:
@@ -1488,7 +1491,9 @@ def eval_pcb_stub_trace_max_length(a: Assertion, ctx: Context) -> Result:
             continue
         pads = [p for p in board.pads if p.net == net]
         if any(
-            not _finite_nums(p.x_mil, p.y_mil, p.width_mil, p.height_mil, p.hole_mil, p.radius_mil)
+            type(p.layer_id) is not int
+            or p.layer_id <= 0
+            or not _finite_nums(p.x_mil, p.y_mil, p.width_mil, p.height_mil, p.hole_mil, p.radius_mil)
             or p.width_mil < 0 or p.height_mil < 0 or p.hole_mil < 0
             for p in pads
         ):
