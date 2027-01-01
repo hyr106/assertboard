@@ -209,6 +209,30 @@ class DiffSarifAndGateHtmlTest(unittest.TestCase):
         self.assertEqual(titles, ["供电需求", "接口保护"])
         self.assertIn("VCC|5V", [item["label"] for item in sections[0]["subitems"]])
 
+    def test_compare_reports_strips_assertion_ids_consistently(self):
+        old = {
+            "case": "demo",
+            "results": [
+                {"id": "A1", "kind": "net_exists", "verdict": "FAIL", "description": "missing"},
+                {"id": " A2 ", "kind": "net_exists", "verdict": "PASS", "description": "ok"},
+            ],
+        }
+        new = {
+            "case": "demo",
+            "results": [
+                {"id": " A1 ", "kind": "net_exists", "verdict": "FAIL", "description": "missing"},
+                {"id": "A2", "kind": "net_exists", "verdict": "PASS", "description": "ok"},
+            ],
+        }
+        diff = compare_reports(old, new, fail_on="new-fail")
+        s = diff["summary"]
+        self.assertEqual(s["persisting"], 1)
+        self.assertEqual(s["unchanged"], 1)
+        self.assertEqual(s["new_fail"], 0)
+        self.assertEqual(s["removed"], 0)
+        self.assertEqual(s["added"], 0)
+        self.assertTrue(diff["gate"]["passed"])
+
 
 if __name__ == "__main__":
     unittest.main()

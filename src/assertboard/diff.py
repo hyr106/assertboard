@@ -113,7 +113,7 @@ def _index(report: dict[str, Any]) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     for r in report.get("results") or []:
         if isinstance(r, dict):
-            rid = _safe_str(r.get("id", "") or "")
+            rid = _safe_str(r.get("id", "") or "").strip()
             if rid:
                 out[rid] = r
     return out

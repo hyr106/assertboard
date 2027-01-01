@@ -345,6 +345,37 @@ class EvidenceHardeningTest(unittest.TestCase):
         )
         self.assertEqual(load_via_layers(board_bool_order).ordered, ())
 
+    def test_track_rules_rejects_bool_layer_ids_and_falsy_nonlist_selectors(self):
+        default_rule = {
+            "TRACK:DEFAULT": {
+                "ruleState": "DEFAULT",
+                "ruleContext": {"track": {"isOpen": True, "content": [{"layerId": 1, "stroMin": 6.0}]}},
+            }
+        }
+        board_bool_layers = SimpleNamespace(
+            copper_layer_ids={True, 2},
+            parse_stats=SimpleNamespace(bad_records=0),
+            rule_selectors=[],
+            rules=default_rule,
+            tracks=[],
+        )
+        _name, minima, reason = project_track_minima(board_bool_layers)
+        self.assertEqual(minima, {})
+        self.assertIn("非法层号", reason)
+
+        for bad_sel in (False, 0, ""):
+            with self.subTest(bad_sel=bad_sel):
+                board_bad_sel = SimpleNamespace(
+                    copper_layer_ids={1, 2},
+                    parse_stats=SimpleNamespace(bad_records=0),
+                    rule_selectors=bad_sel,
+                    rules=default_rule,
+                    tracks=[],
+                )
+                _name, minima, reason = project_track_minima(board_bad_sel)
+                self.assertEqual(minima, {})
+                self.assertIn("规则选择器", reason)
+
 
 if __name__ == "__main__":
     unittest.main()
