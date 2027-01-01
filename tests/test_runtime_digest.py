@@ -117,6 +117,31 @@ class TestRuntimeDigest(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_duplicate_keys_and_non_true_available_ignored(self):
+        from assertboard.evidence.netlist import load_netlist
+
+        tmp = tempfile.mkdtemp()
+        try:
+            os.makedirs(os.path.join(tmp, "runtime"))
+            ev_path = os.path.join(tmp, "runtime", "evidence.json")
+            # available 为字符串或重复键均不得当作可用归档
+            for raw in (
+                '{"available":"true","source":"archived"}',
+                '{"available":false,"available":true,"source":"archived"}',
+            ):
+                with open(ev_path, "w", encoding="utf-8-sig") as f:
+                    f.write(raw)
+                self.assertEqual(render_runtime_facts(tmp), ("", False, False, False))
+
+            # 网表重复属性键必须拒绝
+            nl_path = os.path.join(tmp, "dup.net")
+            with open(nl_path, "w", encoding="utf-8-sig") as f:
+                f.write('{"components":{"u1":{"props":{"Designator":"R1","Value":"100","Value":"220"},"pinInfoMap":{}}}}')
+            with self.assertRaisesRegex(ValueError, "重复字段"):
+                load_netlist(nl_path)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
 
 if __name__ == "__main__":
     unittest.main()

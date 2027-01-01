@@ -76,18 +76,28 @@ def _lcsc_codes(value: object) -> list[str]:
     return sorted({str(x) for x in value if isinstance(x, str) and _LCSC_RE.match(x)})
 
 
+def _unique_json_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """拒绝归档 JSON 重复键，避免后者静默覆盖原始取证事实。"""
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"JSON 存在重复字段: {key!r}")
+        result[key] = value
+    return result
+
+
 def _local_pcb_path(case_dir: str) -> str:
     """按案例 project.pcb 或常见目录定位本地 .epcb2，仅用于计算 sha256（不输出路径）。"""
     ap = os.path.join(case_dir, "assertions.json")
     rel = ""
     if os.path.isfile(ap):
         try:
-            with open(ap, encoding="utf-8") as f:
-                meta = json.load(f)
+            with open(ap, encoding="utf-8-sig") as f:
+                meta = json.load(f, object_pairs_hook=_unique_json_fields)
             proj = meta.get("project") if isinstance(meta, dict) else None
             if isinstance(proj, dict) and isinstance(proj.get("pcb"), str):
                 rel = proj["pcb"]
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             rel = ""
     candidates: list[str] = []
     if rel and not os.path.isabs(rel) and ".." not in rel.replace("\\", "/").split("/"):
@@ -121,22 +131,22 @@ def render_runtime_facts(case_dir: str) -> tuple[str, bool, bool, bool]:
     ev_path = os.path.join(case_dir, "runtime", "evidence.json")
     if os.path.isfile(ev_path):
         try:
-            with open(ev_path, encoding="utf-8") as f:
-                loaded = json.load(f)
-            if isinstance(loaded, dict) and loaded.get("available") is not False:
+            with open(ev_path, encoding="utf-8-sig") as f:
+                loaded = json.load(f, object_pairs_hook=_unique_json_fields)
+            if isinstance(loaded, dict) and loaded.get("available") is True:
                 ev = loaded
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             ev = {}
 
     fv: dict[str, Any] | None = None
     fv_path = os.path.join(case_dir, "runtime", "format-validation.json")
     if os.path.isfile(fv_path):
         try:
-            with open(fv_path, encoding="utf-8") as f:
-                loaded_fv = json.load(f)
+            with open(fv_path, encoding="utf-8-sig") as f:
+                loaded_fv = json.load(f, object_pairs_hook=_unique_json_fields)
             if isinstance(loaded_fv, dict) and isinstance(loaded_fv.get("result"), dict):
                 fv = loaded_fv
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             fv = None
 
     if not ev and fv is None:

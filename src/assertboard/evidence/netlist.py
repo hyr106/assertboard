@@ -155,6 +155,16 @@ def _prop(props: dict, key: str) -> str:
     return _text(props.get(key, ""))
 
 
+def _unique_json_fields(pairs: list[tuple[str, object]]) -> dict:
+    """拒绝网表 JSON 重复键，防止同名器件/引脚/属性被后者静默覆盖。"""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"JSON 存在重复字段: {_text(key)!r}")
+        result[key] = value
+    return result
+
+
 def load_netlist(path: str) -> Netlist:
     """从文件加载 JLCEDA 网表；路径非法抛 ValueError，读取/解码/JSON 错误统一抛 ValueError 说明路径。"""
     if not isinstance(path, (str, os.PathLike)) or not os.fspath(path).strip():
@@ -162,7 +172,7 @@ def load_netlist(path: str) -> Netlist:
     path_s = os.fspath(path)
     try:
         with open(path_s, encoding="utf-8-sig") as f:
-            data = json.load(f)
+            data = json.load(f, object_pairs_hook=_unique_json_fields)
     except FileNotFoundError:
         raise
     except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
