@@ -1236,6 +1236,34 @@ class TestV013McpTools(unittest.TestCase):
         resp = json.loads(out.getvalue().strip())
         self.assertEqual(resp["error"]["code"], -32700)
 
+    def test_remaining_handlers_use_coerce_path_arg(self):
+        class _BytesPath:
+            def __fspath__(self):
+                return b"cases/breath-led"
+
+        class _BrokenPath:
+            def __fspath__(self):
+                return 123
+
+        for bad in (_BytesPath(), _BrokenPath()):
+            with self.subTest(bad=bad):
+                for fn, key in (
+                    (mcp._tool_list_cases, "cases_root"),
+                    (mcp._tool_suggest_assertions, "case_dir"),
+                    (mcp._tool_check_intent_coverage, "case_dir"),
+                    (mcp._tool_check_environment, "cases_root"),
+                ):
+                    text, is_err = fn({key: bad})
+                    self.assertTrue(is_err, f"{fn.__name__}({key}={bad!r}) -> {text}")
+                text_af, err_af = mcp._tool_check_intent_coverage({"case_dir": CASE1, "assertions_file": bad})
+                self.assertTrue(err_af, text_af)
+                rep, err_pair = mcp._load_report_arg({"old_report": bad}, "old_report", "旧报告")
+                self.assertIsNone(rep)
+                self.assertIsNotNone(err_pair)
+
+        text_ws, err_ws = mcp._tool_list_cases({"cases_root": "   "})
+        self.assertTrue(err_ws, text_ws)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -206,10 +206,12 @@ def _tool_list_assertion_kinds(args: dict[str, Any]) -> tuple[str, bool]:
 
 
 def _tool_list_cases(args: dict[str, Any]) -> tuple[str, bool]:
-    raw_root = args.get("cases_root")
-    if raw_root is not None and raw_root != "" and not isinstance(raw_root, (str, os.PathLike)):
-        return f"参数 cases_root 必须是路径字符串，实际类型 {type(raw_root).__name__}", True
-    root = os.path.abspath(os.fspath(raw_root) if raw_root else os.path.join(REPO_ROOT, "cases"))
+    raw_root, root_err = _coerce_path_arg(args.get("cases_root"), "cases_root")
+    if root_err:
+        return root_err, True
+    if raw_root is not None and raw_root != "" and not raw_root.strip():
+        return "参数 cases_root 不能为空白字符串", True
+    root = os.path.abspath(raw_root if raw_root else os.path.join(REPO_ROOT, "cases"))
     if not os.path.isdir(root):
         return f"案例根目录不存在: {root}", True
 
@@ -587,10 +589,12 @@ def _tool_inspect_board_summary(args: dict[str, Any]) -> tuple[str, bool]:
 
 def _load_report_arg(args: dict[str, Any], key: str, label: str) -> tuple[dict | None, tuple[str, bool] | None]:
     """读取并校验报告路径参数；失败返回 (None, 错误结果)。"""
-    raw = args.get(key)
-    if not isinstance(raw, (str, os.PathLike)) or not str(raw).strip():
+    raw, err = _coerce_path_arg(args.get(key), key)
+    if err:
+        return None, (err, True)
+    if not raw or not raw.strip():
         return None, (f"缺少有效路径参数 {key}", True)
-    path = os.path.abspath(os.fspath(raw))
+    path = os.path.abspath(raw)
     if not os.path.isfile(path):
         return None, (f"{label}不存在: {_safe_text(path)}", True)
     try:
@@ -662,16 +666,18 @@ def _tool_gate_report(args: dict[str, Any]) -> tuple[str, bool]:
     except ValueError as exc:
         return f"{_safe_text(exc)}（可选 new-fail / new-fail-or-unverifiable / any-fail）", True
     payload = dict(payload)
-    payload["gate_exit_code_would_be"] = 0 if payload["gate"]["passed"] else 1
+    payload["gate_exit_code_would_be"] = 0 if payload["gate"].get("passed") is True else 1
     payload["note"] = "只读门禁结论：不写 SARIF/JUnit/JSON 文件、不调用模型，退出语义与 assertboard gate 一致。"
     return _json_dumps(payload, ensure_ascii=False, indent=2), False
 
 
 def _tool_suggest_assertions(args: dict[str, Any]) -> tuple[str, bool]:
-    raw_case = args.get("case_dir")
-    if not isinstance(raw_case, (str, os.PathLike)) or not str(raw_case).strip():
+    raw_case, case_err = _coerce_path_arg(args.get("case_dir"), "case_dir")
+    if case_err:
+        return case_err, True
+    if not raw_case or not raw_case.strip():
         return "缺少有效路径参数 case_dir", True
-    case_dir = os.path.abspath(os.fspath(raw_case))
+    case_dir = os.path.abspath(raw_case)
     if not os.path.isdir(case_dir):
         return f"案例目录不存在: {_safe_text(case_dir)}", True
     modules = args.get("modules")
@@ -698,19 +704,21 @@ def _tool_suggest_assertions(args: dict[str, Any]) -> tuple[str, bool]:
 
 
 def _tool_check_intent_coverage(args: dict[str, Any]) -> tuple[str, bool]:
-    raw_case = args.get("case_dir")
-    if not isinstance(raw_case, (str, os.PathLike)) or not str(raw_case).strip():
+    raw_case, case_err = _coerce_path_arg(args.get("case_dir"), "case_dir")
+    if case_err:
+        return case_err, True
+    if not raw_case or not raw_case.strip():
         return "缺少有效路径参数 case_dir", True
-    case_dir = os.path.abspath(os.fspath(raw_case))
+    case_dir = os.path.abspath(raw_case)
     if not os.path.isdir(case_dir):
         return f"案例目录不存在: {_safe_text(case_dir)}", True
 
-    raw_af = args.get("assertions_file")
+    raw_af, af_err = _coerce_path_arg(args.get("assertions_file"), "assertions_file")
+    if af_err:
+        return af_err, True
     assertion_file: str | None = None
-    if raw_af is not None and str(raw_af).strip():
-        if not isinstance(raw_af, (str, os.PathLike)):
-            return "参数 assertions_file 必须是路径字符串", True
-        assertion_file = os.path.abspath(os.fspath(raw_af))
+    if raw_af is not None and raw_af.strip():
+        assertion_file = os.path.abspath(raw_af)
         if not os.path.isfile(assertion_file):
             return f"断言集文件不存在: {_safe_text(assertion_file)}", True
 
@@ -734,12 +742,12 @@ def _tool_check_intent_coverage(args: dict[str, Any]) -> tuple[str, bool]:
 
 def _tool_check_environment(args: dict[str, Any]) -> tuple[str, bool]:
     check_eda = bool(args.get("check_eda", False))
-    raw_root = args.get("cases_root")
+    raw_root, root_err = _coerce_path_arg(args.get("cases_root"), "cases_root")
+    if root_err:
+        return root_err, True
     cases_root: str | None = None
-    if raw_root is not None and str(raw_root).strip():
-        if not isinstance(raw_root, (str, os.PathLike)):
-            return "参数 cases_root 必须是路径字符串", True
-        cases_root = os.path.abspath(os.fspath(raw_root))
+    if raw_root is not None and raw_root.strip():
+        cases_root = os.path.abspath(raw_root)
 
     from assertboard.doctor import run_doctor
 
