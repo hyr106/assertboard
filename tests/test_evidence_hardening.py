@@ -2401,6 +2401,44 @@ class EvidenceHardeningTest(unittest.TestCase):
         }
         self.assertEqual(_eval_board(board_tp, tp_ad).verdict, Verdict.UNVERIFIABLE)
 
+    def test_connectivity_rejects_bool_layer_id_on_tracks_arcs_and_pours(self):
+        from assertboard.evidence.connectivity import analyze_net
+        from assertboard.evidence.pcb import PcbArc, PcbBoard, PcbPad, PcbPour, PcbTrack
+
+        pads = [
+            PcbPad(designator="U1", pin="1", net="SIG", x_mil=0.0, y_mil=0.0, width_mil=20.0, height_mil=20.0, layer_id=1),
+            PcbPad(designator="U2", pin="1", net="SIG", x_mil=100.0, y_mil=0.0, width_mil=20.0, height_mil=20.0, layer_id=1),
+        ]
+        filled = [{"fill": True, "path": [[-2.0, -2.0, "L", 12.0, -2.0, "L", 12.0, 2.0, "L", -2.0, 2.0]]}]
+        cases = (
+            ("track", PcbBoard(
+                path="mem.epcb2",
+                copper_layer_ids={1},
+                pads=pads,
+                tracks=[PcbTrack(net="SIG", layer_id=True, width_mil=10.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0, record_id="TB")],  # type: ignore[arg-type]
+            )),
+            ("arc", PcbBoard(
+                path="mem.epcb2",
+                copper_layer_ids={1},
+                pads=pads,
+                arcs=[PcbArc(net="SIG", layer_id=True, width_mil=10.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0, angle_deg=90.0, record_id="AB")],  # type: ignore[arg-type]
+            )),
+            ("pour", PcbBoard(
+                path="mem.epcb2",
+                copper_layer_ids={1},
+                pads=pads,
+                pours=[PcbPour(net="SIG", layer_id=True, record_id="PB", has_fill_record=True)],  # type: ignore[arg-type]
+                filled_pours={"PB": filled},
+            )),
+        )
+        for label, board in cases:
+            with self.subTest(elem=label):
+                res = analyze_net(board, "SIG")
+                self.assertFalse(res.fully_connected)
+                self.assertEqual(len(res.groups), 2)
+                self.assertTrue(res.uncertain)
+                self.assertTrue(res.needs_manual_check)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -375,7 +375,12 @@ def analyze_net(
             invalid_pads.add(pi)
             unverified.append(f"焊盘 {_st(pad.designator)}.{_st(pad.pin)} 的几何/钻孔/层信息无效，未纳入连通性判定")
     for track in raw_tracks:
-        if not (getattr(track, "source_geometry_known", False) and getattr(track, "source_layer_known", False)):
+        track_layer = getattr(track, "layer_id", None)
+        if (
+            not (getattr(track, "source_geometry_known", False) and getattr(track, "source_layer_known", False))
+            or type(track_layer) is not int
+            or track_layer <= 0
+        ):
             unverified.append(f"走线 {_st(getattr(track, 'record_id', '')) or '?'} 的层/几何未知，未纳入连通性判定")
             continue
         geom_ok = _finite_nums(
@@ -391,6 +396,18 @@ def analyze_net(
     arc_segments: list[PcbTrack] = []
     modeled_arcs = 0
     for arc in arcs:
+        arc_layer = getattr(arc, "layer_id", None)
+        if (
+            not (getattr(arc, "source_layer_known", True) and getattr(arc, "source_geometry_known", True))
+            or type(arc_layer) is not int
+            or arc_layer <= 0
+            or not _finite_nums(getattr(arc, "width_mil", None))
+            or arc.width_mil < 0
+        ):
+            unverified.append(
+                f"圆弧走线 {_st(getattr(arc, 'record_id', '')) or '?'} 的层/几何/线宽无效，未纳入连通性判定"
+            )
+            continue
         segs = sample_arc_segments(arc)
         if segs:
             modeled_arcs += 1
@@ -418,6 +435,10 @@ def analyze_net(
             _prid = _st(getattr(p, "record_id", ""))
             if getattr(p, "net", None) != net or not getattr(p, "has_fill_record", False) or not _prid:
                 continue
+            p_lid = getattr(p, "layer_id", None)
+            if type(p_lid) is not int or p_lid <= 0:
+                unverified.append(f"铺铜 {_prid} 的铜层信息无效，未纳入连通性判定")
+                continue
             _fp_src = getattr(board, "filled_pours", None)
             fills = _fp_src.get(_prid) if isinstance(_fp_src, dict) else None
             if isinstance(fills, list) and fills:
@@ -432,7 +453,7 @@ def analyze_net(
                 if valid_paths:
                     modeled_pour_ids.add(p.record_id)
                     for fp in valid_paths:
-                        pour_islands.append((getattr(p, "layer_id", 0), fp))
+                        pour_islands.append((p_lid, fp))
 
     result = NetConnectivity(
         net=_st(net),
