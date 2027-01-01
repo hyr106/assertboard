@@ -983,6 +983,55 @@ class EvidenceHardeningTest(unittest.TestCase):
                 self.assertEqual(res.verdict, Verdict.UNVERIFIABLE)
                 self.assertIn(expected_substr, res.note)
 
+    def test_copper_edge_and_mounting_hole_clearance_reject_bool_outline_vertices(self):
+        from assertboard.assertion import Assertion, Verdict
+        from assertboard.evaluators import Context, evaluate
+        from assertboard.evidence.pcb import PcbBoard, PcbPad
+
+        board = PcbBoard(
+            path="mem.epcb2",
+            outline_points=[(True, 0.0), (1000.0, 0.0), (1000.0, 1000.0), (0.0, 1000.0)],
+            copper_layer_ids={1},
+            pads=[
+                PcbPad(
+                    designator="H1",
+                    pin="1",
+                    net="",
+                    x_mil=500.0,
+                    y_mil=500.0,
+                    width_mil=120.0,
+                    height_mil=120.0,
+                    layer_id=12,
+                    hole_mil=120.0,
+                )
+            ],
+        )
+        ctx = Context(case_dir=".", netlist_path="", export_dir=".", pcb_path="mem.epcb2")
+        ctx._pcb = board
+        ctx._pcb_loaded = True
+
+        r_edge = evaluate(
+            Assertion.from_dict(
+                {"id": "E-BOOL", "kind": "pcb_copper_edge_clearance", "params": {"min_clearance_mm": 0.3}}
+            ),
+            ctx,
+        )
+        self.assertEqual(r_edge.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("板框顶点", r_edge.note)
+
+        r_mh = evaluate(
+            Assertion.from_dict(
+                {
+                    "id": "MH-BOOL",
+                    "kind": "pcb_mounting_hole_clearance",
+                    "params": {"designators": ["H1"], "keepout_radius_mm": 3.0, "min_board_edge_mm": 2.0},
+                }
+            ),
+            ctx,
+        )
+        self.assertEqual(r_mh.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("板框坐标", r_mh.note)
+
 
 if __name__ == "__main__":
     unittest.main()

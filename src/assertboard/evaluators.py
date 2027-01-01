@@ -3239,8 +3239,14 @@ def eval_pcb_copper_edge_clearance(a: Assertion, ctx: Context) -> Result:
     if board.outline_has_arc:
         return _unverifiable(a, "板框含圆弧段，直线多边形板边铜距求值器暂不近似，需人工复核")
 
+    outline_points: list[tuple[float, float]] = []
     try:
-        outline_points = [(float(p[0]), float(p[1])) for p in board.outline_points]
+        for p in board.outline_points:
+            if not (isinstance(p, (tuple, list)) and len(p) >= 2):
+                raise ValueError("bad point")
+            if isinstance(p[0], bool) or isinstance(p[1], bool):
+                raise ValueError("bool point")
+            outline_points.append((float(p[0]), float(p[1])))
     except (TypeError, ValueError, OverflowError, IndexError):
         return _unverifiable(a, "PCB 板框顶点坐标无法解析，无法核对板边铜距")
     if not all(_finite_nums(x, y) for x, y in outline_points):
@@ -6875,6 +6881,8 @@ def eval_pcb_mounting_hole_clearance(a: Assertion, ctx: Context) -> Result:
             for p in pts:
                 if not (isinstance(p, (tuple, list)) and len(p) >= 2):
                     raise ValueError("bad point")
+                if isinstance(p[0], bool) or isinstance(p[1], bool):
+                    raise ValueError("bool point")
                 x, y = float(p[0]), float(p[1])
                 if not (math.isfinite(x) and math.isfinite(y)):
                     raise ValueError("non-finite point")
