@@ -438,6 +438,19 @@ class TestAdvancedPcbAndOrphanKinds111To120(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
 
+    def test_antenna_crystal_guard_rejects_bool_layer_on_unmodeled_arc(self):
+        # 未建模铜圆弧 layer_id=True（bool==1）不得被当作合法层 ID 跳过 layer_filter={2}，须退回 UNVERIFIABLE
+        board = PcbBoard(
+            path="ant_bool.epcb2",
+            pads=[PcbPad("Y1", "1", "XTAL", 0.0, 0.0, 20.0, 20.0, 2)],
+            unmodeled_copper=[{"type": "ARC", "net": "OTHER", "layer_id": True}],
+        )
+        r = evaluate(
+            _a("pcb_antenna_and_crystal_guard", {"designators": ["Y1"], "margin_mm": 1.0, "layers": [2]}),
+            _ctx([], board),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
+
 
 class TestRegistry140Kinds(unittest.TestCase):
     def test_exact_140_kinds_and_all_examples_valid(self):

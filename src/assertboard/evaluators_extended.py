@@ -1413,7 +1413,7 @@ def eval_pcb_antenna_and_crystal_guard(a: Assertion, ctx: Context) -> Result:
             if rec.get("net") in own_nets:
                 continue
             lid = rec.get("layer_id")
-            if layer_filter and isinstance(lid, int) and lid not in layer_filter:
+            if layer_filter and type(lid) is int and lid > 0 and lid not in layer_filter:
                 continue
             unknown_track_geometry = True
 

@@ -9649,12 +9649,12 @@ def eval_pcb_creepage_hv_clearance(a: Assertion, ctx: Context) -> Result:
         if not (is_hv or is_lv):
             continue
         layer_id = getattr(pour, "layer_id", None)
-        if layer_filter and layer_id not in layer_filter:
+        if layer_filter and type(layer_id) is int and layer_id > 0 and layer_id not in layer_filter:
             continue
         label = f"铺铜 {getattr(pour, 'name', '') or getattr(pour, 'record_id', '') or '?'}({p_net or '空'} L{layer_id})"
         fills = fp_map.get(getattr(pour, "record_id", ""))
         paths = extract_pour_copper_paths(fills) if fills else None
-        if not paths or not isinstance(layer_id, int):
+        if not paths or type(layer_id) is not int or layer_id <= 0:
             uncertain_geom.append(f"{label} 缺少有效 POURED 正铜填充或铜层 ID")
             continue
         try:

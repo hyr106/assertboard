@@ -408,6 +408,24 @@ class TestPcbDfmAndSafetyKinds(unittest.TestCase):
         r_bad = evaluate(_a("pcb_silkscreen_over_pad", {}), _ctx_nl([], b_bad))
         self.assertEqual(r_bad.verdict, Verdict.FAIL)
 
+    def test_pcb_creepage_hv_clearance_rejects_bool_pour_layer_id(self):
+        from assertboard.evidence.pcb import PcbPour
+
+        # HV 铺铜 layer_id=True 不得通过 isinstance(layer_id, int) 伪装成顶层铜皮 L1
+        outer = [-10, -10, "L", 10, -10, 10, 10, -10, 10, -10, -10]
+        board = PcbBoard(
+            path="hv_bool.epcb2",
+            copper_layer_ids={1, 2},
+            pads=[PcbPad("U1", "1", "GND", 500.0, 0.0, 20.0, 20.0, 1)],
+            pours=[PcbPour("HV_BUS", True, record_id="p_bool", has_fill_record=True)],  # type: ignore[arg-type]
+            filled_pours={"p_bool": [{"fill": True, "path": [outer]}]},
+        )
+        r = evaluate(
+            _a("pcb_creepage_hv_clearance", {"hv_nets": ["HV_BUS"], "lv_nets": ["GND"], "min_clearance_mm": 2.5, "layers": [2]}),
+            _ctx_nl([], board),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+
 
 class TestHundredKindsRegistry(unittest.TestCase):
     def test_exact_100_kinds_and_all_examples_validate(self):
