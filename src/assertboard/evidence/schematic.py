@@ -152,6 +152,16 @@ class Schematic:
         return [_safe_text(p.name) for p in pages if isinstance(p, SchematicPage)]
 
 
+def _unique_json_fields(pairs: list[tuple[str, object]]) -> dict:
+    """拒绝 .esch2 记录 JSON 中的重复键，防止坐标/位号/属性被静默覆盖。"""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key!r}")
+        result[key] = value
+    return result
+
+
 def _read_records(path: str) -> tuple[list[tuple[dict, dict]], dict[str, int]]:
     """逐行读出 (head, body) 记录，并统计解析情况。
 
@@ -176,7 +186,7 @@ def _read_records(path: str) -> tuple[list[tuple[dict, dict]], dict[str, int]]:
         stats["lines"] += 1
         head_raw, _, rest = line.partition("||")
         try:
-            head = json.loads(head_raw)
+            head = json.loads(head_raw, object_pairs_hook=_unique_json_fields)
         except (ValueError, RecursionError):
             stats["bad_head"] += 1
             continue
@@ -189,7 +199,7 @@ def _read_records(path: str) -> tuple[list[tuple[dict, dict]], dict[str, int]]:
             body = {}
         else:
             try:
-                body = json.loads(body_raw)
+                body = json.loads(body_raw, object_pairs_hook=_unique_json_fields)
             except (ValueError, RecursionError):
                 stats["bad_body"] += 1
                 continue

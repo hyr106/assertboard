@@ -122,6 +122,19 @@ class SchematicBoundaryTest(unittest.TestCase):
             with self.assertRaises(SchematicParseError):
                 parse_schematic(bad)
 
+            # 含重复 JSON 键的记录必须计入 bad_head/bad_body，不得静默覆盖坐标或位号
+            dup = os.path.join(tmp, "dup.esch2")
+            with open(dup, "w", encoding="utf-8") as f:
+                f.write(
+                    _line({"type": "DOCHEAD", "id": "d1"}, {"docType": "SCH_PAGE", "uuid": "pg1"}) + "\n"
+                    '{"type":"COMPONENT","id":"c1"}||{"x":10,"x":99,"y":20}|\n'
+                    '{"type":"ATTR","type":"META","id":"a1"}||{"parentId":"c1","key":"Designator","value":"R1"}|\n'
+                )
+            dup_sch = parse_schematic(dup)
+            self.assertEqual(dup_sch.stats["bad_body"], 1)
+            self.assertEqual(dup_sch.stats["bad_head"], 1)
+            self.assertEqual(dup_sch.all_components(), [])
+
 
 class DatasheetBoundaryTest(unittest.TestCase):
     def test_extract_pdf_errors(self):
