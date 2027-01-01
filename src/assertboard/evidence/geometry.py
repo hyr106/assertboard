@@ -294,9 +294,13 @@ def arc_points(
             n_raw = 64
     n = max(2, min(n_raw, 4096))
     points: list[tuple[float, float]] = []
-    if str(arc_type).upper() == "CENT":
+    mode = arc_type.upper() if isinstance(arc_type, str) else ""
+    if mode == "CENT":
         cx, cy = x1, y1
-        radius = math.hypot(x2 - cx, y2 - cy)
+        rx, ry = x2 - cx, y2 - cy
+        if not _finite(rx, ry):
+            return []
+        radius = math.hypot(rx, ry)
         if radius <= 1e-12 or not _finite(radius):
             return []
         a0 = math.atan2(y2 - cy, x2 - cx)
@@ -327,8 +331,13 @@ def arc_points(
     nx, ny = -dy / chord, dx / chord
     offset = (chord / 2.0) / tan_half
     cx, cy = mx + nx * offset, my + ny * offset
-    radius = math.hypot(x1 - cx, y1 - cy)
-    if not _finite(cx, cy, radius):
+    if not _finite(cx, cy):
+        return []
+    rx, ry = x1 - cx, y1 - cy
+    if not _finite(rx, ry):
+        return []
+    radius = math.hypot(rx, ry)
+    if not _finite(radius):
         return []
     a0 = math.atan2(y1 - cy, x1 - cx)
     for i in range(n + 1):

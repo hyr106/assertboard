@@ -1072,6 +1072,24 @@ class EvidenceHardeningTest(unittest.TestCase):
             math.isinf(rp._point_to_primitive_distance(1e308, 0.0, ("A", -1e308, 0.0, 10.0, 0.0, math.pi)))
         )
 
+    def test_arc_points_handles_unprintable_arc_type_and_overflow_diffs(self):
+        from assertboard.evidence import geometry, reference_plane as rp
+
+        class _BadStr:
+            def __str__(self):
+                raise RuntimeError("boom")
+
+        pts = geometry.arc_points(0.0, 0.0, 100.0, 0.0, 90.0, arc_type=_BadStr())  # type: ignore[arg-type]
+        self.assertGreaterEqual(len(pts), 3)
+        self.assertEqual(geometry.arc_points(-1e308, 0.0, 1e308, 0.0, 90.0, arc_type="CENT"), [])
+
+        with self.assertRaises(ValueError):
+            rp.point_to_pour_copper_distance_mil(
+                0.0,
+                0.0,
+                [[[-1e308, 0.0, "L", 1e308, 0.0, "L", 1e308, 10.0]]],
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -577,7 +577,10 @@ def _ring_boundary_primitives(ring: list) -> list[tuple]:
             prims.append(("A", cx, cy, radius, a0, sweep))
         point = nxt
         index += 2
-    if math.hypot(point[0] - first[0], point[1] - first[1]) > EPS:
+    cdx, cdy = point[0] - first[0], point[1] - first[1]
+    if not (math.isfinite(cdx) and math.isfinite(cdy)):
+        raise ValueError("覆铜轮廓闭合边差值溢出")
+    if math.hypot(cdx, cdy) > EPS:
         prims.append(("L", point[0], point[1], first[0], first[1]))
     return prims
 
