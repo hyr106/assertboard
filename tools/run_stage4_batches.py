@@ -268,20 +268,29 @@ def _round_attempt_breakdown(study: dict[str, Any]) -> dict[str, int]:
     return {"called": called, "non_retryable": non_retryable}
 
 
+def _unique_json_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"JSON 存在重复字段: {k!r}")
+        out[k] = v
+    return out
+
+
 def _case_digest_chars(case_dir: Path, afile: Path) -> int:
     """纯本地估算盲审摘要字符数（不调用模型，不影响归档指纹）。"""
     try:
-        doc = json.loads(afile.read_text(encoding="utf-8-sig"))
+        doc = json.loads(afile.read_text(encoding="utf-8-sig"), object_pairs_hook=_unique_json_fields)
         meta = doc.get("project") if isinstance(doc, dict) else None
         text = build_blind_digest(str(case_dir), meta if isinstance(meta, dict) else None)
         return len(text)
-    except (CrosscheckError, OSError, ValueError, RecursionError):
+    except (CrosscheckError, OSError, UnicodeDecodeError, ValueError, RecursionError):
         return 0
 
 
 def _load_state(path: Path) -> dict[str, Any]:
     try:
-        data = json.loads(path.read_text(encoding="utf-8-sig"))
+        data = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=_unique_json_fields)
     except (OSError, ValueError, UnicodeDecodeError, RecursionError):
         return {}
     return data if isinstance(data, dict) else {}
@@ -575,8 +584,8 @@ def run_batches(
         raise ValueError("预检未通过，拒绝开始候选复核: " + "; ".join(pf_errors[:8]))
     batch_warnings: list[str] = []
     try:
-        pf_meta = json.loads(pf_path.read_text(encoding="utf-8-sig"))
-    except (OSError, ValueError, RecursionError):
+        pf_meta = json.loads(pf_path.read_text(encoding="utf-8-sig"), object_pairs_hook=_unique_json_fields)
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError):
         pf_meta = {}
     pf_mt = pf_meta.get("max_tokens") if isinstance(pf_meta, dict) else None
     if type(pf_mt) is int and pf_mt > 0 and pf_mt < max_tokens:
@@ -1002,7 +1011,7 @@ def _guard_batch_summary_output(
     # 否则 --json 误指向它们时，会在批次跑完真实调用后把证据链输入覆盖成批次汇总 JSON。
     mdoc: Any = None
     try:
-        mdoc = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
+        mdoc = json.loads(manifest_path.read_text(encoding="utf-8-sig"), object_pairs_hook=_unique_json_fields)
     except (OSError, UnicodeDecodeError, ValueError, RecursionError):
         mdoc = None
     if isinstance(mdoc, dict):

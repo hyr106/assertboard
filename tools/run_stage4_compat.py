@@ -145,11 +145,20 @@ def _check_date_guard(execute: bool, allow_early: bool, today_fn: Callable[[], d
         )
 
 
+def _unique_json_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"JSON 存在重复字段: {k!r}")
+        out[k] = v
+    return out
+
+
 def _is_record_complete_for(record_path: Path, reviewer: str, expected_ids: list[str], expected_case: str) -> bool:
     if not record_path.is_file():
         return False
     try:
-        data = json.loads(record_path.read_text(encoding="utf-8-sig"))
+        data = json.loads(record_path.read_text(encoding="utf-8-sig"), object_pairs_hook=_unique_json_fields)
     except (OSError, UnicodeDecodeError, ValueError, RecursionError):
         return False
     if not isinstance(data, dict):
@@ -470,7 +479,7 @@ def verify_compat_directory(
             "digest_sha256": "",
         }
         try:
-            data = json.loads(path.read_text(encoding="utf-8-sig"))
+            data = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=_unique_json_fields)
         except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
             entry["reasons"].append(f"记录不可读或 JSON 损坏: {type(exc).__name__}")
             prelim.append(entry)

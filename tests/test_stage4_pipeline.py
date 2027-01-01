@@ -2158,6 +2158,19 @@ class TestStage4PipelineRehearsal(unittest.TestCase):
                     )
                 self.assertEqual(_calls_bid, [])
 
+    def test_batch_state_and_digest_helpers_reject_duplicate_json_keys(self):
+        import run_stage4_batches as batch_runner
+
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td)
+            st = p / "state.json"
+            st.write_text('{"last_round_file":"a.json","last_round_file":"b.json"}', encoding="utf-8")
+            self.assertEqual(batch_runner._load_state(st), {})
+
+            dup_af = p / "assertions.json"
+            dup_af.write_text('{"project":{},"project":{"pcb":"x"}}', encoding="utf-8")
+            self.assertEqual(batch_runner._case_digest_chars(ROOT / "cases" / "breath-led", dup_af), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

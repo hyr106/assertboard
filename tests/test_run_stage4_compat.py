@@ -293,6 +293,19 @@ class RunStage4CompatTest(unittest.TestCase):
             self.assertIn("quota_exhausted", md)
             self.assertIn("digest_sha256", md)
 
+    def test_compat_record_loaders_reject_duplicate_json_keys(self):
+        with tempfile.TemporaryDirectory() as td:
+            rdir = Path(td)
+            dup = rdir / "dup.record.json"
+            dup.write_text(
+                '{"mode":"dry_run","mode":"live","blind":true,"case":"i2c-pullup-min"}',
+                encoding="utf-8",
+            )
+            self.assertFalse(compat._is_record_complete_for(dup, "gemini/gemini-2.5-pro", ["I1"], "i2c-pullup-min"))
+            audit = compat.verify_compat_directory(rdir, repo_root=REPO)
+            self.assertEqual(audit["passed_vendor_count"], 0)
+            self.assertIn("ValueError", audit["failed_or_incomplete"][0]["reasons"][0])
+
 
 if __name__ == "__main__":
     unittest.main()
