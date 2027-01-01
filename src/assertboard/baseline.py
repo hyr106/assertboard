@@ -140,7 +140,11 @@ def _find_one(case_dir: str, sub: str, suffix: str) -> str:
         else:
             raise BaselineError(f"案例缺少目录: {d}")
     try:
-        hits = sorted(f for f in os.listdir(d) if f.endswith(suffix))
+        hits = sorted(
+            f
+            for f in os.listdir(d)
+            if f.endswith(suffix) and os.path.isfile(os.path.join(d, f))
+        )
     except OSError as exc:
         raise BaselineError(f"案例目录不可读: {d}: {exc}") from exc
     if len(hits) != 1:

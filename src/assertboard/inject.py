@@ -443,7 +443,11 @@ def _find_in(case: str, sub: str, suffix: str) -> str:
     d = os.path.join(case, sub)
     if not os.path.isdir(d):
         raise InjectionError(f"案例缺少目录: {d}")
-    hits = sorted(f for f in os.listdir(d) if f.endswith(suffix))
+    hits = sorted(
+        f
+        for f in os.listdir(d)
+        if f.endswith(suffix) and os.path.isfile(os.path.join(d, f))
+    )
     if len(hits) != 1:
         raise InjectionError(f"{d} 中匹配 {suffix} 的文件应恰好 1 个，实际 {len(hits)} 个: {hits}")
     return os.path.join(d, hits[0])

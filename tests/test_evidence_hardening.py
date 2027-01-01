@@ -562,6 +562,76 @@ class EvidenceHardeningTest(unittest.TestCase):
         )
         self.assertGreater(arc.length_mil, 0.0)
 
+    def test_file_discovery_helpers_skip_matching_directories(self):
+        from pathlib import Path
+        from unittest import mock
+
+        from assertboard import baseline, crosscheck, inject, repair
+        from assertboard.evidence import runtime as rt
+
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = Path(tmp)
+            exp = case_dir / "export"
+            exp.mkdir()
+            (exp / "decoy-netlist.net").mkdir()
+            (exp / "decoy.net").mkdir()
+
+            with self.assertRaises(baseline.BaselineError):
+                baseline._find_one(str(case_dir), "export", "-netlist.net")
+            with self.assertRaises(inject.InjectionError):
+                inject._find_in(str(case_dir), "export", "-netlist.net")
+            with self.assertRaises(repair.RepairError):
+                repair._netlist_path(str(case_dir))
+
+            real_net = exp / "board-netlist.net"
+            real_net.write_text("", encoding="utf-8")
+            self.assertEqual(
+                Path(baseline._find_one(str(case_dir), "export", "-netlist.net")),
+                real_net,
+            )
+            self.assertEqual(
+                Path(inject._find_in(str(case_dir), "export", "-netlist.net")),
+                real_net,
+            )
+            self.assertEqual(Path(repair._netlist_path(str(case_dir))), real_net)
+
+            # crosscheck.build_blind_digest must skip export/decoy.net directory
+            real_net.unlink()
+            with mock.patch("assertboard.evidence.netlist.load_netlist") as mock_nl:
+                with self.assertRaises(crosscheck.CrosscheckError):
+                    crosscheck.build_blind_digest(str(case_dir), project_meta={})
+            mock_nl.assert_not_called()
+
+            # runtime._collect_once must skip decoy.eprj3 directory
+            proj = case_dir / "project"
+            proj.mkdir()
+            (proj / "decoy.eprj3").mkdir()
+            with mock.patch.object(rt, "cli_available", return_value=True):
+                ev = rt._collect_once(
+                    str(proj),
+                    lcsc_ids=None,
+                    keep_copy=False,
+                    external_project=False,
+                    upstream=None,
+                    with_production=False,
+                    detail_prefixes=None,
+                )
+            self.assertFalse(ev.available)
+            self.assertIn("没有 .eprj3 文件", ev.reason)
+
+            # repair._refresh_runtime_evidence must not treat project/decoy.eprj3 dir as manifest
+            seen_dirs = []
+
+            def _fake_collect(project_dir, **_kwargs):
+                seen_dirs.append(project_dir)
+                return rt.RuntimeEvidence(available=False, reason="stop")
+
+            with mock.patch.object(rt, "cli_available", return_value=True), mock.patch.object(
+                rt, "collect", side_effect=_fake_collect
+            ):
+                repair._refresh_runtime_evidence(str(case_dir))
+            self.assertEqual(seen_dirs, [str(case_dir)])
+
 
 if __name__ == "__main__":
     unittest.main()

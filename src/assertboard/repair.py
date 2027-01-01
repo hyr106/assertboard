@@ -569,7 +569,11 @@ def _netlist_path(case: str) -> str:
     if not os.path.isdir(d):
         raise RepairError(f"案例缺少目录: {d}")
     try:
-        hits = sorted(f for f in os.listdir(d) if f.endswith("-netlist.net"))
+        hits = sorted(
+            f
+            for f in os.listdir(d)
+            if f.endswith("-netlist.net") and os.path.isfile(os.path.join(d, f))
+        )
     except OSError as exc:
         raise RepairError(f"导出目录不可读: {d}: {_safe_text(exc)}") from exc
     if len(hits) != 1:
@@ -817,7 +821,9 @@ def _refresh_runtime_evidence(case_dir: str) -> dict[str, Any]:
     project_dir = os.path.join(case_dir, "project")
     try:
         has_project_manifest = os.path.isdir(project_dir) and any(
-            fn.lower().endswith(".eprj3") for fn in os.listdir(project_dir)
+            fn.lower().endswith(".eprj3")
+            and os.path.isfile(os.path.join(project_dir, fn))
+            for fn in os.listdir(project_dir)
         )
     except OSError as exc:
         return {

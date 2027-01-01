@@ -1087,7 +1087,10 @@ def _collect_once(
 
     try:
         eprj = sorted(
-            fn for fn in os.listdir(project_dir) if fn.lower().endswith(".eprj3")
+            fn
+            for fn in os.listdir(project_dir)
+            if fn.lower().endswith(".eprj3")
+            and os.path.isfile(os.path.join(project_dir, fn))
         )
     except OSError as exc:
         return unavailable(f"工程目录不可读: {project_dir}: {exc}", steps)

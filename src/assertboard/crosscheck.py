@@ -497,7 +497,11 @@ def build_blind_digest(
         export_dir = os.path.join(case_dir, "export")
         if os.path.isdir(export_dir):
             try:
-                nets = sorted(f for f in os.listdir(export_dir) if f.endswith(".net"))
+                nets = sorted(
+                    f
+                    for f in os.listdir(export_dir)
+                    if f.endswith(".net") and os.path.isfile(os.path.join(export_dir, f))
+                )
             except OSError:
                 nets = []
             if nets:
