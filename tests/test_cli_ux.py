@@ -143,6 +143,35 @@ class CliUxTest(unittest.TestCase):
             self.assertTrue(good["doctor_ok"])
             self.assertEqual(good["version"], "4.1.148")
 
+    def test_doctor_handles_nonfinite_counts_and_bytes_pathlike_cases_root(self):
+        from assertboard import doctor
+
+        class _BytesPath:
+            def __fspath__(self):
+                return b"cases"
+
+        txt = doctor.render_doctor_text(
+            {
+                "ok": False,
+                "assertboard_version": "0.15.0",
+                "python": {"version": "3.12", "ok": True},
+                "assertion_kinds_count": float("nan"),
+                "llm": {"registered_count": float("inf"), "configured_vendors": []},
+                "cases": {"root_ok": True, "count": True, "invalid": [], "items": []},
+            }
+        )
+        self.assertIn("0 类", txt)
+        self.assertIn("已注册 0 家", txt)
+        self.assertIn("0 个案例", txt)
+
+        diag_bytes = doctor.run_doctor(check_eda=False, cases_root=_BytesPath())  # type: ignore[arg-type]
+        self.assertFalse(diag_bytes["cases"]["root_ok"])
+        self.assertFalse(diag_bytes["ok"])
+
+        diag_ws = doctor.run_doctor(check_eda=False, cases_root="   ")
+        self.assertFalse(diag_ws["cases"]["root_ok"])
+        self.assertFalse(diag_ws["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()

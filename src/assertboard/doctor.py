@@ -268,6 +268,9 @@ def run_doctor(
         cases_root = ""
     elif isinstance(cases_root, os.PathLike):
         cases_root = os.fspath(cases_root)
+        if not isinstance(cases_root, str):
+            root_type_invalid = True
+            cases_root = ""
     if cases_root is None:
         default_cases = Path(__file__).resolve().parents[2] / "cases"
         if default_cases.is_dir():
@@ -277,7 +280,7 @@ def run_doctor(
     if root_type_invalid:
         root_ok = False
         root_error = "指定的案例根目录必须是路径字符串"
-    elif explicit_root and (not cases_root or not Path(cases_root).is_dir()):
+    elif explicit_root and (not cases_root.strip() or not Path(cases_root).is_dir()):
         root_ok = False
         root_error = f"指定的案例根目录不存在或不是目录: {_safe_text(cases_root or '(空路径)')}"
     cases = _probe_cases(cases_root)
@@ -316,7 +319,12 @@ def run_doctor(
 
 def render_doctor_text(diag: dict[str, Any]) -> str:
     def _n(key_val: Any) -> int:
-        return int(key_val) if isinstance(key_val, (int, float)) else 0
+        if isinstance(key_val, bool) or not isinstance(key_val, (int, float)):
+            return 0
+        try:
+            return int(key_val) if math.isfinite(key_val) else 0
+        except (ValueError, OverflowError):
+            return 0
 
     lines: list[str] = []
     lines.append(f"AssertBoard Doctor · v{_safe_text(diag.get('assertboard_version', ''))}")

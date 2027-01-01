@@ -479,6 +479,16 @@ def _can_rs485_candidates(ctx: Any, nets: list[str], explicit: bool) -> list[dic
         if _norm_net(p) in norm_map and _norm_net(n) in norm_map:
             net_p, net_n = norm_map[_norm_net(p)], norm_map[_norm_net(n)]
             break
+    if not net_p:
+        for key in sorted(norm_map):
+            m_can = re.fullmatch(r"CAN([0-9]+)H", key)
+            if m_can and f"CAN{m_can.group(1)}L" in norm_map:
+                net_p, net_n = norm_map[key], norm_map[f"CAN{m_can.group(1)}L"]
+                break
+            m_485 = re.fullmatch(r"RS485([0-9]+)A", key)
+            if m_485 and f"RS485{m_485.group(1)}B" in norm_map:
+                net_p, net_n = norm_map[key], norm_map[f"RS485{m_485.group(1)}B"]
+                break
     if not net_p and not explicit:
         return []
     net_p = net_p or "CAN_H"

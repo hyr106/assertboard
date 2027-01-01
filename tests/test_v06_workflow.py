@@ -1276,6 +1276,22 @@ class TestTemplatesAndSuggest(unittest.TestCase):
         reset_cand = next(c for c in res["candidates"] if c["kind"] == "reset_rc_and_boot_strap")
         self.assertEqual(reset_cand["params"]["mcu"], "U1")
 
+    def test_can_rs485_candidates_infer_numbered_bus_pairs(self):
+        from types import SimpleNamespace
+
+        for pair in (("CAN1_H", "CAN1_L"), ("RS485_1_A", "RS485_1_B")):
+            with self.subTest(pair=pair):
+                nl = SimpleNamespace(
+                    components={},
+                    all_pins=lambda p=pair: [(None, SimpleNamespace(net=n)) for n in p],
+                )
+                ctx = SimpleNamespace(netlist=nl, case_name="bus", case_dir="")
+                res = suggest_for_context(ctx)
+                cand = next(c for c in res["candidates"] if c["kind"] == "can_rs485_termination_present")
+                self.assertTrue(cand["inferred"])
+                self.assertEqual(cand["params"]["net_p"], pair[0])
+                self.assertEqual(cand["params"]["net_n"], pair[1])
+
     def test_cli_suggest_rejects_blank_module_list(self):
         import contextlib
         import io
