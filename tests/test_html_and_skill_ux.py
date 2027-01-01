@@ -782,6 +782,85 @@ class HtmlAndSkillUxTest(unittest.TestCase):
             self.assertEqual(rc_cc, 2)
             self.assertIn("夹具文件不存在", buf.getvalue())
 
+    def test_render_pcb_svg_guards_invalid_track_layer_malformed_points_and_pin_coords(self):
+        from assertboard.assertion import Report, Result, Verdict, Violation
+        from assertboard.evidence.pcb import (
+            PcbArc,
+            PcbBoard,
+            PcbKeepout,
+            PcbPour,
+            PcbSilkMark,
+            PcbTrack,
+        )
+        from assertboard.html_report import _render_pcb_svg
+
+        board = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1, 2},
+            outline_points=[(0.0, 0.0), (1000.0,), (1000.0, 1000.0)],  # type: ignore[list-item]
+            keepouts=[
+                PcbKeepout(
+                    record_id="K1",
+                    name="K1",
+                    layer_id=1,
+                    prohibit_types={"TRACK"},
+                    polygons=[[(0.0, 0.0), None, (100.0, 100.0)]],  # type: ignore[list-item]
+                )
+            ],
+            pours=[
+                PcbPour(
+                    net="GND",
+                    layer_id=1,
+                    record_id="P1",
+                    polygons=[[(0.0, 0.0), (100.0,), (100.0, 100.0)]],  # type: ignore[list-item]
+                )
+            ],
+            silk_marks=[
+                PcbSilkMark(
+                    kind="poly",
+                    layer_id=3,
+                    x_mil=0.0,
+                    y_mil=0.0,
+                    points=[(0.0, 0.0), (50.0,)],  # type: ignore[list-item]
+                )
+            ],
+            tracks=[
+                PcbTrack(net="OK", layer_id=1, width_mil=8.0, x1=0.0, y1=0.0, x2=500.0, y2=500.0),
+                PcbTrack(net="BAD1", layer_id="bad", width_mil=8.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0),  # type: ignore[arg-type]
+                PcbTrack(net="BAD2", layer_id=None, width_mil=8.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0),  # type: ignore[arg-type]
+                PcbTrack(net="BAD3", layer_id=True, width_mil=8.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0),  # type: ignore[arg-type]
+                PcbTrack(net="BAD4", layer_id=0, width_mil=8.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0),
+            ],
+            arcs=[
+                PcbArc(net="BAD5", layer_id=True, width_mil=8.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0, angle_deg=90.0),  # type: ignore[arg-type]
+                PcbArc(net="BAD6", layer_id="x", width_mil=8.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0, angle_deg=90.0),  # type: ignore[arg-type]
+            ],
+        )
+        rep = Report(
+            case="test",
+            results=[
+                Result(
+                    assertion_id="A-1",
+                    kind="net_exists",
+                    description="test",
+                    verdict=Verdict.FAIL,
+                    violations=[
+                        Violation(designator="U1", pcb_x_mm=True, pcb_y_mm="1.0"),  # type: ignore[arg-type]
+                        Violation(designator="U2", pcb_x_mm=object(), pcb_y_mm="1.0"),  # type: ignore[arg-type]
+                        Violation(designator="U3", pcb_x_mm="1e309", pcb_y_mm="1e309"),
+                    ],
+                )
+            ],
+        )
+        svg, meta = _render_pcb_svg(board, rep)
+        self.assertTrue(meta["available"])
+        self.assertEqual([c["id"] for c in meta["layer_entries"]], [1, 2])
+        self.assertEqual(meta["defect_pins"], 0)
+        self.assertNotIn("BAD1", svg)
+        self.assertNotIn("BAD5", svg)
+        self.assertNotIn("inf", svg.lower())
+        self.assertNotIn("nan", svg.lower())
+
 
 if __name__ == "__main__":
     unittest.main()

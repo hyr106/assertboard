@@ -355,13 +355,36 @@ def _render_pcb_svg(
     def sy(y_mm: float) -> float:
         return max_y_mm - y_mm + pad_mm
 
+    def _svg_pts(seq: Any, min_len: int = 2) -> list[tuple[float, float]] | None:
+        if not isinstance(seq, (tuple, list)) or len(seq) < min_len:
+            return None
+        out: list[tuple[float, float]] = []
+        for pt in seq:
+            if not isinstance(pt, (tuple, list)) or len(pt) < 2 or not _finite_xy(pt[0], pt[1]):
+                return None
+            try:
+                px = sx(mil_to_mm(pt[0]))
+                py = sy(mil_to_mm(pt[1]))
+            except (TypeError, ValueError, OverflowError):
+                return None
+            if not _finite_xy(px, py):
+                return None
+            out.append((px, py))
+        return out
+
     stroke_scale = max(w_mm, h_mm) / 140.0
 
     # 统计实际存在的铜层与网络集合
     nets_set: set[str] = set()
     by_layer: dict[int, list[str]] = {}
     for t in board.tracks:
+        if type(t.layer_id) is not int or t.layer_id <= 0:
+            continue
         if not (_finite_xy(t.x1, t.y1) and _finite_xy(t.x2, t.y2)):
+            continue
+        x1_s, y1_s = sx(mil_to_mm(t.x1)), sy(mil_to_mm(t.y1))
+        x2_s, y2_s = sx(mil_to_mm(t.x2)), sy(mil_to_mm(t.y2))
+        if not (_finite_xy(x1_s, y1_s) and _finite_xy(x2_s, y2_s)):
             continue
         col = _layer_color(t.layer_id)
         raw_w = mil_to_mm(t.width_mil) if (_finite_num(t.width_mil) and t.width_mil > 0) else 0.12
@@ -372,12 +395,18 @@ def _render_pcb_svg(
         net_attr = f' data-net="{_esc(net_name)}"' if net_name else ""
         title = f"<title>Track net={_esc(net_name or '(无网络)')} L={t.layer_id} W={w:.2f}mm</title>"
         by_layer.setdefault(t.layer_id, []).append(
-            f'<line class="net-geom"{net_attr} x1="{sx(mil_to_mm(t.x1)):.3f}" y1="{sy(mil_to_mm(t.y1)):.3f}" '
-            f'x2="{sx(mil_to_mm(t.x2)):.3f}" y2="{sy(mil_to_mm(t.y2)):.3f}" '
+            f'<line class="net-geom"{net_attr} x1="{x1_s:.3f}" y1="{y1_s:.3f}" '
+            f'x2="{x2_s:.3f}" y2="{y2_s:.3f}" '
             f'stroke="{col}" stroke-width="{w:.3f}" stroke-linecap="round" opacity="0.76">{title}</line>'
         )
     for arc in board.arcs:
+        if type(arc.layer_id) is not int or arc.layer_id <= 0:
+            continue
         if not (_finite_xy(arc.x1, arc.y1) and _finite_xy(arc.x2, arc.y2)):
+            continue
+        x1_s, y1_s = sx(mil_to_mm(arc.x1)), sy(mil_to_mm(arc.y1))
+        x2_s, y2_s = sx(mil_to_mm(arc.x2)), sy(mil_to_mm(arc.y2))
+        if not (_finite_xy(x1_s, y1_s) and _finite_xy(x2_s, y2_s)):
             continue
         col = _layer_color(arc.layer_id)
         raw_w = mil_to_mm(arc.width_mil) if (_finite_num(arc.width_mil) and arc.width_mil > 0) else 0.12
@@ -388,8 +417,8 @@ def _render_pcb_svg(
         net_attr = f' data-net="{_esc(net_name)}"' if net_name else ""
         title = f"<title>Arc net={_esc(net_name or '(无网络)')} L={arc.layer_id} W={w:.2f}mm</title>"
         by_layer.setdefault(arc.layer_id, []).append(
-            f'<line class="net-geom"{net_attr} x1="{sx(mil_to_mm(arc.x1)):.3f}" y1="{sy(mil_to_mm(arc.y1)):.3f}" '
-            f'x2="{sx(mil_to_mm(arc.x2)):.3f}" y2="{sy(mil_to_mm(arc.y2)):.3f}" '
+            f'<line class="net-geom"{net_attr} x1="{x1_s:.3f}" y1="{y1_s:.3f}" '
+            f'x2="{x2_s:.3f}" y2="{y2_s:.3f}" '
             f'stroke="{col}" stroke-width="{w:.3f}" stroke-linecap="round" stroke-dasharray="0.6 0.25" opacity="0.86">{title}</line>'
         )
 
@@ -427,8 +456,9 @@ def _render_pcb_svg(
     parts.append(f'<rect class="pcb-canvas-bg" x="0" y="0" width="{vb_w:.3f}" height="{vb_h:.3f}" fill="url(#pcb-grid)"/>')
 
     # 板框多边形
-    if len(board.outline_points) >= 3 and all(_finite_xy(x, y) for x, y in board.outline_points):
-        pts = " ".join(f"{sx(mil_to_mm(x)):.3f},{sy(mil_to_mm(y)):.3f}" for x, y in board.outline_points)
+    outline_svg = _svg_pts(board.outline_points, min_len=3)
+    if outline_svg is not None:
+        pts = " ".join(f"{px:.3f},{py:.3f}" for px, py in outline_svg)
         parts.append(
             f'<polygon class="pcb-outline" points="{pts}" fill="rgba(15, 23, 42, 0.85)" '
             f'stroke="#38bdf8" stroke-width="{max(0.22, stroke_scale * 0.45):.3f}"/>'
@@ -444,8 +474,9 @@ def _render_pcb_svg(
         parts.append('<g class="layer-keepout">')
         for ko in board.keepouts:
             for poly in ko.polygons:
-                if len(poly) >= 3 and all(_finite_xy(x, y) for x, y in poly):
-                    pts = " ".join(f"{sx(mil_to_mm(x)):.3f},{sy(mil_to_mm(y)):.3f}" for x, y in poly)
+                poly_svg = _svg_pts(poly, min_len=3)
+                if poly_svg is not None:
+                    pts = " ".join(f"{px:.3f},{py:.3f}" for px, py in poly_svg)
                     parts.append(
                         f'<polygon points="{pts}" fill="rgba(245,158,11,0.14)" '
                         f'stroke="#f59e0b" stroke-dasharray="0.8 0.5" stroke-width="{max(0.16, stroke_scale * 0.3):.3f}">'
@@ -464,9 +495,10 @@ def _render_pcb_svg(
                 nets_set.add(net_name)
             net_attr = f' data-net="{_esc(net_name)}"' if net_name else ""
             for poly in pour.polygons:
-                if len(poly) < 3 or any(not _finite_xy(px, py) for px, py in poly):
+                poly_svg = _svg_pts(poly, min_len=3)
+                if poly_svg is None:
                     continue
-                pts = " ".join(f"{sx(mil_to_mm(px)):.3f},{sy(mil_to_mm(py)):.3f}" for px, py in poly)
+                pts = " ".join(f"{px:.3f},{py:.3f}" for px, py in poly_svg)
                 pour_items.append(
                     f'<polygon class="net-geom"{net_attr} points="{pts}" fill="{col}" fill-opacity="0.16" '
                     f'stroke="{col}" stroke-opacity="0.55" stroke-width="{max(0.12, stroke_scale * 0.22):.3f}">'
@@ -543,8 +575,9 @@ def _render_pcb_svg(
                 continue
             pts_seq = sm.points or ()
             if sm.kind in ("poly", "line", "arc") and len(pts_seq) >= 2:
-                if all(_finite_xy(px, py) for px, py in pts_seq):
-                    pts_s = " ".join(f"{sx(mil_to_mm(px)):.3f},{sy(mil_to_mm(py)):.3f}" for px, py in pts_seq)
+                pts_svg = _svg_pts(pts_seq, min_len=2)
+                if pts_svg is not None:
+                    pts_s = " ".join(f"{px:.3f},{py:.3f}" for px, py in pts_svg)
                     sw = max(0.10, mil_to_mm(sm.width_mil) if (sm.width_mil and _finite_xy(sm.width_mil, 0.0) and sm.width_mil > 0) else 0.14)
                     silk_items.append(
                         f'<polyline points="{pts_s}" fill="none" stroke="#e2e8f0" '
@@ -592,23 +625,28 @@ def _render_pcb_svg(
             x_mm: float | None = None
             y_mm: float | None = None
             if v.pcb_x_mm and v.pcb_y_mm:
-                try:
-                    x_mm = float(v.pcb_x_mm)
-                    y_mm = float(v.pcb_y_mm)
-                except ValueError:
+                if isinstance(v.pcb_x_mm, bool) or isinstance(v.pcb_y_mm, bool):
                     x_mm = y_mm = None
+                else:
+                    try:
+                        x_mm = float(v.pcb_x_mm)
+                        y_mm = float(v.pcb_y_mm)
+                    except (TypeError, ValueError, OverflowError):
+                        x_mm = y_mm = None
             if x_mm is None and v.designator and v.designator in board.components:
                 c = board.components[v.designator]
                 x_mm, y_mm = c.x_mm, c.y_mm
             if x_mm is None or y_mm is None or not _finite_xy(x_mm, y_mm):
+                continue
+            cx = sx(x_mm)
+            cy = sy(y_mm)
+            if not _finite_xy(cx, cy):
                 continue
             key = (r.assertion_id, f"{x_mm:.2f}", f"{y_mm:.2f}")
             if key in seen_pin_keys:
                 continue
             seen_pin_keys.add(key)
             pins_drawn += 1
-            cx = sx(x_mm)
-            cy = sy(y_mm)
             label = f"{r.assertion_id} {v.designator or v.net or ''}".strip()
             parts.append(
                 f'<g class="defect-pin" data-aid="{_esc(r.assertion_id)}" '
