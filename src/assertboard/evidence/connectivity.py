@@ -234,10 +234,17 @@ def sample_arc_segments(arc: PcbArc, *, max_step_deg: float = 10.0) -> list[tupl
         mx, my = arc.x1 + dx / 2.0, arc.y1 + dy / 2.0
         # 单位左法向量 (-dy/chord, dx/chord)：theta > 0 时圆心在左侧，theta < 0 时在右侧
         h = (chord / 2.0) / half_tan
+        if not math.isfinite(h):
+            return []
         cx = mx + (-dy / chord) * h
         cy = my + (dx / chord) * h
-        radius = math.hypot(arc.x1 - cx, arc.y1 - cy)
-        if not (math.isfinite(cx) and math.isfinite(cy) and math.isfinite(radius)):
+        if not (math.isfinite(cx) and math.isfinite(cy)):
+            return []
+        rx, ry = arc.x1 - cx, arc.y1 - cy
+        if not (math.isfinite(rx) and math.isfinite(ry)):
+            return []
+        radius = math.hypot(rx, ry)
+        if not math.isfinite(radius):
             return []
         a0 = math.atan2(arc.y1 - cy, arc.x1 - cx)
         for i in range(steps + 1):

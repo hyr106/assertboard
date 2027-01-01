@@ -1090,6 +1090,36 @@ class EvidenceHardeningTest(unittest.TestCase):
                 [[[-1e308, 0.0, "L", 1e308, 0.0, "L", 1e308, 10.0]]],
             )
 
+    def test_arc_crossings_and_sample_arc_segments_guard_nan_and_overflow(self):
+        import math
+
+        from assertboard.evidence import connectivity as conn
+        from assertboard.evidence import reference_plane as rp
+        from assertboard.evidence.pcb import PcbArc
+
+        with self.assertRaises(ValueError):
+            rp._arc_crossings((0.0, 0.0), (10.0, 0.0), math.nan, 10.0)
+        with self.assertRaises(ValueError):
+            rp._arc_crossings((-1e308, 0.0), (1e308, 0.0), 90.0, 1e308)
+        with self.assertRaises(ValueError):
+            rp._ring_boundary_primitives([-1e308, 0.0, "L", 1e308, 0.0])
+        with self.assertRaises(ValueError):
+            rp._ring_boundary_primitives([0.0, 0.0, "ARC", math.nan, 10.0, 0.0])
+
+        # Tiny DOT angle whose h=(chord/2)/tan(theta/2) overflows must return [] instead of NaN
+        arc = PcbArc(
+            net="SIG",
+            layer_id=1,
+            width_mil=6.0,
+            x1=0.0,
+            y1=0.0,
+            x2=1e300,
+            y2=0.0,
+            angle_deg=1e-10,
+            arc_type="DOT",
+        )
+        self.assertEqual(conn.sample_arc_segments(arc), [])
+
 
 if __name__ == "__main__":
     unittest.main()

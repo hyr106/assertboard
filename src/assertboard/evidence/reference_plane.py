@@ -79,16 +79,32 @@ def _circle_x_half_chord(radius: float, cy: float) -> float:
 
 
 def _arc_crossings(a: Point, b: Point, angle: float, length: float) -> list[float]:
+    if not math.isfinite(angle):
+        raise ValueError("覆铜圆弧的起止点或扫角无效")
     if abs(angle) < EPS:
         return _line_crossing(a, b, length)
-    if abs(angle) >= 360 or math.dist(a, b) <= EPS:
+    adx, ady = b[0] - a[0], b[1] - a[1]
+    if not (math.isfinite(adx) and math.isfinite(ady)):
+        raise ValueError("覆铜圆弧的起止点或扫角无效")
+    chord = math.hypot(adx, ady)
+    if abs(angle) >= 360 or not math.isfinite(chord) or chord <= EPS:
         raise ValueError("覆铜圆弧的起止点或扫角无效")
     sweep = math.radians(angle)
-    offset = 0.5 / math.tan(sweep / 2)
-    cx = (a[0] + b[0]) / 2 - (b[1] - a[1]) * offset
-    cy = (a[1] + b[1]) / 2 + (b[0] - a[0]) * offset
-    radius = math.hypot(a[0] - cx, a[1] - cy)
-    if not (math.isfinite(cx) and math.isfinite(cy) and math.isfinite(radius) and radius > 0):
+    tan_half = math.tan(sweep / 2)
+    if tan_half == 0.0 or not math.isfinite(tan_half):
+        raise ValueError("覆铜圆弧几何溢出或无效")
+    offset = 0.5 / tan_half
+    if not math.isfinite(offset):
+        raise ValueError("覆铜圆弧几何溢出或无效")
+    cx = a[0] / 2 + b[0] / 2 - ady * offset
+    cy = a[1] / 2 + b[1] / 2 + adx * offset
+    if not (math.isfinite(cx) and math.isfinite(cy)):
+        raise ValueError("覆铜圆弧几何溢出或无效")
+    rx, ry = a[0] - cx, a[1] - cy
+    if not (math.isfinite(rx) and math.isfinite(ry)):
+        raise ValueError("覆铜圆弧几何溢出或无效")
+    radius = math.hypot(rx, ry)
+    if not (math.isfinite(radius) and radius > 0):
         raise ValueError("覆铜圆弧几何溢出或无效")
     initial_angle = math.atan2(a[1] - cy, a[0] - cx)
     direction = math.copysign(1, angle)
@@ -556,17 +572,27 @@ def _ring_boundary_primitives(ring: list) -> list[tuple]:
         nxt = (_number(ring[index]) * scale, _number(ring[index + 1]) * scale)
         if not all(math.isfinite(v) for v in nxt):
             raise ValueError("覆铜轮廓端点坐标无效")
-        chord = math.hypot(nxt[0] - point[0], nxt[1] - point[1])
+        cdx_seg, cdy_seg = nxt[0] - point[0], nxt[1] - point[1]
+        if not (math.isfinite(cdx_seg) and math.isfinite(cdy_seg)):
+            raise ValueError("覆铜轮廓线段差值溢出")
+        chord = math.hypot(cdx_seg, cdy_seg)
+        if not math.isfinite(chord):
+            raise ValueError("覆铜轮廓线段长度溢出")
         if angle is None or abs(angle) < EPS:
             if chord > EPS:
                 prims.append(("L", point[0], point[1], nxt[0], nxt[1]))
         else:
-            if abs(angle) >= 360.0 or chord <= EPS:
+            if not math.isfinite(angle) or abs(angle) >= 360.0 or chord <= EPS:
                 raise ValueError("覆铜圆弧的起止点或扫角无效")
             sweep = math.radians(angle)
-            offset = 0.5 / math.tan(sweep / 2.0)
-            cx = point[0] / 2.0 + nxt[0] / 2.0 - (nxt[1] - point[1]) * offset
-            cy = point[1] / 2.0 + nxt[1] / 2.0 + (nxt[0] - point[0]) * offset
+            tan_half = math.tan(sweep / 2.0)
+            if tan_half == 0.0 or not math.isfinite(tan_half):
+                raise ValueError("覆铜圆弧半径无效")
+            offset = 0.5 / tan_half
+            if not math.isfinite(offset):
+                raise ValueError("覆铜圆弧半径无效")
+            cx = point[0] / 2.0 + nxt[0] / 2.0 - cdy_seg * offset
+            cy = point[1] / 2.0 + nxt[1] / 2.0 + cdx_seg * offset
             rx, ry = point[0] - cx, point[1] - cy
             if not (math.isfinite(cx) and math.isfinite(cy) and math.isfinite(rx) and math.isfinite(ry)):
                 raise ValueError("覆铜圆弧半径无效")
