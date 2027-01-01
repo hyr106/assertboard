@@ -4407,17 +4407,26 @@ def eval_pcb_via_track_clearance(a: Assertion, ctx: Context) -> Result:
     via_layers = load_via_layers(board)
     tracks_by_layer: dict[int, list[PcbTrack]] = {}
     for tr in board.tracks_of(track_net):
-        if layer_filter and tr.source_layer_known and tr.layer_id not in layer_filter:
+        if (
+            layer_filter
+            and tr.source_layer_known
+            and type(tr.layer_id) is int
+            and tr.layer_id > 0
+            and tr.layer_id in board.copper_layer_ids
+            and tr.layer_id not in layer_filter
+        ):
             continue
         vals = (tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil)
         if (
             not tr.source_layer_known
+            or type(tr.layer_id) is not int
+            or tr.layer_id <= 0
             or tr.layer_id not in board.copper_layer_ids
             or not tr.source_geometry_known
             or not _finite_nums(*vals)
             or tr.width_mil <= 0
         ):
-            uncertain.append(f"走线 {tr.record_id or '?'} 缺少有效铜层或几何")
+            uncertain.append(f"走线 {_safe_text(tr.record_id or '?')} 缺少有效铜层或几何")
             continue
         tracks_by_layer.setdefault(tr.layer_id, []).append(tr)
 
@@ -4427,16 +4436,27 @@ def eval_pcb_via_track_clearance(a: Assertion, ctx: Context) -> Result:
             break
         if rec.get("type") == "ARC" and rec.get("net") == track_net:
             lid = rec.get("layer_id")
-            if not layer_filter or type(lid) is not int or lid not in board.copper_layer_ids or lid in layer_filter:
-                uncertain.append(f"网络 {track_net} 在范围内含未建模弧线走线（{rec.get('id') or '?'}）")
+            if (
+                not layer_filter
+                or type(lid) is not int
+                or lid <= 0
+                or lid not in board.copper_layer_ids
+                or lid in layer_filter
+            ):
+                uncertain.append(f"网络 {track_net} 在范围内含未建模弧线走线（{_safe_text(rec.get('id') or '?')}）")
                 break
     for arc in board.arcs_of(track_net):
-        if layer_filter and getattr(arc, "source_layer_known", True) \
-                and arc.layer_id in board.copper_layer_ids \
-                and arc.layer_id not in layer_filter:
+        if (
+            layer_filter
+            and getattr(arc, "source_layer_known", True)
+            and type(arc.layer_id) is int
+            and arc.layer_id > 0
+            and arc.layer_id in board.copper_layer_ids
+            and arc.layer_id not in layer_filter
+        ):
             continue
         uncertain.append(
-            f"网络 {track_net} 在范围内含建模圆弧走线（{arc.record_id or '?'}），未纳入过孔净距测量"
+            f"网络 {track_net} 在范围内含建模圆弧走线（{_safe_text(arc.record_id or '?')}），未纳入过孔净距测量"
         )
         break
 
@@ -4583,17 +4603,28 @@ def _append_unmeasured_arc_notes(
             if rec.get("type") != "ARC" or rec.get("net") != net_name:
                 continue
             lid = rec.get("layer_id")
-            if layer_filter and type(lid) is int and lid in board.copper_layer_ids and lid not in layer_filter:
+            if (
+                layer_filter
+                and type(lid) is int
+                and lid > 0
+                and lid in board.copper_layer_ids
+                and lid not in layer_filter
+            ):
                 continue
-            uncertain.append(f"{net_name} 含未建模弧线走线（{rec.get('id') or '?'}），未纳入平行走线检查")
+            uncertain.append(f"{net_name} 含未建模弧线走线（{_safe_text(rec.get('id') or '?')}），未纳入平行走线检查")
             break
         for arc in board.arcs_of(net_name):
-            if layer_filter and getattr(arc, "source_layer_known", True) \
-                    and arc.layer_id in board.copper_layer_ids \
-                    and arc.layer_id not in layer_filter:
+            if (
+                layer_filter
+                and getattr(arc, "source_layer_known", True)
+                and type(arc.layer_id) is int
+                and arc.layer_id > 0
+                and arc.layer_id in board.copper_layer_ids
+                and arc.layer_id not in layer_filter
+            ):
                 continue
             uncertain.append(
-                f"{net_name} 含建模圆弧走线（{arc.record_id or '?'}），未纳入平行走线检查"
+                f"{net_name} 含建模圆弧走线（{_safe_text(arc.record_id or '?')}），未纳入平行走线检查"
             )
             break
 
@@ -4627,8 +4658,8 @@ def eval_pcb_parallel_crosstalk_3w(a: Assertion, ctx: Context) -> Result:
     def _collect_by_layer(net_name: str) -> dict[int, list[PcbTrack]]:
         by_l: dict[int, list[PcbTrack]] = {}
         for tr in board.tracks_of(net_name):
-            if not tr.source_layer_known:
-                uncertain.append(f"{net_name} 走线 {tr.record_id or '?'} 缺少有效铜层")
+            if not tr.source_layer_known or type(tr.layer_id) is not int or tr.layer_id <= 0:
+                uncertain.append(f"{net_name} 走线 {_safe_text(tr.record_id or '?')} 缺少有效铜层")
                 continue
             if layer_filter and tr.layer_id not in layer_filter:
                 continue
@@ -4738,8 +4769,8 @@ def eval_pcb_diff_pair_coupling_and_split(a: Assertion, ctx: Context) -> Result:
     def _collect(net_name: str) -> dict[int, list[PcbTrack]]:
         by_l: dict[int, list[PcbTrack]] = {}
         for tr in board.tracks_of(net_name):
-            if not tr.source_layer_known:
-                uncertain.append(f"{net_name} 走线 {tr.record_id or '?'} 缺少有效铜层")
+            if not tr.source_layer_known or type(tr.layer_id) is not int or tr.layer_id <= 0:
+                uncertain.append(f"{net_name} 走线 {_safe_text(tr.record_id or '?')} 缺少有效铜层")
                 continue
             if layer_filter and tr.layer_id not in layer_filter:
                 continue

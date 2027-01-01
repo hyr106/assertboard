@@ -2176,6 +2176,78 @@ class EvidenceHardeningTest(unittest.TestCase):
         )
         self.assertEqual(res_c.verdict, Verdict.UNVERIFIABLE)
 
+    def test_via_track_clearance_and_parallel_3w_reject_bool_layer_id(self):
+        from assertboard.assertion import Assertion, Verdict
+        from assertboard.evaluators import Context, evaluate
+        from assertboard.evidence.pcb import PcbArc, PcbBoard, PcbTrack, PcbVia
+
+        def _eval_board(board, assertion_dict):
+            ctx = Context(case_dir=".", netlist_path="", export_dir=".", pcb_path="mem.epcb2")
+            ctx._pcb = board
+            ctx._pcb_loaded = True
+            return evaluate(Assertion.from_dict(assertion_dict), ctx)
+
+        vt_ad = {
+            "id": "VT-BOOL",
+            "kind": "pcb_via_track_clearance",
+            "params": {"via_net": "V1", "track_net": "T1", "min_clearance_mm": 0.2, "layer_ids": [2]},
+        }
+        # Sub-case A: via + track on layer 2 (passing) + corrupt bool layer track -> UNVERIFIABLE
+        board_vt_tr = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1, 2},
+            vias=[PcbVia(net="V1", x_mil=0.0, y_mil=200.0, diameter_mil=20.0, hole_mil=10.0, record_id="VIA1")],
+            tracks=[
+                PcbTrack(net="T1", layer_id=2, width_mil=10.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0, record_id="TR2"),
+                PcbTrack(net="T1", layer_id=True, width_mil=10.0, x1=0.0, y1=50.0, x2=100.0, y2=50.0, record_id="TRB"),  # type: ignore[arg-type]
+            ],
+        )
+        self.assertEqual(_eval_board(board_vt_tr, vt_ad).verdict, Verdict.UNVERIFIABLE)
+
+        # Sub-case B: via + track on layer 2 (passing) + corrupt bool layer modeled arc -> UNVERIFIABLE
+        board_vt_arc = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1, 2},
+            vias=[PcbVia(net="V1", x_mil=0.0, y_mil=200.0, diameter_mil=20.0, hole_mil=10.0, record_id="VIA1")],
+            tracks=[
+                PcbTrack(net="T1", layer_id=2, width_mil=10.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0, record_id="TR2"),
+            ],
+            arcs=[
+                PcbArc(net="T1", layer_id=True, width_mil=10.0, x1=0.0, y1=50.0, x2=50.0, y2=100.0, angle_deg=90.0, record_id="ARB"),  # type: ignore[arg-type]
+            ],
+        )
+        self.assertEqual(_eval_board(board_vt_arc, vt_ad).verdict, Verdict.UNVERIFIABLE)
+
+        # Sub-case C: parallel 3W passing on layer 2 + corrupt bool layer track / modeled arc -> UNVERIFIABLE
+        p3w_ad = {
+            "id": "P3W-BOOL",
+            "kind": "pcb_parallel_crosstalk_3w",
+            "params": {"nets": ["A", "B"], "min_parallel_run_mm": 1.0, "layer_ids": [2]},
+        }
+        board_p3w_tr = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1, 2},
+            tracks=[
+                PcbTrack(net="A", layer_id=2, width_mil=10.0, x1=0.0, y1=0.0, x2=200.0, y2=0.0, record_id="TA"),
+                PcbTrack(net="B", layer_id=2, width_mil=10.0, x1=0.0, y1=100.0, x2=200.0, y2=100.0, record_id="TB"),
+                PcbTrack(net="A", layer_id=True, width_mil=10.0, x1=0.0, y1=10.0, x2=200.0, y2=10.0, record_id="TAB"),  # type: ignore[arg-type]
+            ],
+        )
+        self.assertEqual(_eval_board(board_p3w_tr, p3w_ad).verdict, Verdict.UNVERIFIABLE)
+
+        board_p3w_arc = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1, 2},
+            tracks=[
+                PcbTrack(net="A", layer_id=2, width_mil=10.0, x1=0.0, y1=0.0, x2=200.0, y2=0.0, record_id="TA"),
+                PcbTrack(net="B", layer_id=2, width_mil=10.0, x1=0.0, y1=100.0, x2=200.0, y2=100.0, record_id="TB"),
+            ],
+            arcs=[
+                PcbArc(net="A", layer_id=True, width_mil=10.0, x1=0.0, y1=10.0, x2=50.0, y2=60.0, angle_deg=90.0, record_id="AAB"),  # type: ignore[arg-type]
+            ],
+        )
+        self.assertEqual(_eval_board(board_p3w_arc, p3w_ad).verdict, Verdict.UNVERIFIABLE)
+
 
 if __name__ == "__main__":
     unittest.main()
