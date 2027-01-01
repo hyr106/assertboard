@@ -2248,6 +2248,57 @@ class EvidenceHardeningTest(unittest.TestCase):
         )
         self.assertEqual(_eval_board(board_p3w_arc, p3w_ad).verdict, Verdict.UNVERIFIABLE)
 
+    def test_copper_edge_clearance_and_net_length_reject_bool_and_bad_layer_id(self):
+        from assertboard.assertion import Assertion, Verdict
+        from assertboard.evaluators import Context, evaluate
+        from assertboard.evidence.pcb import PcbArc, PcbBoard, PcbPad, PcbTrack
+
+        def _eval_board(board, assertion_dict):
+            ctx = Context(case_dir=".", netlist_path="", export_dir=".", pcb_path="mem.epcb2")
+            ctx._pcb = board
+            ctx._pcb_loaded = True
+            return evaluate(Assertion.from_dict(assertion_dict), ctx)
+
+        outline = [(0.0, 0.0), (1000.0, 0.0), (1000.0, 1000.0), (0.0, 1000.0)]
+        edge_ad = {
+            "id": "EDGE-BOOL",
+            "kind": "pcb_copper_edge_clearance",
+            "params": {"min_clearance_mm": 0.2, "layer_ids": [2]},
+        }
+        good_tr = PcbTrack(net="SIG", layer_id=2, width_mil=10.0, x1=200.0, y1=200.0, x2=800.0, y2=200.0, record_id="TG")
+
+        for label, extra in (
+            ("pad", {"pads": [PcbPad(designator="U1", pin="1", net="SIG", x_mil=500.0, y_mil=500.0, width_mil=20.0, height_mil=20.0, layer_id=True)]}),  # type: ignore[arg-type]
+            ("track", {"tracks": [good_tr, PcbTrack(net="SIG", layer_id=True, width_mil=10.0, x1=300.0, y1=300.0, x2=700.0, y2=300.0, record_id="TB")]}),  # type: ignore[arg-type]
+            ("arc", {"arcs": [PcbArc(net="SIG", layer_id=True, width_mil=10.0, x1=300.0, y1=300.0, x2=400.0, y2=400.0, angle_deg=90.0, record_id="AB")]}),  # type: ignore[arg-type]
+        ):
+            with self.subTest(edge_item=label):
+                kwargs = {"path": "mem.epcb2", "copper_layer_ids": {1, 2}, "outline_points": outline, "tracks": [good_tr]}
+                kwargs.update(extra)
+                self.assertEqual(_eval_board(PcbBoard(**kwargs), edge_ad).verdict, Verdict.UNVERIFIABLE)
+
+        # Sub-case B: pcb_net_length_window rejects bad string layer_id (no TypeError in sorted) and bool True
+        len_ad = {"id": "LEN-BAD", "kind": "pcb_net_length_window", "params": {"net": "SIG", "range_mm": [1.0, 10.0]}}
+        board_str = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1},
+            tracks=[
+                PcbTrack(net="SIG", layer_id=1, width_mil=10.0, x1=0.0, y1=0.0, x2=200.0, y2=0.0, record_id="T1"),
+                PcbTrack(net="SIG", layer_id="bad", width_mil=10.0, x1=0.0, y1=50.0, x2=100.0, y2=50.0, record_id="T2"),  # type: ignore[arg-type]
+            ],
+        )
+        self.assertEqual(_eval_board(board_str, len_ad).verdict, Verdict.UNVERIFIABLE)
+
+        len_ad_l1 = {"id": "LEN-BOOL", "kind": "pcb_net_length_window", "params": {"net": "SIG", "range_mm": [1.0, 10.0], "layer_ids": [1]}}
+        board_bool = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1},
+            tracks=[
+                PcbTrack(net="SIG", layer_id=True, width_mil=10.0, x1=0.0, y1=0.0, x2=200.0, y2=0.0, record_id="TB"),  # type: ignore[arg-type]
+            ],
+        )
+        self.assertEqual(_eval_board(board_bool, len_ad_l1).verdict, Verdict.UNVERIFIABLE)
+
 
 if __name__ == "__main__":
     unittest.main()

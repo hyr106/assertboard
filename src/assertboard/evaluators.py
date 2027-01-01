@@ -3360,6 +3360,9 @@ def eval_pcb_copper_edge_clearance(a: Assertion, ctx: Context) -> Result:
             if not hole_ok:
                 uncertain.append(f"焊盘 {pad.designator}.{pad.pin} 钻孔尺寸无效，无法确定所在铜层")
                 continue
+            if type(pad.layer_id) is not int or pad.layer_id <= 0:
+                uncertain.append(f"焊盘 {pad.designator}.{pad.pin} 铜层 ID 无效（{_safe_param_repr(pad.layer_id)}）")
+                continue
             pad_is_multi = pad.layer_id == 12 or pad.hole_mil > 0
             if layer_filter and not pad_is_multi and pad.layer_id not in layer_filter:
                 continue
@@ -3444,19 +3447,31 @@ def eval_pcb_copper_edge_clearance(a: Assertion, ctx: Context) -> Result:
                 continue
             if nets_filter and rec.get("net") and rec.get("net") not in nets_filter:
                 continue
-            if layer_filter and rec.get("layer_id") not in (None, *layer_filter):
+            lid = rec.get("layer_id")
+            if layer_filter and type(lid) is int and lid > 0 and lid not in layer_filter:
                 continue
-            uncertain.append(f"范围内存在未建模弧线走线（{rec.get('id') or '?'}）")
+            uncertain.append(f"范围内存在未建模弧线走线（{_safe_text(rec.get('id') or '?')}）")
             break
         for arc in board.arcs:
             if nets_filter and arc.net not in nets_filter:
                 continue
-            if layer_filter and arc.source_layer_known and arc.layer_id not in layer_filter:
+            if (
+                layer_filter
+                and arc.source_layer_known
+                and type(arc.layer_id) is int
+                and arc.layer_id > 0
+                and arc.layer_id not in layer_filter
+            ):
                 continue
-            if not (arc.source_layer_known and arc.source_geometry_known and _finite_nums(
-                    arc.x1, arc.y1, arc.x2, arc.y2, arc.width_mil, arc.angle_deg
-                ) and arc.width_mil > 0):
-                uncertain.append(f"弧线 {arc.record_id or '?'} 缺少有效铜层或几何")
+            if not (
+                arc.source_layer_known
+                and type(arc.layer_id) is int
+                and arc.layer_id > 0
+                and arc.source_geometry_known
+                and _finite_nums(arc.x1, arc.y1, arc.x2, arc.y2, arc.width_mil, arc.angle_deg)
+                and arc.width_mil > 0
+            ):
+                uncertain.append(f"弧线 {_safe_text(arc.record_id or '?')} 缺少有效铜层或几何")
                 continue
             theta = math.radians(abs(arc.angle_deg))
             is_center = str(arc.arc_type).upper() == "CENT"
@@ -3495,43 +3510,57 @@ def eval_pcb_copper_edge_clearance(a: Assertion, ctx: Context) -> Result:
                 continue
             _record_clearance(
                 mil_to_mm(clr_mil),
-                f"弧线 {arc.record_id or '?'}",
+                f"弧线 {_safe_text(arc.record_id or '?')}",
                 arc.net,
                 mid_x,
                 mid_y,
-                f"弧线 {arc.record_id or '?'}（铜层 {arc.layer_id}，线宽 {mil_to_mm(arc.width_mil):.4g} mm）",
+                f"弧线 {_safe_text(arc.record_id or '?')}（铜层 {_safe_param_repr(arc.layer_id)}，线宽 {mil_to_mm(arc.width_mil):.4g} mm）",
             )
         for track in board.tracks:
             if nets_filter and track.net not in nets_filter:
                 continue
-            if layer_filter and track.source_layer_known and track.layer_id not in layer_filter:
+            if (
+                layer_filter
+                and track.source_layer_known
+                and type(track.layer_id) is int
+                and track.layer_id > 0
+                and track.layer_id not in layer_filter
+            ):
                 continue
-            if not (track.source_layer_known and track.source_geometry_known and _finite_nums(
-                    track.x1, track.y1, track.x2, track.y2, track.width_mil
-                ) and track.width_mil > 0):
-                uncertain.append(f"走线 {track.record_id or '?'} 缺少有效铜层或几何")
+            if not (
+                track.source_layer_known
+                and type(track.layer_id) is int
+                and track.layer_id > 0
+                and track.source_geometry_known
+                and _finite_nums(track.x1, track.y1, track.x2, track.y2, track.width_mil)
+                and track.width_mil > 0
+            ):
+                uncertain.append(f"走线 {_safe_text(track.record_id or '?')} 缺少有效铜层或几何")
                 continue
             edge_dists = [
                 segment_to_segment(track.x1, track.y1, track.x2, track.y2, e[0][0], e[0][1], e[1][0], e[1][1])
                 for e in edges
             ]
             if not all(math.isfinite(d) for d in edge_dists):
-                uncertain.append(f"走线 {track.record_id or '?'} 到板框距离无法计算")
+                uncertain.append(f"走线 {_safe_text(track.record_id or '?')} 到板框距离无法计算")
                 continue
             edge_dist_mil = min(edge_dists)
             mid_x, mid_y = track.x1 / 2.0 + track.x2 / 2.0, track.y1 / 2.0 + track.y2 / 2.0
+            if not _finite_nums(mid_x, mid_y):
+                uncertain.append(f"走线 {_safe_text(track.record_id or '?')} 中点坐标溢出，无法核对板边铜距")
+                continue
             inside = _point_in_polygon(mid_x, mid_y, poly) and _point_in_polygon(track.x1, track.y1, poly) and _point_in_polygon(track.x2, track.y2, poly)
             clr_mil = (edge_dist_mil - track.width_mil / 2.0) if inside else (-edge_dist_mil - track.width_mil / 2.0)
             if not math.isfinite(clr_mil):
-                uncertain.append(f"走线 {track.record_id or '?'} 到板框净距无法计算")
+                uncertain.append(f"走线 {_safe_text(track.record_id or '?')} 到板框净距无法计算")
                 continue
             _record_clearance(
                 mil_to_mm(clr_mil),
-                f"走线 {track.record_id or '?'}",
+                f"走线 {_safe_text(track.record_id or '?')}",
                 track.net,
                 mid_x,
                 mid_y,
-                f"走线 {track.record_id or '?'}（铜层 {track.layer_id}，线宽 {mil_to_mm(track.width_mil):.4g} mm"
+                f"走线 {_safe_text(track.record_id or '?')}（铜层 {_safe_param_repr(track.layer_id)}，线宽 {mil_to_mm(track.width_mil):.4g} mm"
                 + ("，部分已越出板框" if not inside else "")
                 + "）",
             )
@@ -3717,9 +3746,9 @@ def eval_pcb_net_length_window(a: Assertion, ctx: Context) -> Result:
         if rec.get("type") != "ARC" or rec.get("net") != net or rec.get("modeled_arc"):
             continue
         lid = rec.get("layer_id")
-        if layer_filter and type(lid) is int and lid in board.copper_layer_ids and lid not in layer_filter:
+        if layer_filter and type(lid) is int and lid > 0 and lid in board.copper_layer_ids and lid not in layer_filter:
             continue
-        uncertain.append(f"网络 {net} 在范围内含未建模弧线走线（{rec.get('id') or '?'}），总长未计入弧段")
+        uncertain.append(f"网络 {net} 在范围内含未建模弧线走线（{_safe_text(rec.get('id') or '?')}），总长未计入弧段")
         break
 
     total_mil = 0.0
@@ -3729,19 +3758,22 @@ def eval_pcb_net_length_window(a: Assertion, ctx: Context) -> Result:
     anchor_pt: tuple[float, float] | None = None
 
     for track in board.tracks_of(net):
+        if track.source_layer_known and (type(track.layer_id) is not int or track.layer_id <= 0):
+            uncertain.append(f"走线 {_safe_text(track.record_id or '?')} 缺少有效铜层")
+            continue
         if layer_filter:
             if not track.source_layer_known:
-                uncertain.append(f"走线 {track.record_id or '?'} 缺少有效铜层")
+                uncertain.append(f"走线 {_safe_text(track.record_id or '?')} 缺少有效铜层")
                 continue
             if track.layer_id not in layer_filter:
                 continue
         values = (track.x1, track.y1, track.x2, track.y2)
         if not track.source_geometry_known or not _finite_nums(*values):
-            uncertain.append(f"走线 {track.record_id or '?'} 缺少有效端点几何")
+            uncertain.append(f"走线 {_safe_text(track.record_id or '?')} 缺少有效端点几何")
             continue
         seg_mil = track.length_mil
         if not math.isfinite(seg_mil):
-            uncertain.append(f"走线 {track.record_id or '?'} 长度非有限数")
+            uncertain.append(f"走线 {_safe_text(track.record_id or '?')} 长度非有限数")
             continue
         new_total = total_mil + seg_mil
         if not math.isfinite(new_total):
@@ -3750,15 +3782,18 @@ def eval_pcb_net_length_window(a: Assertion, ctx: Context) -> Result:
             break
         total_mil = new_total
         checked += 1
-        if track.source_layer_known:
+        if track.source_layer_known and type(track.layer_id) is int and track.layer_id > 0:
             layers_seen.add(track.layer_id)
         if anchor_pt is None:
             anchor_pt = (track.x1 / 2.0 + track.x2 / 2.0, track.y1 / 2.0 + track.y2 / 2.0)
 
     for arc in board.arcs_of(net):
+        if arc.source_layer_known and (type(arc.layer_id) is not int or arc.layer_id <= 0):
+            uncertain.append(f"弧线 {_safe_text(arc.record_id or '?')} 缺少有效铜层")
+            continue
         if layer_filter:
             if not arc.source_layer_known:
-                uncertain.append(f"弧线 {arc.record_id or '?'} 缺少有效铜层")
+                uncertain.append(f"弧线 {_safe_text(arc.record_id or '?')} 缺少有效铜层")
                 continue
             if arc.layer_id not in layer_filter:
                 continue
@@ -3766,7 +3801,7 @@ def eval_pcb_net_length_window(a: Assertion, ctx: Context) -> Result:
         if not arc.source_geometry_known or not _finite_nums(
             seg_mil, arc.x1, arc.y1, arc.x2, arc.y2
         ):
-            uncertain.append(f"弧线 {arc.record_id or '?'} 缺少有效圆弧几何")
+            uncertain.append(f"弧线 {_safe_text(arc.record_id or '?')} 缺少有效圆弧几何")
             continue
         new_total = total_mil + seg_mil
         if not math.isfinite(new_total):
@@ -3776,7 +3811,7 @@ def eval_pcb_net_length_window(a: Assertion, ctx: Context) -> Result:
         total_mil = new_total
         checked += 1
         arc_checked += 1
-        if arc.source_layer_known:
+        if arc.source_layer_known and type(arc.layer_id) is int and arc.layer_id > 0:
             layers_seen.add(arc.layer_id)
         if anchor_pt is None:
             amid = arc.midpoint_mil
