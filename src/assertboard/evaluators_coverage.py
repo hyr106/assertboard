@@ -507,9 +507,19 @@ def eval_pcb_track_pad_clearance(a: Assertion, ctx: Context) -> Result:
         objects = [*tracks, *arcs]
         known_on_layer = [
             obj for obj in objects
-            if getattr(obj, "source_layer_known", True) and obj.layer_id in layer_filter
+            if (
+                getattr(obj, "source_layer_known", True)
+                and type(obj.layer_id) is int
+                and obj.layer_id > 0
+                and obj.layer_id in layer_filter
+            )
         ]
-        unknown_layer = any(not getattr(obj, "source_layer_known", True) for obj in objects)
+        unknown_layer = any(
+            not getattr(obj, "source_layer_known", True)
+            or type(obj.layer_id) is not int
+            or obj.layer_id <= 0
+            for obj in objects
+        )
         if not known_on_layer and not unknown_layer:
             return _unverifiable(
                 a, f"PCB 中没有位于指定层 {sorted(layer_filter)} 的匹配走线/圆弧"

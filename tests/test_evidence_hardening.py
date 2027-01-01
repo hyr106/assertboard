@@ -2343,6 +2343,64 @@ class EvidenceHardeningTest(unittest.TestCase):
         )
         self.assertEqual(res_b.verdict, Verdict.UNVERIFIABLE)
 
+    def test_reference_plane_gap_and_track_pad_clearance_reject_bool_layer_id(self):
+        from assertboard.assertion import Assertion, Verdict
+        from assertboard.evaluators import Context, evaluate
+        from assertboard.evidence.pcb import PcbBoard, PcbPad, PcbPour, PcbTrack
+
+        def _eval_board(board, assertion_dict):
+            ctx = Context(case_dir=".", netlist_path="", export_dir=".", pcb_path="mem.epcb2")
+            ctx._pcb = board
+            ctx._pcb_loaded = True
+            return evaluate(Assertion.from_dict(assertion_dict), ctx)
+
+        # POURED coordinates are in 0.1 mil -> cover (0..200, -50..50) mil
+        filled = [{"fill": True, "path": [[0.0, -5.0, "L", 20.0, -5.0, "L", 20.0, 5.0, "L", 0.0, 5.0]]}]
+
+        # Sub-case A1: pcb_reference_plane_gap track with bool True must NOT match signal_layer_id=1
+        board_rpg_tr = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1, 2},
+            pours=[PcbPour(net="GND", layer_id=2, record_id="P1", has_fill_record=True)],
+            filled_pours={"P1": filled},
+            tracks=[PcbTrack(net="SIG", layer_id=True, width_mil=5.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0, record_id="TB")],  # type: ignore[arg-type]
+        )
+        rpg_ad = {
+            "id": "RPG-BOOL-TR",
+            "kind": "pcb_reference_plane_gap",
+            "params": {"signal_net": "SIG", "reference_net": "GND", "signal_layer_id": 1, "reference_layer_id": 2, "max_gap_mm": 1.0},
+        }
+        self.assertEqual(_eval_board(board_rpg_tr, rpg_ad).verdict, Verdict.UNVERIFIABLE)
+
+        # Sub-case A2: pcb_reference_plane_gap pour with bool True must NOT satisfy reference_layer_id=1
+        board_rpg_pour = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1, 2},
+            pours=[PcbPour(net="GND", layer_id=True, record_id="P1", has_fill_record=True)],  # type: ignore[arg-type]
+            filled_pours={"P1": filled},
+            tracks=[PcbTrack(net="SIG", layer_id=2, width_mil=5.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0, record_id="T2")],
+        )
+        rpg_ad2 = {
+            "id": "RPG-BOOL-POUR",
+            "kind": "pcb_reference_plane_gap",
+            "params": {"signal_net": "SIG", "reference_net": "GND", "signal_layer_id": 2, "reference_layer_id": 1, "max_gap_mm": 1.0},
+        }
+        self.assertEqual(_eval_board(board_rpg_pour, rpg_ad2).verdict, Verdict.UNVERIFIABLE)
+
+        # Sub-case B: pcb_track_pad_clearance must NOT treat track layer_id=True as layer 1
+        board_tp = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1},
+            pads=[PcbPad(designator="U1", pin="1", net="A", x_mil=0.0, y_mil=200.0, width_mil=20.0, height_mil=20.0, layer_id=1)],
+            tracks=[PcbTrack(net="B", layer_id=True, width_mil=5.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0, record_id="TB")],  # type: ignore[arg-type]
+        )
+        tp_ad = {
+            "id": "TP-BOOL",
+            "kind": "pcb_track_pad_clearance",
+            "params": {"min_clearance_mm": 0.2, "layer_ids": [1]},
+        }
+        self.assertEqual(_eval_board(board_tp, tp_ad).verdict, Verdict.UNVERIFIABLE)
+
 
 if __name__ == "__main__":
     unittest.main()

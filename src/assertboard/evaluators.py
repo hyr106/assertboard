@@ -1972,8 +1972,11 @@ def eval_pcb_reference_plane_gap(a: Assertion, ctx: Context) -> Result:
     if reference_layer in board.plane_layer_ids:
         return _unverifiable(a, "负片内电层需要独立的参考铜几何证据")
 
-    parents = {p.record_id for p in board.pours if p.net == reference and p.layer_id == reference_layer
-               and p.has_fill_record}
+    parents = {
+        p.record_id for p in board.pours
+        if p.net == reference and type(p.layer_id) is int and p.layer_id == reference_layer
+        and p.has_fill_record
+    }
     fp_map = board.filled_pours if isinstance(board.filled_pours, dict) else {}
     if not parents or any(fp_map.get(parent) is None for parent in parents):
         return _unverifiable(a, f"缺少 {reference} 在铜层 {reference_layer} 的实际覆铜填充，请在 EDA 重铺铜并保存")
@@ -1986,8 +1989,12 @@ def eval_pcb_reference_plane_gap(a: Assertion, ctx: Context) -> Result:
     if not paths:
         return _unverifiable(a, f"缺少 {reference} 在铜层 {reference_layer} 的正铜填充（仅含热焊盘或非铺铜笔画）")
 
-    tracks = [t for t in board.tracks if t.net == signal and (not selected or t.record_id in selected)
-              and (not t.source_layer_known or t.layer_id == signal_layer)]
+    tracks = [
+        t for t in board.tracks
+        if t.net == signal
+        and (not selected or t.record_id in selected)
+        and (not t.source_layer_known or type(t.layer_id) is not int or t.layer_id <= 0 or t.layer_id == signal_layer)
+    ]
     ids = {t.record_id for t in tracks}
     if not tracks or selected - ids or len(ids) != len(tracks):
         return _unverifiable(a, f"铜层 {signal_layer} 的 {signal} 直线走线未找到、缺失或图元 ID 重复")
@@ -1995,7 +2002,12 @@ def eval_pcb_reference_plane_gap(a: Assertion, ctx: Context) -> Result:
     if not selected and any(
         not isinstance(record, dict) or (
             record.get("type") == "ARC" and record.get("net") == signal
-            and record.get("layer_id") in (signal_layer, None)
+            and (
+                record.get("layer_id") is None
+                or type(record.get("layer_id")) is not int
+                or record.get("layer_id") <= 0
+                or record.get("layer_id") == signal_layer
+            )
         )
         for record in board.unmodeled_copper
     ):
@@ -2004,8 +2016,13 @@ def eval_pcb_reference_plane_gap(a: Assertion, ctx: Context) -> Result:
     longest = 0.0
     measured: list[tuple[PcbTrack, list[tuple[float, float]]]] = []
     for track in tracks:
-        if not track.source_layer_known or not track.source_geometry_known:
-            uncertain.append(f"图元 {track.record_id} 缺少有效铜层或坐标")
+        if (
+            not track.source_layer_known
+            or type(track.layer_id) is not int
+            or track.layer_id <= 0
+            or not track.source_geometry_known
+        ):
+            uncertain.append(f"图元 {_safe_text(track.record_id)} 缺少有效铜层或坐标")
             continue
         try:
             gaps = reference_gaps(track, paths)
@@ -4142,8 +4159,14 @@ def eval_pcb_via_stub_max(a: Assertion, ctx: Context) -> Result:
     via_layers = load_via_layers(board)
     all_net_tracks = list(board.tracks_of(net))
     all_net_arcs = list(board.arcs_of(net))
-    net_tracks = [t for t in all_net_tracks if t.source_layer_known and t.source_geometry_known]
-    net_arcs = [ar for ar in all_net_arcs if ar.source_layer_known and ar.source_geometry_known]
+    net_tracks = [
+        t for t in all_net_tracks
+        if t.source_layer_known and type(t.layer_id) is int and t.layer_id > 0 and t.source_geometry_known
+    ]
+    net_arcs = [
+        ar for ar in all_net_arcs
+        if ar.source_layer_known and type(ar.layer_id) is int and ar.layer_id > 0 and ar.source_geometry_known
+    ]
     unknown_net_copper = (
         len(net_tracks) < len(all_net_tracks) or len(net_arcs) < len(all_net_arcs)
     )
