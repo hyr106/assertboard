@@ -174,7 +174,8 @@ class TestSilkDigestDesignatorFacts(unittest.TestCase):
         self.assertIn("origin=LEFT_BOTTOM", d)
         self.assertIn("位号缺失", d)  # 说明里明确不等同于位号缺失
 
-        meta = json.load(open(os.path.join(CASE_8L, "assertions.json"), encoding="utf-8"))
+        with open(os.path.join(CASE_8L, "assertions.json"), encoding="utf-8") as f:
+            meta = json.load(f)
         bd = build_blind_digest(CASE_8L, meta.get("project"))
         self.assertLess(len(bd), 120000)
         self.assertIn("text=J1", bd)

@@ -25,7 +25,8 @@ class TestRuntimeDigest(unittest.TestCase):
             ap = os.path.join(cdir, "assertions.json")
             if not os.path.isfile(ap):
                 continue
-            meta = json.load(open(ap, encoding="utf-8"))
+            with open(ap, encoding="utf-8") as f:
+                meta = json.load(f)
             proj = meta.get("project") if isinstance(meta.get("project"), dict) else {}
             if proj.get("external_project") or proj.get("runtime_only"):
                 continue
