@@ -1538,6 +1538,19 @@ class FindOneReadErrorTest(unittest.TestCase):
                     _find_one(td, "export", "-netlist.net")
 
 
+class BaselineDuplicateKeyGuardTest(unittest.TestCase):
+    def test_parse_findings_and_load_signatures_reject_duplicate_json_keys(self):
+        with self.assertRaisesRegex(BaselineParseError, "重复字段"):
+            parse_findings('{"findings":[{"issue":"a","issue":"b"}]}')
+
+        with tempfile.TemporaryDirectory() as td:
+            sig_path = os.path.join(td, "dup_sig.json")
+            with open(sig_path, "w", encoding="utf-8") as f:
+                f.write('{"case":"c1","injected":{},"injected":{},"known_real":{}}')
+            with self.assertRaisesRegex(BaselineError, "重复字段"):
+                load_signatures(sig_path)
+
+
 if __name__ == "__main__":
     unittest.main()
 

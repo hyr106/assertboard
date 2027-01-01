@@ -1618,6 +1618,15 @@ def _strip_fence(text: str) -> str:
     return "\n".join(body).strip()
 
 
+def _unique_json_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"JSON 存在重复字段: {_safe_str(k)!r}")
+        out[k] = v
+    return out
+
+
 def parse_findings(text: str) -> list[dict[str, str]]:
     """解析评审员输出。接受 ``{"findings": [...]}`` 或裸数组。"""
     if not isinstance(text, str) or not text.strip():
@@ -1628,7 +1637,7 @@ def parse_findings(text: str) -> list[dict[str, str]]:
     if not raw:
         raise BaselineParseError("评审员输出剥离 <think> 思维链后为空（疑似推理预算耗尽截断）")
     try:
-        data = json.loads(raw)
+        data = json.loads(raw, object_pairs_hook=_unique_json_fields)
     except (ValueError, RecursionError) as exc:
         # ValueError 同时覆盖 JSONDecodeError 与 Python 的整数位数上限；
         # RecursionError 覆盖病态深层嵌套，二者都必须转成可重试的解析失败。
@@ -1672,7 +1681,7 @@ def parse_findings(text: str) -> list[dict[str, str]]:
 def load_signatures(path: str) -> dict[str, Any]:
     try:
         with open(path, encoding="utf-8-sig") as f:
-            data = json.load(f)
+            data = json.load(f, object_pairs_hook=_unique_json_fields)
     except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise BaselineError(f"签名文件不可读: {path}: {exc}") from exc
     if not isinstance(data, dict):
