@@ -700,6 +700,57 @@ class TestSnapshotDesignators(unittest.TestCase):
             self.assertEqual(result.verdict, Verdict.UNVERIFIABLE)
             self.assertIn("封装不一致", _txt(result))
 
+    def _package_results(self, package, supplier, footprint):
+        comp = _comp("Q1", "C1")
+        comp.supplier_footprint = supplier
+        comp.footprint_name = footprint
+        _write_json(os.path.join(self.dir, "datasheet-snapshot.json"), _datasheet_snapshot({
+            "C1": {"package": package, "fields": {"vds_max": 30, "r_theta_ja": 50, "tj_max": 150}},
+        }))
+        ctx = _ctx([comp], self.dir)
+        return [evaluate(check, ctx) for check in self._checks("Q1")[2:]]
+
+    def test_package_conflict_cannot_be_masked_by_one_matching_field(self):
+        for package, supplier, footprint in (
+            ("0603", "0603", "R0805"),
+            ("0603", "0805", "R0603"),
+            ("SOT-23", "SOT-23", "SOT-223-3_L6.5-W3.4"),
+            ("SOT-23", "", "SOT-23-5_L2.9-W1.6"),
+            ("SOT-23-5", "SOT-23-5", "SOT-23-6_L2.9-W1.6"),
+            ("SOP-8", "SOP-8", "ESOP-8_L4.9-W3.9-P1.27"),
+            ("0603", "0603 / 0805", ""),
+        ):
+            for r in self._package_results(package, supplier, footprint):
+                with self.subTest(kind=r.kind, package=package, supplier=supplier, footprint=footprint):
+                    self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+                    self.assertIn("封装不一致", r.note)
+                    self.assertIn("Supplier Footprint", r.note)
+                    self.assertIn("FootprintName", r.note)
+                    self.assertIn(footprint, r.note)
+                    self.assertIn("封装", annotation_for(r.kind, r.note)[1])
+
+    def test_package_requires_recognizable_evidence_only_when_declared(self):
+        for supplier, footprint in (("", ""), ("SMD", "library_unknown"), ("", "project1234_0603abc")):
+            for r in self._package_results("0603", supplier, footprint):
+                with self.subTest(kind=r.kind, supplier=supplier, footprint=footprint):
+                    self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+                    self.assertEqual(annotation_for(r.kind, r.note)[0], "EVIDENCE_MISSING")
+        for r in self._package_results("", "", ""):
+            self.assertEqual(r.verdict, Verdict.PASS)
+
+    def test_package_aliases_and_explicit_pin_suffix_match(self):
+        for package, supplier, footprint in (
+            ("0603", "", "R0603"),
+            ("0603", "0603", "LED0603-R-RD"),
+            ("SO-8", "SOIC-8", "SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL"),
+            ("SOT-23-5", "SOT23-5", "SOT-23-5_L2.9-W1.6"),
+            ("SOT-223", "SOT-223", ""),
+            ("TSSOP-20", "TSSOP-20", "TSSOP-20_L6.5-W4.4"),
+        ):
+            for r in self._package_results(package, supplier, footprint):
+                with self.subTest(kind=r.kind, package=package, supplier=supplier, footprint=footprint):
+                    self.assertEqual(r.verdict, Verdict.PASS, r.note)
+
     def test_unannotated_target_does_not_hide_independent_violation(self):
         ctx = _ctx([_comp("Q?", "C1"), _comp("U1", "C3")], self.dir)
         for check in self._checks("Q?"):

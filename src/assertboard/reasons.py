@@ -62,6 +62,8 @@ def classify_unverifiable(kind: str, note: str = "", evidence: str = "") -> str:
         return "MODEL_DISAGREEMENT"
     if _unresolved_snapshot_device(k, text):
         return "EVIDENCE_MISSING"
+    if k in ("component_derating", "thermal_margin") and "网表封装核对未通过" in text:
+        return "EVIDENCE_MISSING"
     # 几何线索要先于泛化的「缺失/不可用」判断：例如「铺铜几何数据缺失」
     # 的根因是几何证据不完整，而不是普通导出文件缺失。
     if any(w in text for w in ("铺铜", "铜皮", "几何", "零尺寸", "孔径/坐标未知", "层信息未知")):
@@ -100,6 +102,8 @@ def extract_remediation(note: str, code: str) -> str:
 def annotation_for(kind: str, note: str = "", evidence: str = "") -> tuple[str, str]:
     """返回 (原因码, 补齐建议)。"""
     code = classify_unverifiable(kind, note, evidence)
+    if code == "EVIDENCE_MISSING" and "网表封装核对未通过" in _safe_text(note):
+        return code, "核对网表的供应商封装、实际封装名和手册 package，确认对应封装的额定值与热参数后复验"
     if code == "EVIDENCE_MISSING" and _unresolved_snapshot_device(
         _safe_text(kind).strip(), f"{_safe_text(note)} {_safe_text(evidence)}"
     ):

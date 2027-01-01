@@ -92,9 +92,25 @@ def _device_problem(designator: str, matches: list[Component]) -> str:
 
 
 _FP_PKG_RE = re.compile(
-    r"SOT-?\d+[A-Z]*|TO-?\d+[A-Z]*|SOIC-?\d+|SO-?\d+|QFN-?\d+|DFN-?\d+|SOP-?\d+|(?<!\d)\d{4,5}(?!\d)",
+    r"(?<![A-Z0-9])(?:"
+    r"(?P<body>(?:SOT|SOD|TO|SOIC|SO|QFN|DFN|SOP|ESOP|TSOP|TSSOP|MSOP|LQFP|QFP|BGA|LGA)[- ]?\d+[A-Z]*)"
+    r"(?:-(?P<pins>\d+))?|"
+    r"(?:LED|R|C|L|D|FB)?(?P<size>\d{4,5})"
+    r")(?![A-Z0-9]|-\d)",
     re.I,
 )
+
+
+def _package_tokens(text: str) -> set[str]:
+    """Keep package families and pin suffixes distinct from library decorations."""
+    if normalize_package_name(text) == "SO8":
+        return {"SO8"}
+    tokens = set()
+    for match in _FP_PKG_RE.finditer(text):
+        body = normalize_package_name(match["body"] or match["size"])
+        # SOT-23-5 must not collapse into either SOT-23 or SOT-235.
+        tokens.add(body + ("-" + match["pins"] if match["pins"] else ""))
+    return tokens
 
 
 def _snapshot_package_problem(comp: Component, snapshot: dict, lcsc: str) -> str:
@@ -106,21 +122,15 @@ def _snapshot_package_problem(comp: Component, snapshot: dict, lcsc: str) -> str
         return ""
     sf = str(getattr(comp, "supplier_footprint", "") or "").strip()
     fn = str(getattr(comp, "footprint_name", "") or "").strip()
-    found: set[str] = set()
-    for text in (sf, fn):
-        for m in _FP_PKG_RE.finditer(text):
-            tok_norm = normalize_package_name(m.group(0))
-            # 兼容 SOIC-8 / SO-8 同指 8 脚 SO 封装
-            found.add("SO8" if tok_norm in ("SO8", "SOIC8") else tok_norm)
-    target = normalize_package_name(snap_pkg)
-    if target in ("SO8", "SOIC8"):
-        target = "SO8"
-    if found and target not in found:
-        return (
-            f"快照 {lcsc} 参数对应封装 {snap_pkg}，但位号 {comp.designator} 网表封装为 "
-            f"{sf or fn}，封装不一致拒绝混用额定值"
-        )
-    return ""
+    target = _package_tokens(snap_pkg)
+    found = _package_tokens(sf) | _package_tokens(fn)
+    if len(target) == 1 and found == target:
+        return ""
+    problem = "封装不一致" if target and found else "封装证据缺失或无法识别"
+    return (
+        f"快照 {lcsc} 参数对应封装 {snap_pkg}，位号 {comp.designator} 的网表封装核对未通过"
+        f"（Supplier Footprint={sf or '空'}，FootprintName={fn or '空'}），{problem}，拒绝混用额定值"
+    )
 
 
 def _netlist_ready(a: Assertion, ctx: Context):
