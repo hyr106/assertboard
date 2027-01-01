@@ -1503,6 +1503,64 @@ def _finite(value: Any) -> bool:
         return False
 
 
+class _PdfSourceError(DatasheetError):
+    """区分来源错误，盲审仅展示类别，不回显输入内容。"""
+
+
+def _normalize_datasheet_part(lcsc: str, entry: Any) -> dict:
+    if not isinstance(entry, dict):
+        raise DatasheetError(f"parts[{lcsc}] 必须是对象")
+    fields = entry.get("fields")
+    if not isinstance(fields, dict) or not fields:
+        raise DatasheetError(f"parts[{lcsc}].fields 必须是非空对象（字段名 → 数值或 {{value, unit}}）")
+    norm_fields: dict[str, dict] = {}
+    for fname, fval in fields.items():
+        if not isinstance(fname, str) or not fname.strip():
+            raise DatasheetError(f"parts[{lcsc}].fields 的字段名必须是非空字符串")
+        field_key = fname.strip().lower()
+        if field_key in norm_fields:
+            raise DatasheetError(f"parts[{lcsc}].fields 存在归一后重复的字段: {fname!r}")
+        if _finite(fval):
+            norm_fields[field_key] = {"value": float(fval), "unit": ""}
+        elif isinstance(fval, dict) and _finite(fval.get("value")):
+            unit = fval.get("unit", "")
+            if not isinstance(unit, str):
+                raise DatasheetError(f"parts[{lcsc}].fields[{fname}].unit 必须是字符串")
+            line_txt = fval.get("line", "")
+            if line_txt is not None and not isinstance(line_txt, str):
+                raise DatasheetError(f"parts[{lcsc}].fields[{fname}].line 必须是字符串")
+            norm_fields[field_key] = {
+                "value": float(fval["value"]),
+                "unit": unit,
+                "line": (line_txt or "")[:300],
+            }
+        else:
+            raise DatasheetError(
+                f"parts[{lcsc}].fields[{fname}] 必须是有限数值或含有限 value 的对象"
+            )
+    pkg_val = entry.get("package", "")
+    if pkg_val is not None and not isinstance(pkg_val, str):
+        raise DatasheetError(f"parts[{lcsc}].package 必须是字符串")
+    mpn = entry.get("mpn")
+    if mpn is not None and not isinstance(mpn, str):
+        raise DatasheetError(f"parts[{lcsc}].mpn 必须是字符串")
+    pdf = entry.get("pdf")
+    digest = entry.get("pdf_sha256")
+    if pdf is not None and not isinstance(pdf, str):
+        raise _PdfSourceError(f"parts[{lcsc}].pdf 必须是字符串")
+    elif digest is not None and (
+        not isinstance(digest, str) or (digest and not re.fullmatch(r"[0-9A-Fa-f]{64}", digest.strip()))
+    ):
+        raise _PdfSourceError(f"parts[{lcsc}].pdf_sha256 必须是 64 位十六进制字符串或空串")
+    return {
+        "mpn": (mpn or "").strip(),
+        "pdf": pdf or "",
+        "pdf_sha256": (digest or "").strip().lower(),
+        "package": pkg_val or "",
+        "fields": norm_fields,
+    }
+
+
 def validate_datasheet_snapshot(data: Any, *, isolate_bad_sources: bool = False) -> dict:
     """校验 datasheet-snapshot.json：按立创编号归档手册字段值。"""
     if not isinstance(data, dict):
@@ -1524,64 +1582,17 @@ def validate_datasheet_snapshot(data: Any, *, isolate_bad_sources: bool = False)
         if upper in seen:
             raise DatasheetError(f"parts 存在大小写重复的编号: {seen[upper]} / {lcsc}")
         seen[upper] = lcsc
-        if not isinstance(entry, dict):
-            raise DatasheetError(f"parts[{lcsc}] 必须是对象")
-        fields = entry.get("fields")
-        if not isinstance(fields, dict) or not fields:
-            raise DatasheetError(f"parts[{lcsc}].fields 必须是非空对象（字段名 → 数值或 {{value, unit}}）")
-        norm_fields: dict[str, dict] = {}
-        for fname, fval in fields.items():
-            if not isinstance(fname, str) or not fname.strip():
-                raise DatasheetError(f"parts[{lcsc}].fields 的字段名必须是非空字符串")
-            field_key = fname.strip().lower()
-            if field_key in norm_fields:
-                raise DatasheetError(f"parts[{lcsc}].fields 存在归一后重复的字段: {fname!r}")
-            if _finite(fval):
-                norm_fields[field_key] = {"value": float(fval), "unit": ""}
-            elif isinstance(fval, dict) and _finite(fval.get("value")):
-                unit = fval.get("unit", "")
-                if not isinstance(unit, str):
-                    raise DatasheetError(f"parts[{lcsc}].fields[{fname}].unit 必须是字符串")
-                line_txt = fval.get("line", "")
-                if line_txt is not None and not isinstance(line_txt, str):
-                    raise DatasheetError(f"parts[{lcsc}].fields[{fname}].line 必须是字符串")
-                norm_fields[field_key] = {
-                    "value": float(fval["value"]),
-                    "unit": unit,
-                    "line": (line_txt or "")[:300],
-                }
-            else:
-                raise DatasheetError(
-                    f"parts[{lcsc}].fields[{fname}] 必须是有限数值或含有限 value 的对象"
-                )
-        pkg_val = entry.get("package", "")
-        if pkg_val is not None and not isinstance(pkg_val, str):
-            raise DatasheetError(f"parts[{lcsc}].package 必须是字符串")
-        mpn = entry.get("mpn")
-        if mpn is not None and not isinstance(mpn, str):
-            raise DatasheetError(f"parts[{lcsc}].mpn 必须是字符串")
-        pdf = entry.get("pdf")
-        digest = entry.get("pdf_sha256")
-        source_error = ""
-        if pdf is not None and not isinstance(pdf, str):
-            source_error = f"parts[{lcsc}].pdf 必须是字符串"
-        elif digest is not None and (
-            not isinstance(digest, str) or (digest and not re.fullmatch(r"[0-9A-Fa-f]{64}", digest.strip()))
-        ):
-            source_error = f"parts[{lcsc}].pdf_sha256 必须是 64 位十六进制字符串或空串"
-        if source_error:
+        try:
+            normalized[upper] = _normalize_datasheet_part(lcsc, entry)
+        except DatasheetError as exc:
             if not isolate_bad_sources:
-                raise DatasheetError(source_error)
-            # 仅供求值，移除不可用字段，避免一个料号遮蔽其他器件的已知违反。
-            normalized[upper] = {"source_error": source_error, "fields": {}}
-            continue
-        normalized[upper] = {
-            "mpn": (mpn or "").strip(),
-            "pdf": pdf or "",
-            "pdf_sha256": (digest or "").strip().lower(),
-            "package": pkg_val or "",
-            "fields": norm_fields,
-        }
+                raise
+            # 仅隔离单个编号内的错误。编号冲突和文档结构错误仍拒绝整份快照。
+            normalized[upper] = {
+                "source_error": str(exc),
+                "invalid_pdf": isinstance(exc, _PdfSourceError),
+                "fields": {},
+            }
     return {
         "schema": 1,
         "captured_at": str(data.get("captured_at") or ""),

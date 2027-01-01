@@ -132,7 +132,7 @@ def _snapshot_identity_problem(comp: Component, snapshot: dict, lcsc: str) -> st
     parts = snapshot.get("parts") if isinstance(snapshot, dict) else {}
     entry = parts.get(str(lcsc or "").strip().upper()) if isinstance(parts, dict) else None
     if entry and entry.get("source_error"):
-        return f"数据手册快照来源格式无效：{entry['source_error']}"
+        return f"数据手册快照记录格式无效：{entry['source_error']}"
     issue = _mpn_problem(comp, lcsc, entry or {})
     if issue:
         return issue

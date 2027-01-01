@@ -110,7 +110,8 @@ def render_offline_snapshots_facts(case_dir: str) -> tuple[str, bool, bool, bool
         else:
             for lcsc, entry in _fact_rows(snap["parts"], notes, "手册快照"):
                 if entry.get("source_error"):
-                    notes.append(f"- 立创编号 {lcsc} 的 PDF 来源格式无效，已省略该型号的额定值与热参数。")
+                    label = " PDF 来源" if entry.get("invalid_pdf") else "手册记录"
+                    notes.append(f"- 立创编号 {lcsc} 的{label}格式无效，已省略该型号的额定值与热参数。")
                     continue
                 datasheet_rows.append((lcsc, entry))
         if datasheet_rows:

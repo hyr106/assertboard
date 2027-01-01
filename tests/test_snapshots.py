@@ -917,6 +917,25 @@ class TestComponentDerating(unittest.TestCase):
 
         thermal = _a("thermal_margin", {"designator": "Q1", "power_w": 1, "ambient_c": 25})
         fields = {"vds_max": 30, "r_theta_ja": 50, "tj_max": 150}
+        from assertboard.evidence.snapshot_digest import render_offline_snapshots_facts
+
+        for bad in (None, {"fields": {}}, {"fields": {"vds_max": True}},
+                    {"fields": fields, "mpn": []}, {"fields": fields, "package": 42},
+                    {"fields": {"vds_max": 30, " VDS_MAX ": 1}}):
+            with self.subTest(bad=bad):
+                data = _datasheet_snapshot({"C1": bad, "C2": {"fields": {
+                    "r_theta_ja": 145, "tj_max": 150, "vds_max": 10}}})
+                _write_json(os.path.join(self.dir, "datasheet-snapshot.json"), data)
+                with self.assertRaises(ds.DatasheetError):
+                    ds.validate_datasheet_snapshot(data)
+                for assertion in (thermal, check):
+                    self.assertEqual(evaluate(assertion, ctx).verdict, Verdict.UNVERIFIABLE)
+                    other = evaluate(assertion, _ctx([_comp("Q1", "C2")], self.dir))
+                    self.assertEqual(other.verdict, Verdict.FAIL, _txt(other))
+                facts = render_offline_snapshots_facts(self.dir)[0]
+                self.assertIn("C1 的手册记录格式无效", facts)
+                self.assertIn("145.0", facts)
+
         for key, value in (("pdf_sha256", "a" * 63), ("pdf_sha256", "z" * 64),
                            ("pdf_sha256", False), ("pdf_sha256", 10**63), ("pdf", ["a.pdf"])):
             entry = {key: value, "fields": fields}
