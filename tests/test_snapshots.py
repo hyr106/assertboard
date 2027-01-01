@@ -2485,6 +2485,26 @@ class TestSpiceWrappedNodeAndSnapshotDigest(unittest.TestCase):
         self.assertIn("无法解析", text)
         self.assertIn("不可用", text)  # 不可读提示而非静默忽略后当作正常数据
 
+        from assertboard.crosscheck import build_blind_digest
+
+        broken = {"pdf_sha256": "FAIL-private", "fields": {"vds_max": 987654}}
+        valid = {"fields": {"r_theta_ja": 123.75, "tj_max": 150}}
+        for keep_good in (True, False):
+            parts = {"C901": broken}
+            if keep_good:
+                parts["C902"] = valid
+            _write_json(os.path.join(self.dir, "datasheet-snapshot.json"), _datasheet_snapshot(parts))
+            text, has_supply, has_ds, has_sp = render_offline_snapshots_facts(self.dir)
+            with self.subTest(keep_good=keep_good):
+                self.assertEqual(has_ds, keep_good)
+                self.assertTrue(has_supply and has_sp)
+                for digest in (text, build_blind_digest(self.dir, {})):
+                    self.assertIn("C901 的 PDF 来源格式无效", digest)
+                    self.assertNotIn("FAIL-private", digest)
+                    self.assertNotIn("987654", digest)
+                    self.assertEqual("123.75" in digest, keep_good)
+                    self.assertEqual("### 数据手册额定/热参数" in digest, keep_good)
+
 
 def sp_re_abs(text: str):
     import re

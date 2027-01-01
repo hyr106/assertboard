@@ -102,11 +102,18 @@ def render_offline_snapshots_facts(case_dir: str) -> tuple[str, bool, bool, bool
     if os.path.isfile(p_ds):
         from .datasheet import DatasheetError, default_unit_for_key, field_value_as, load_datasheet_snapshot
 
+        datasheet_rows = []
         try:
-            snap = load_datasheet_snapshot(p_ds)
+            snap = load_datasheet_snapshot(p_ds, isolate_bad_sources=True)
         except (DatasheetError, OSError) as exc:
             notes.append(f"- `{DEFAULT_DATASHEET_FILENAME}` 存在但无法解析（{type(exc).__name__}），额定值事实不可用。")
         else:
+            for lcsc, entry in _fact_rows(snap["parts"], notes, "手册快照"):
+                if entry.get("source_error"):
+                    notes.append(f"- 立创编号 {lcsc} 的 PDF 来源格式无效，已省略该型号的额定值与热参数。")
+                    continue
+                datasheet_rows.append((lcsc, entry))
+        if datasheet_rows:
             has_datasheet = True
             lines.append(f"### 数据手册额定/热参数（来自 `{DEFAULT_DATASHEET_FILENAME}`）")
             lines.append("")
@@ -114,7 +121,7 @@ def render_offline_snapshots_facts(case_dir: str) -> tuple[str, bool, bool, bool
                 "已知字段按规范单位列值，自定义字段保留归档单位。不可换算的值不能用于计算。原文供核对测试条件。"
             )
             lines.append("")
-            for lcsc, entry in _fact_rows(snap["parts"], notes, "手册快照"):
+            for lcsc, entry in datasheet_rows:
                 meta_bits = [f"立创编号 {lcsc}"]
                 if entry.get("mpn"):
                     meta_bits.append(f"型号 {_clean_fact_text(entry.get('mpn'), 60)}")
