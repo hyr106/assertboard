@@ -169,6 +169,8 @@ class HtmlAndSkillUxTest(unittest.TestCase):
             self.assertEqual(data["proposal_level_filter"], "mechanical")
             self.assertTrue(all(p["level"] == "mechanical" for p in data["proposals"]))
             self.assertGreater(data["proposal_count"], data["filtered_proposal_count"])
+            self.assertIn("unverified_after", data["regression"])
+            self.assertIn("missing_after", data["regression"])
 
             p_in = subprocess.run(
                 [sys.executable, str(REPAIR_PREVIEW), str(CASE_BREATH), "--md", str(CASE_BREATH / "bad.md")],
@@ -391,6 +393,35 @@ class HtmlAndSkillUxTest(unittest.TestCase):
                 rc = bench_mod.main()
             self.assertEqual(rc, 1)
             self.assertIn("重复字段", out.getvalue())
+
+    def test_repair_preview_fails_closed_and_keeps_blocking_lists(self):
+        import importlib.util
+        from unittest import mock
+
+        script = Path(__file__).resolve().parents[1] / "skill" / "assertboard" / "scripts" / "repair_preview.py"
+        spec = importlib.util.spec_from_file_location("ab_repair_preview_r41", script)
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        fake_study = {
+            "proposals": [],
+            "applied": ["A1"],
+            "regression": {
+                "unverified_after": ["A2"],
+                "missing_after": ["A3"],
+            },
+        }
+        with mock.patch.object(mod, "run_repair_study", return_value=fake_study):
+            res = mod.preview_repairs(Path(CASE_BREATH))
+        self.assertFalse(res["regression_ok"])
+        self.assertFalse(res["regression"]["passed"])
+        self.assertEqual(res["regression"]["unverified_after"], ["A2"])
+        self.assertEqual(res["regression"]["missing_after"], ["A3"])
+
+        with mock.patch.object(mod, "run_repair_study", return_value={"proposals": [], "regression": {"passed": "true"}}):
+            res2 = mod.preview_repairs(Path(CASE_BREATH))
+        self.assertFalse(res2["regression_ok"])
 
 
 if __name__ == "__main__":

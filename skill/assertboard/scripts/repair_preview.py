@@ -79,6 +79,8 @@ def preview_repairs(
                 "passed": False,
                 "fixed": [],
                 "still_violated": [],
+                "unverified_after": [],
+                "missing_after": [],
                 "new_violation": [],
                 "new_error": [],
                 "verdict_changed": [],
@@ -114,8 +116,8 @@ def preview_repairs(
                     }
                 )
 
-    regression = study.get("regression") or {}
-    regression_ok = bool(regression.get("passed", True))
+    regression = study.get("regression") if isinstance(study.get("regression"), dict) else {}
+    regression_ok = regression.get("passed") is True
     filtered_proposals = (
         proposals
         if level == "all"
@@ -137,6 +139,8 @@ def preview_repairs(
             "passed": regression_ok,
             "fixed": regression.get("fixed") or [],
             "still_violated": regression.get("still_violated") or [],
+            "unverified_after": regression.get("unverified_after") or [],
+            "missing_after": regression.get("missing_after") or [],
             "new_violation": regression.get("new_violation") or [],
             "new_error": regression.get("new_error") or [],
             "verdict_changed": regression.get("verdict_changed") or [],
