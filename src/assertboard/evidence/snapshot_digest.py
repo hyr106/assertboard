@@ -43,7 +43,7 @@ def render_offline_snapshots_facts(case_dir: str) -> tuple[str, bool, bool, bool
     has_supply = False
     p_supply = os.path.join(case_dir, DEFAULT_SUPPLY_FILENAME)
     if os.path.isfile(p_supply):
-        from .supply import SnapshotError, load_supply_snapshot
+        from .supply import SnapshotError, has_currency_conflict, load_supply_snapshot
 
         try:
             snap = load_supply_snapshot(p_supply)
@@ -51,12 +51,13 @@ def render_offline_snapshots_facts(case_dir: str) -> tuple[str, bool, bool, bool
             notes.append(f"- `{DEFAULT_SUPPLY_FILENAME}` 存在但无法解析（{type(exc).__name__}），库存/价格事实不可用。")
         else:
             has_supply = True
-            lines.append(f"### 供应库存与阶梯价格（来自 `{DEFAULT_SUPPLY_FILENAME}`，币种 {snap.get('currency') or '(未标注)'}）")
+            currency = (snap.get("currency") or "").strip().upper()
+            lines.append(f"### 供应库存与阶梯价格（来自 `{DEFAULT_SUPPLY_FILENAME}`，币种 {currency or '(未标注)'}）")
             lines.append("")
             captured = _clean_fact_text(snap.get("captured_at"), 80)
             if captured:
                 lines.append(f"- 快照采集时间：{captured}")
-            lines.append("- 单价单位与币种同快照标注；`stock` 为可采购库存件数，`moq` 为最小起订量。")
+            lines.append("- 预算核对需要快照声明币种，型号与价格档位不得混用币种。`stock` 为可采购库存件数，`moq` 为最小起订量。")
             lines.append("")
             lines.append("| 立创编号 | 型号 MPN | 库存 stock | 生命周期 | 当前单价 | MOQ | 阶梯价格（数量:单价） |")
             lines.append("|---|---|---|---|---|---|---|")
@@ -66,6 +67,8 @@ def render_offline_snapshots_facts(case_dir: str) -> tuple[str, bool, bool, bool
                 tier_s = ", ".join(
                     f"{t.get('qty')}:{t.get('unit_price')}" for t in tiers if isinstance(t, dict)
                 ) or "（无阶梯表，用当前单价）"
+                if has_currency_conflict(part, currency):
+                    tier_s += "（币种冲突或无效，不能合计）"
                 lines.append(
                     f"| {lcsc} | {_clean_fact_text(part.get('mpn'), 60) or '(未标注)'} | {part.get('stock')} | "
                     f"{part.get('lifecycle')} | {part.get('unit_price', '(无)')} | {part.get('moq', '(无)')} | {tier_s} |"

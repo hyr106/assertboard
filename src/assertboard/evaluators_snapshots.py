@@ -44,7 +44,7 @@ from .evidence.datasheet import (
 )
 from .evidence.netlist import Component
 from .evidence.spice import SpiceError, load_operating_point, lookup_signal
-from .evidence.supply import SnapshotError, load_supply_snapshot, part_lookup, unit_price_at
+from .evidence.supply import SnapshotError, has_currency_conflict, load_supply_snapshot, part_lookup, unit_price_at
 from .intent_params import snapshot_intent_error
 
 DEFAULT_SUPPLY_SNAPSHOT = "supply-snapshot.json"
@@ -200,6 +200,7 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
     ignore = {str(x) for x in (params.get("ignore_designators") or [])}
     allowed = {str(x).strip().lower() for x in params.get("allowed_lifecycle", ["active"])}
     max_total_cost = params.get("max_total_cost")
+    currency = (snapshot.get("currency") or "").strip().upper()
 
     by_lcsc: dict[str, list[str]] = {}
     missing_lcsc: list[str] = []
@@ -242,6 +243,7 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
 
     missing_in_snapshot: list[str] = []
     missing_price: list[str] = []
+    currency_conflicts: list[str] = []
     moq_adjustments: list[str] = []
     total_cost = 0.0
     for lcsc in sorted(by_lcsc):
@@ -290,6 +292,10 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
             )
         if max_total_cost is None:
             continue
+        # 手工快照也可能给型号或价格档位另标币种，不能把异币价格直接相加。
+        if has_currency_conflict(part, currency):
+            currency_conflicts.append(lcsc)
+            continue
         price = unit_price_at(part, need)
         if price is None:
             missing_price.append(lcsc)
@@ -301,15 +307,19 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
 
     cost_note = ""
     if max_total_cost is not None:
+        if not currency:
+            gaps.append("供应快照未声明预算币种 currency")
+        if currency_conflicts:
+            gaps.append("型号或阶梯价币种与快照不一致或无效: " + ", ".join(currency_conflicts))
         if not math.isfinite(total_cost):
             gaps.append("BOM 总成本计算溢出（非有限数），无法核算预算")
         elif gaps or missing_lcsc:
             # Unknown quantities can change the applicable price tier for a known part.
-            cost_note = "；位号、编号或型号证据不完整，无法确定 BOM 成本"
+            cost_note = "；采购证据不完整，无法确定 BOM 成本"
         else:
             partial = bool(missing_price or missing_in_snapshot)
             actual = ("至少 " if partial else "") + f"{total_cost:.2f}"
-            cost_note = f"；BOM 成本 {actual}"
+            cost_note = f"；BOM 成本 {actual} {currency}"
             if total_cost > float(max_total_cost) + 1e-9:
                 cost_note += f" > 上限 {_fmt(float(max_total_cost))}"
                 violations.append(

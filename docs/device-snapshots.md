@@ -71,6 +71,8 @@ python -m assertboard gate tmp/power-report.json --fail-on new-fail-or-unverifia
   例如用量 20 颗、MOQ 100 颗时，库存和成本均按 100 颗核算。MOQ 不是包装倍数，用量 102 颗时按 102 颗核算。
 - `lifecycle`：`active` / `nrnd` / `eol` / `obsolete` / `discontinued` / `unknown` 之一（大小写不敏感）；
   默认只允许 `["active"]`，可显式写 `allowed_lifecycle: ["active", "nrnd"]` 说明口径；
+- 预算按快照顶层 `currency` 计价。若币种缺失、为空，或所用型号、阶梯价格另标不同币种，
+  预算转人工确认，不自动换汇。已证实的缺货或停产仍会报告。币种比较忽略首尾空白和大小写。
 - 价格：`unit_price` 或 `price_tiers`。按采购量取「档位数量 ≤ 采购量」中最大的一档；
   采购量小于最小档位时按最小档位单价计价。未设 `max_total_cost` 时价格缺失不影响判定；
   设了预算且部分编号缺单价或未收录时，若位号和编号完整，已知小计是总额下限。下限超预算即 FAIL，否则需人工确认。计算溢出时保留已确认的缺货和停产违反。

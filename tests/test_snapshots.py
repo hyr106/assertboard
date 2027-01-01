@@ -376,6 +376,8 @@ class TestLcscSupplyStatus(unittest.TestCase):
         self.assertEqual([v.designator for v in r2.violations], ["U1"])
 
     def test_fail_when_bom_cost_exceeds_budget(self):
+        from assertboard.evidence.snapshot_digest import render_offline_snapshots_facts
+
         self._snapshot({"C1": {"stock": 999, "lifecycle": "active", "unit_price": 3.5}})
         ctx = _ctx([_comp("R1", "C1"), _comp("R2", "C1")], self.dir)
         r = evaluate(_a("lcsc_supply_status", {"boards": 2, "max_total_cost": 10}), ctx)
@@ -385,6 +387,29 @@ class TestLcscSupplyStatus(unittest.TestCase):
         # 预算足够时通过
         r_ok = evaluate(_a("lcsc_supply_status", {"boards": 2, "max_total_cost": 14}), ctx)
         self.assertEqual(r_ok.verdict, Verdict.PASS, r_ok.note)
+        for currency, part_currency, tier_currency in (
+            (None, "CNY", "CNY"), ("  ", "CNY", "CNY"), ("CNY", "USD", "CNY"),
+            ("CNY", "CNY", "USD"), ("CNY", "CNY", 123), (" cny ", "CNY", "cny"),
+        ):
+            with self.subTest(currency=currency, part=part_currency, tier=tier_currency):
+                part = {"stock": 4, "lifecycle": "active", "currency": part_currency,
+                        "price_tiers": [{"qty": 1, "unit_price": 3.5, "currency": tier_currency}]}
+                data = _supply_snapshot({"C1": part})
+                data["currency"] = currency
+                _write_json(os.path.join(self.dir, "supply-snapshot.json"), data)
+                facts = render_offline_snapshots_facts(self.dir)[0]
+                self.assertEqual("币种冲突或无效" in facts, tier_currency != "cny")
+                for limit in (10, 14):
+                    result = evaluate(_a("lcsc_supply_status", {"boards": 2, "max_total_cost": limit}), ctx)
+                    if tier_currency == "cny":
+                        self.assertEqual(result.verdict, Verdict.PASS if limit == 14 else Verdict.FAIL)
+                    else:
+                        self.assertEqual(result.verdict, Verdict.UNVERIFIABLE, _txt(result))
+                        self.assertIn("币种", _txt(result))
+                self.assertEqual(evaluate(_a("lcsc_supply_status", {"boards": 2}), ctx).verdict, Verdict.PASS)
+                short = evaluate(_a("lcsc_supply_status", {"boards": 3, "max_total_cost": 100}), ctx)
+                self.assertEqual(short.verdict, Verdict.FAIL)
+                self.assertEqual([v.designator for v in short.violations], ["R1,R2"])
 
     def test_fail_on_missing_lcsc_and_exempt_ignored_designators(self):
         self._snapshot({"C1": {"stock": 10, "lifecycle": "active", "unit_price": 1}})
