@@ -961,6 +961,59 @@ class HtmlAndSkillUxTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             json.loads('{"a": 1, "a": 2}', object_pairs_hook=upstream_mod._unique_json_fields)
 
+    def test_dry_run_definition_errors_cleans_tempfile_on_dump_error_and_respects_path_type(self):
+        import json
+        import pathlib
+        import tempfile
+        from unittest import mock
+        from assertboard import engine
+        from assertboard.llm import generate
+
+        created_paths: list[str] = []
+        orig_ntf = tempfile.NamedTemporaryFile
+
+        def _tracking_ntf(*args, **kwargs):
+            tf = orig_ntf(*args, **kwargs)
+            created_paths.append(tf.name)
+            return tf
+
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            case_dir = root / "case"
+            case_dir.mkdir()
+            # 1) Non-serializable object / NaN must not leak temp file
+            for bad_val in (object(), float("nan")):
+                with mock.patch("tempfile.NamedTemporaryFile", side_effect=_tracking_ntf):
+                    errs = generate._dry_run_definition_errors(
+                        {"project": {}, "assertions": [{"id": "A1", "bad": bad_val}]},
+                        str(case_dir),
+                    )
+                self.assertEqual(errs, [])
+            self.assertEqual(len(created_paths), 2)
+            for p in created_paths:
+                self.assertFalse(pathlib.Path(p).exists(), f"temp file leaked: {p}")
+
+            # 2) Relative project.netlist skips decoy directory and resolves real file in parent
+            (case_dir / "net.json").mkdir()
+            real_net = root / "net.json"
+            real_net.write_text("{}", encoding="utf-8")
+            seen_netlist: list[str] = []
+
+            def _fake_run_case(_case_dir: str, probe_path: str):
+                probe = json.loads(pathlib.Path(probe_path).read_text(encoding="utf-8"))
+                seen_netlist.append(probe["project"]["netlist"])
+                from assertboard.assertion import Report
+                return Report(case="test", results=[])
+
+            with mock.patch.object(engine, "run_case", side_effect=_fake_run_case):
+                errs2 = generate._dry_run_definition_errors(
+                    {"project": {"netlist": "net.json"}, "assertions": []},
+                    str(case_dir),
+                )
+            self.assertEqual(errs2, [])
+            self.assertEqual(len(seen_netlist), 1)
+            self.assertEqual(pathlib.Path(seen_netlist[0]).resolve(), real_net.resolve())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -836,8 +836,13 @@ def _dry_run_definition_errors(data: dict[str, Any], case_dir: str | None) -> li
             abs_case = os.path.abspath(case_dir)
             for pk, pv in raw_proj.items():
                 if isinstance(pv, str) and pv.strip() and not os.path.isabs(pv):
+                    match_path = (
+                        os.path.isdir
+                        if pk == "export_dir"
+                        else (os.path.isfile if pk in ("netlist", "pcb") else os.path.exists)
+                    )
                     cand = os.path.join(abs_case, pv)
-                    if os.path.exists(cand):
+                    if match_path(cand):
                         resolved_proj[pk] = os.path.abspath(cand)
                     else:
                         # 尝试相对仓库根（形如 cases/breath-led/export/...）
@@ -845,7 +850,7 @@ def _dry_run_definition_errors(data: dict[str, Any], case_dir: str | None) -> li
                         found = ""
                         for _ in range(5):
                             c2 = os.path.join(cur, pv)
-                            if os.path.exists(c2):
+                            if match_path(c2):
                                 found = os.path.abspath(c2)
                                 break
                             parent = os.path.dirname(cur)
@@ -857,8 +862,8 @@ def _dry_run_definition_errors(data: dict[str, Any], case_dir: str | None) -> li
                     resolved_proj[pk] = pv
             probe["project"] = resolved_proj
         with tempfile.NamedTemporaryFile("w", suffix=".json", encoding="utf-8", delete=False) as tf:
-            json.dump(probe, tf, ensure_ascii=False)
             tmp_path = tf.name
+            json.dump(probe, tf, ensure_ascii=False, allow_nan=False)
         report = run_case(case_dir, tmp_path)
         for r in report.results:
             if r.verdict != Verdict.ERROR:
