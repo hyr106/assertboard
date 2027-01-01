@@ -167,9 +167,14 @@ def _unique_json_fields(pairs: list[tuple[str, object]]) -> dict:
 
 def load_netlist(path: str) -> Netlist:
     """从文件加载 JLCEDA 网表；路径非法抛 ValueError，读取/解码/JSON 错误统一抛 ValueError 说明路径。"""
-    if not isinstance(path, (str, os.PathLike)) or not os.fspath(path).strip():
+    if not isinstance(path, (str, os.PathLike)):
         raise ValueError(f"网表路径必须是非空字符串或路径对象，实际为 {type(path).__name__}")
-    path_s = os.fspath(path)
+    try:
+        path_s = os.fspath(path)
+    except TypeError as exc:
+        raise ValueError(f"网表路径对象无效: {_text(exc)}") from exc
+    if not isinstance(path_s, str) or not path_s.strip():
+        raise ValueError(f"网表路径必须是非空文本路径，实际为 {type(path_s).__name__}")
     try:
         with open(path_s, encoding="utf-8-sig") as f:
             data = json.load(f, object_pairs_hook=_unique_json_fields)

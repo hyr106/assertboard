@@ -609,6 +609,42 @@ class PrCommentTest(unittest.TestCase):
             dup_path.write_text('{"release":{"decision":"NO_GO","decision":"GO"}}', encoding="utf-8")
             self.assertIsNone(mod._load_json(str(dup_path)))
 
+    def test_pr_comment_fails_closed_and_pr_request_rejects_duplicate_json_keys(self) -> None:
+        import importlib.util
+        import io
+        from unittest import mock
+
+        spec = importlib.util.spec_from_file_location("ab_github_action_r44", HELPER_PATH)
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        report = {"case": "demo", "summary": {"total": 1, "pass": 1}}
+        for bad_passed in ("false", "true", 1, None):
+            body = mod.build_pr_comment(report, {"case": "demo", "gate": {"passed": bad_passed}})
+            self.assertIn("⛔ 阻断", body)
+            self.assertIn("**BLOCK**", body)
+            self.assertNotIn("✅ 通过", body)
+
+        ok_body = mod.build_pr_comment(report, {"case": "demo", "gate": {"passed": True}})
+        self.assertIn("✅ 通过", ok_body)
+        self.assertIn("**PASS**", ok_body)
+
+        class _FakeResp(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        with mock.patch.object(
+            mod.urllib.request,
+            "urlopen",
+            return_value=_FakeResp(b'{"id":1,"id":2}'),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "JSON 无效"):
+                mod._pr_request("GET", "https://api.github.com/test", "tok")
+
 
 if __name__ == "__main__":
     unittest.main()

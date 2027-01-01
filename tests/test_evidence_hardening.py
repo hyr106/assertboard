@@ -393,6 +393,18 @@ class EvidenceHardeningTest(unittest.TestCase):
         self.assertTrue(res.needs_manual_check)
         self.assertIn("无法解析", res.uncertain)
 
+    def test_load_netlist_rejects_bytes_pathlike_and_blank(self):
+        from assertboard.evidence.netlist import load_netlist
+
+        class _BytesPath:
+            def __fspath__(self):
+                return b"netlist.json"
+
+        for bad in (_BytesPath(), "   ", b"netlist.json"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    load_netlist(bad)  # type: ignore[arg-type]
+
 
 if __name__ == "__main__":
     unittest.main()

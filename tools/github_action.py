@@ -150,7 +150,7 @@ def build_pr_comment(report: dict, gate: dict, run_url: str = "") -> str:
     rel = gate.get("release") if isinstance(gate.get("release"), dict) else {}
     if not rel and isinstance(report.get("release"), dict):
         rel = report["release"]
-    passed = bool(gate_obj.get("passed"))
+    passed = gate_obj.get("passed") is True
     case = _inline(gate.get("case") or report.get("case") or "", 60)
     decision = _inline(rel.get("decision") or "", 20)
     label = _inline(rel.get("label") or "", 30)
@@ -228,7 +228,14 @@ def _pr_request(method: str, url: str, token: str, payload: Optional[dict] = Non
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             raw = resp.read().decode("utf-8", errors="replace")
-            return json.loads(raw) if raw.strip() else None
+            if not raw.strip():
+                return None
+            try:
+                return json.loads(raw, object_pairs_hook=_unique_json_fields)
+            except (ValueError, RecursionError) as exc:
+                raise RuntimeError(
+                    "GitHub API %s 响应 JSON 无效: %s" % (method, _inline(str(exc), 160))
+                ) from None
     except urllib.error.HTTPError as exc:
         snippet = ""
         try:
@@ -260,6 +267,7 @@ def upsert_pr_comment(api_url: str, repo: str, number: int, token: str, body: st
             isinstance(item, dict)
             and PR_COMMENT_MARKER in (item.get("body") or "")
             and isinstance(item.get("id"), int)
+            and not isinstance(item.get("id"), bool)
         ):
             _pr_request(
                 "PATCH",
