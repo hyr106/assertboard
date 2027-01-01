@@ -916,6 +916,14 @@ def _tool_check_project_format(args: dict[str, Any]) -> tuple[str, bool]:
             return f"官方格式校验失败: {_safe_text(exc)}", True
         res = dict(res)
         res["mode"] = "cli"
+        can_review = bool(res.get("metadata_review_files"))
+        res["can_continue_handoff_for_review"] = can_review
+        res["note"] = (
+            "已检测到已记录的编辑器元数据错误；handoff 可继续在副本上执行电气取证与断言评估，"
+            "并注入 FORMAT-REVIEW 独立复核项（门禁为 needs_review 或 rejected）。"
+            if can_review
+            else "官方 lceda-pro format validate 校验结果；仅当 can_continue_handoff_for_review 为 true 时，handoff 会继续只读取证并附加 FORMAT-REVIEW。"
+        )
         return _json_dumps(res, ensure_ascii=False, indent=2), False
 
     folder = (target.parent if target.is_file() else target).resolve()

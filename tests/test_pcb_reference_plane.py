@@ -84,6 +84,26 @@ class TestPcbReferencePlane(unittest.TestCase):
         gaps = merge_connected_gaps([(t, [(0, t.length_mil)]) for t in tracks])
         self.assertEqual(sorted(g.length_mil for g in gaps), [20, 30, 100])
 
+    def test_extreme_coordinates_do_not_overflow_grid_or_dedup(self):
+        import math
+        from assertboard.evidence.reference_plane import merge_connected_gaps
+
+        far_ok = PcbTrack("USB_DP", 1, 6, 1e16, 0.0, 1e16, 10.0, record_id="far_ok")
+        huge = PcbTrack("USB_DP", 1, 6, 1e308, 0.0, 1e308, 20.0, record_id="huge")
+        nonfinite = PcbTrack("USB_DP", 1, 6, math.inf, 0.0, math.inf, 10.0, record_id="inf")
+        gaps = merge_connected_gaps([
+            (far_ok, [(0.0, 10.0)]),
+            (huge, [(0.0, 20.0)]),
+            (nonfinite, [(0.0, 10.0)]),
+            (self.trace, [(0.0, 1e308)]),
+        ])
+        self.assertTrue(gaps)
+        self.assertTrue(all(math.isfinite(g.length_mil) for g in gaps))
+        lengths = [g.length_mil for g in gaps]
+        self.assertIn(10.0, lengths)
+        self.assertIn(20.0, lengths)
+        self.assertIn(100.0, lengths)
+
     def test_filled_outline_passes_then_hole_fails_with_location(self):
         self.assertEqual(self.result().verdict, Verdict.PASS)
         self.board.filled_pours["pour"][0]["path"].append(CUTOUT)

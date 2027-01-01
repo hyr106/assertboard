@@ -55,6 +55,22 @@ class DiffSarifAndGateHtmlTest(unittest.TestCase):
         self.assertNotIn("<script>alert(1)</script>", evil_html)
         self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", evil_html)
 
+    def test_render_gate_html_displays_format_review_files(self):
+        payload = {
+            "case": "board-41148",
+            "generated_at": "2027-01-01T00:00:00",
+            "gate": {"passed": False, "policy": "any-fail", "rule": "无阻断失败项"},
+            "release": {"decision": "HOLD", "label": "暂缓", "reason": "格式元数据待复核"},
+            "format_review_id": "FORMAT-REVIEW-1",
+            "format_review_files": ["pcb/PCB1.epcb2", "<img src=x onerror=alert(1)>"],
+        }
+        html = render_gate_html(payload)
+        self.assertIn("FORMAT-REVIEW-1", html)
+        self.assertIn("pcb/PCB1.epcb2", html)
+        self.assertIn("格式元数据复核", html)
+        self.assertNotIn("<img src=x onerror=alert(1)>", html)
+        self.assertIn("&lt;img src=x onerror=alert(1)&gt;", html)
+
     def test_render_diff_html_severity_filter_csv_and_surrogates(self):
         xss = "<script>alert(2)</script>\ud800"
         old = {

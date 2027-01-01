@@ -16,7 +16,7 @@ from .engine import load_assertions, render_markdown, run_case
 from .diff import POLICIES, compare_reports, load_report, render_diff_markdown
 from .evidence.format_check import validate_project
 from .evidence.runtime import collect, project_manifest_sha256, save_archived
-from .html_report import render_html
+from .html_report import render_diff_html, render_html
 from .repair import build_proposals
 
 
@@ -369,6 +369,12 @@ def run_handoff(
                 diff = compare_reports(old_report, report.to_dict(), fail_on=fail_on)
                 _write_json(output / "diff.json", diff)
                 _write_text_atomic(output / "diff.md", render_diff_markdown(diff))
+                diff_html_meta: dict[str, str] = {}
+                try:
+                    _write_text_atomic(output / "diff.html", render_diff_html(diff))
+                    diff_html_meta["diff_html"] = "diff.html"
+                except Exception as exc:
+                    diff_html_meta["diff_html_error"] = f"{type(exc).__name__}: {_safe_str(exc)}"
                 try:
                     baseline_display = Path(os.path.relpath(baseline_path, output)).as_posix()
                 except ValueError:
@@ -386,6 +392,7 @@ def run_handoff(
                     "fixed_ids": [it["id"] for it in diff["buckets"].get("fixed", [])],
                     "diff_json": "diff.json",
                     "diff_md": "diff.md",
+                    **diff_html_meta,
                 }
             except (OSError, ValueError, KeyError, TypeError, RecursionError) as exc:
                 gate["incremental"] = {"available": False, "error": _safe_str(exc)}

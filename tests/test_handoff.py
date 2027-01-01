@@ -512,6 +512,7 @@ class TestHandoff(unittest.TestCase):
         self.assertEqual(inc2["new_fail_ids"], [])
         self.assertTrue((jobs / "rev-2" / "diff.json").is_file())
         self.assertTrue((jobs / "rev-2" / "diff.md").is_file())
+        self.assertTrue((jobs / "rev-2" / "diff.html").is_file())
 
         third = json.loads((jobs / "rev-3" / "gate.json").read_text(encoding="utf-8"))
         inc3 = third["incremental"]
@@ -523,6 +524,22 @@ class TestHandoff(unittest.TestCase):
         self.assertEqual([it["id"] for it in diff3["buckets"]["new_fail"]], ["T1"])
         self.assertEqual(diff3["old"]["case"], "board")
         self.assertEqual(diff3["new"]["case"], "board")
+
+    def test_incremental_handoff_writes_interactive_diff_html(self):
+        self._write([{"id": "T1", "kind": "net_exists", "source": "intent", "params": {"net": "GND"}}])
+        jobs = self.root / "jobs-html"
+        jobs.mkdir()
+        with patch("assertboard.handoff.collect", side_effect=self._capture_with_manifest_net):
+            for name, net in [("rev-1", "GND"), ("rev-2", "VCC")]:
+                revision = self.root / f"html-{name}"
+                self._write_revision(revision, net)
+                gate = run_handoff(revision, self.assertions, jobs / name)
+        inc = gate["incremental"]
+        self.assertTrue(inc["available"])
+        self.assertEqual(inc["diff_html"], "diff.html")
+        diff_html = (jobs / "rev-2" / "diff.html").read_text(encoding="utf-8")
+        self.assertIn('id="dsev-filter"', diff_html)
+        self.assertIn("exportDiffCsv", diff_html)
 
     def test_handoff_explicit_since_and_invalid_baseline(self):
         self._write([{"id": "T1", "kind": "net_exists", "source": "intent", "params": {"net": "GND"}}])

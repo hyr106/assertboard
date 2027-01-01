@@ -1122,6 +1122,22 @@ class TestV013McpTools(unittest.TestCase):
         self.assertEqual(json.loads(tool_text(r_cli))["mode"], "cli")
         vp.assert_called_once()
 
+    def test_check_project_format_cli_exposes_metadata_review_flag(self):
+        upstream = os.path.join(REPO, "cases", "upstream-rc-filter")
+        review_cli = {
+            "status": "needs_review",
+            "reason": "官方校验结果需复核：pcb/PCB1.epcb2",
+            "metadata_review_files": ["pcb/PCB1.epcb2"],
+            "files": [],
+        }
+        with patch("assertboard.evidence.format_check.validate_project", return_value=review_cli):
+            r_cli = call_tool("check_project_format", {"project_path": upstream, "use_cli": True})
+        self.assertFalse(r_cli["isError"], tool_text(r_cli))
+        data = json.loads(tool_text(r_cli))
+        self.assertEqual(data["mode"], "cli")
+        self.assertTrue(data["can_continue_handoff_for_review"])
+        self.assertIn("FORMAT-REVIEW", data["note"])
+
 
 if __name__ == "__main__":
     unittest.main()

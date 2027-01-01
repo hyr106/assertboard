@@ -1619,6 +1619,18 @@ def render_gate_html(
         if blocking
         else '<span class="sub">无</span>'
     )
+    raw_review_files = payload.get("format_review_files")
+    review_files = (
+        [_plain(p) for p in raw_review_files if _plain(p)]
+        if isinstance(raw_review_files, list)
+        else []
+    )
+    if review_files:
+        review_id_esc = _esc(payload.get("format_review_id") or "FORMAT-REVIEW")
+        review_files_html = " ".join(f"<code>{_esc(fp)}</code>" for fp in review_files)
+        format_review_html = f'<p class="sub">格式元数据复核（<code>{review_id_esc}</code>）：{review_files_html}</p>'
+    else:
+        format_review_html = ""
     rows_html: list[str] = []
     v_counts: dict[str, int] = {"FAIL": 0, "UNVERIFIABLE": 0, "ERROR": 0}
     if isinstance(report, dict) and isinstance(report.get("results"), list):
@@ -1674,6 +1686,7 @@ def render_gate_html(
     <h2>投板结论与阻断项</h2>
     <p class="sub">结论：<strong>{_esc(_plain(rel.get('label') or '') + ('（' + _plain(rel.get('decision') or '') + '）' if rel.get('decision') else ''))}</strong> — {_esc(rel.get('reason') or '')}</p>
     <p class="sub">阻断断言：{block_html}</p>
+    {format_review_html}
   </section>
   <section class="card">
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
