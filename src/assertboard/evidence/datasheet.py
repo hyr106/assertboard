@@ -38,6 +38,8 @@ import zlib
 from datetime import datetime
 from typing import Any
 
+from ._snapshot_json import supported_schema, unique_fields
+
 
 class DatasheetError(ValueError):
     """PDF 不可读、已加密或无法抽出文本（CLI 报错 / 求值器转 UNVERIFIABLE）。"""
@@ -1489,7 +1491,7 @@ def validate_datasheet_snapshot(data: Any) -> dict:
     """校验 datasheet-snapshot.json：按立创编号归档手册字段值。"""
     if not isinstance(data, dict):
         raise DatasheetError(f"快照顶层必须是 JSON 对象，实际为 {type(data).__name__}")
-    if data.get("schema") not in (None, 1):
+    if not supported_schema(data.get("schema")):
         raise DatasheetError(f"不支持的快照 schema={data.get('schema')!r}（仅支持 1）")
     for key in ("captured_at", "source"):
         if data.get(key) is not None and not isinstance(data[key], str):
@@ -1515,8 +1517,11 @@ def validate_datasheet_snapshot(data: Any) -> dict:
         for fname, fval in fields.items():
             if not isinstance(fname, str) or not fname.strip():
                 raise DatasheetError(f"parts[{lcsc}].fields 的字段名必须是非空字符串")
+            field_key = fname.strip().lower()
+            if field_key in norm_fields:
+                raise DatasheetError(f"parts[{lcsc}].fields 存在归一后重复的字段: {fname!r}")
             if _finite(fval):
-                norm_fields[fname.strip().lower()] = {"value": float(fval), "unit": ""}
+                norm_fields[field_key] = {"value": float(fval), "unit": ""}
             elif isinstance(fval, dict) and _finite(fval.get("value")):
                 unit = fval.get("unit", "")
                 if not isinstance(unit, str):
@@ -1524,7 +1529,7 @@ def validate_datasheet_snapshot(data: Any) -> dict:
                 line_txt = fval.get("line", "")
                 if line_txt is not None and not isinstance(line_txt, str):
                     raise DatasheetError(f"parts[{lcsc}].fields[{fname}].line 必须是字符串")
-                norm_fields[fname.strip().lower()] = {
+                norm_fields[field_key] = {
                     "value": float(fval["value"]),
                     "unit": unit,
                     "line": (line_txt or "")[:300],
@@ -1557,12 +1562,12 @@ def load_datasheet_snapshot(path: str) -> dict:
 
     try:
         with open(path, encoding="utf-8-sig") as f:
-            data = json.load(f)
+            data = json.load(f, object_pairs_hook=unique_fields)
     except FileNotFoundError:
         raise DatasheetError(f"快照文件不存在: {path}") from None
     except (OSError, UnicodeDecodeError) as exc:
         raise DatasheetError(f"快照文件不可读: {path}: {exc}") from None
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         raise DatasheetError(f"快照不是合法 JSON: {path}: {exc}") from None
     return validate_datasheet_snapshot(data)
 

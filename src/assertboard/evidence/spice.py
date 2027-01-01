@@ -31,6 +31,8 @@ import math
 import re
 from typing import Any
 
+from ._snapshot_json import supported_schema, unique_fields
+
 
 class SpiceError(ValueError):
     """SPICE 工作点快照不可读或格式无效（由求值器转成 UNVERIFIABLE）。"""
@@ -101,7 +103,7 @@ def validate_operating_point(data: Any) -> dict:
     """校验工作点 JSON 快照；合法返回归一化副本，非法抛 SpiceError。"""
     if not isinstance(data, dict):
         raise SpiceError(f"工作点快照顶层必须是 JSON 对象，实际为 {type(data).__name__}")
-    if data.get("schema") not in (None, 1):
+    if not supported_schema(data.get("schema")):
         raise SpiceError(f"不支持的快照 schema={data.get('schema')!r}（仅支持 1）")
     for key in ("simulator", "netlist", "captured_at", "source"):
         if data.get(key) is not None and not isinstance(data[key], str):
@@ -129,18 +131,16 @@ def parse_ngspice_text(text: str) -> dict:
     currents: dict[str, float] = {}
     mode = ""
     mode_rows = 0
-    saw_table = False
+    tables: set[str] = set()
     for raw_line in text.splitlines():
         line = raw_line.rstrip()
-        if _NODE_HEADER_RE.match(line):
-            mode = "node"
+        node_header = _NODE_HEADER_RE.match(line)
+        if node_header or _SOURCE_HEADER_RE.match(line):
+            mode = "node" if node_header else "current"
+            if mode in tables:
+                raise SpiceError(f"工作点表重复: {line.strip()}，请分别导出每个工作点")
+            tables.add(mode)
             mode_rows = 0
-            saw_table = True
-            continue
-        if _SOURCE_HEADER_RE.match(line):
-            mode = "current"
-            mode_rows = 0
-            saw_table = True
             continue
         if not line.strip():
             # 表头与分隔线之间/之后可能有一个空行，故仅在已读到数据行后遇空行才结束表；
@@ -165,12 +165,13 @@ def parse_ngspice_text(text: str) -> dict:
             raise SpiceError(f"无法解析数值: {line.strip()}") from None
         if not math.isfinite(value):
             raise SpiceError(f"非有限数值: {line.strip()}")
-        if mode == "node":
-            nodes.setdefault(_norm_node_name(name), value)
-        else:
-            currents.setdefault(name, value)
+        target = nodes if mode == "node" else currents
+        key = _norm_node_name(name) if mode == "node" else name
+        if key in target:
+            raise SpiceError(f"工作点表 {mode} 中信号重复: {name!r}")
+        target[key] = value
         mode_rows += 1
-    if not saw_table or (not nodes and not currents):
+    if not tables or (not nodes and not currents):
         raise SpiceError(
             "文本里没有可解析的 ngspice 工作点表（需要 'Node  Voltage' 或 'Source  Current' 表头）"
         )
@@ -197,7 +198,7 @@ def load_operating_point(path: str) -> dict:
     stripped = text.lstrip()
     if stripped.startswith("{"):
         try:
-            data = json.loads(text)
+            data = json.loads(text, object_pairs_hook=unique_fields)
         except (ValueError, RecursionError) as exc:
             raise SpiceError(f"快照不是合法 JSON: {path}: {exc}") from None
         return validate_operating_point(data)

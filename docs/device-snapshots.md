@@ -24,7 +24,16 @@ AssertBoard 的定位是**离线、零依赖、可复核**：同一份证据必�
   `UNVERIFIABLE` 并写明原因，绝不当作通过；
 - **能证明的违规即 FAIL**：库存不足、EOL、超降额、超温、超窗口都给到可比对的期望/实际值；
 - **快照畸形即 UNVERIFIABLE**，不抛异常；**参数非法即 ERROR**（`check_param_types` 同步校验）；
+- 供应、手册与工作点快照的 JSON 对象在任意层级出现重复键时，相关证据需复核。手册字段名忽略大小写和首尾空白后也必须唯一。例如同一器件同时写有 `vds_max` 和 ` VDS_MAX `，不能任选一个额定值判通过。版本号使用整数 `1`，兼容旧快照缺省版本。
+- 每份 ngspice 文本只核对一个工作点。同类表头重复或同一信号重复时，请按工作点拆分原始日志，保留各自的节点电压表和电源电流表，再分别验收。
 - 判定只读快照与网表，**不联网、不调用模型、不修改工程**。
+
+无人值守时，如果任何待复核项都应阻止投板，请在生成报告后对该份报告执行严格门禁。单独运行 `run` 时，只有待复核项且没有违反或错误，退出码仍为 0。例如同一份手册快照含两条相互冲突的额定电压，所有依赖该快照的检查都需要复核。下面第二条命令在遇到这种情况时返回 1。
+
+```bash
+python -m assertboard run cases/power-snapshot-min --json tmp/power-report.json
+python -m assertboard gate tmp/power-report.json --fail-on new-fail-or-unverifiable
+```
 
 ---
 

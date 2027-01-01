@@ -128,6 +128,15 @@ def _datasheet_snapshot(parts: dict) -> dict:
 
 
 class TestSupplySnapshotValidation(unittest.TestCase):
+    def test_snapshot_schema_does_not_accept_boolean_or_decimal_versions(self):
+        for schema in (True, 1.0):
+            with self.assertRaisesRegex(sup.SnapshotError, "schema"):
+                sup.validate_supply_snapshot({"schema": schema, "parts": {"C1": {"stock": 5, "lifecycle": "active"}}})
+            with self.assertRaisesRegex(ds.DatasheetError, "schema"):
+                ds.validate_datasheet_snapshot({"schema": schema, "parts": {"C1": {"fields": {"pd_max": 1}}}})
+            with self.assertRaisesRegex(sp.SpiceError, "schema"):
+                sp.validate_operating_point({"schema": schema, "nodes": {"vin": 5}})
+
     def test_valid_snapshot_and_price_tiers(self):
         snap = sup.validate_supply_snapshot(
             _supply_snapshot(
@@ -633,6 +642,23 @@ class TestComponentDerating(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_ambiguous_datasheet_cannot_replace_low_voltage_rating(self):
+        ctx = _ctx([_comp("Q1", "C1")], self.dir)
+        check = _a("component_derating", {
+            "checks": [{"designator": "Q1", "stress": "VDS", "applied": 20, "rated_key": "vds_max"}]
+        })
+        for fields in (
+            '"vds_max":10,"vds_max":30',
+            '"vds_max":10," VDS_MAX ":30',
+            '"vds_max":{"value":10,"value":30,"unit":"V"}',
+        ):
+            with self.subTest(fields=fields):
+                with open(os.path.join(self.dir, "datasheet-snapshot.json"), "w", encoding="utf-8-sig") as f:
+                    f.write('{"parts":{"C1":{"fields":{' + fields + '}}}}')
+                result = evaluate(check, ctx)
+                self.assertEqual(result.verdict, Verdict.UNVERIFIABLE)
+                self.assertIn("重复", _txt(result))
+
     def test_pass_and_fail_inline_ratings(self):
         ctx = _ctx([_comp("Q1", "C1")], self.dir)
         # 24 ≤ 30 × 0.8 = 24：边界值必须通过
@@ -910,6 +936,27 @@ class TestSpiceOperatingPoint(unittest.TestCase):
 
     def tearDown(self):
         self.tmp.cleanup()
+
+    def test_ambiguous_signals_cannot_hide_an_out_of_window_value(self):
+        ctx = _ctx([], self.dir)
+        check = _a("spice_operating_point", {"snapshot": "working-point.log", "checks": [
+            {"kind": "node", "name": "vout", "min": 3.2, "max": 3.4},
+            {"kind": "current", "name": "v1", "max": 0},
+        ]})
+        for raw in (
+            '{"nodes":{"vout":1,"vout":3.3},"currents":{"v1":-1}}',
+            '{"nodes":{"vout":3.3},"currents":{"v1":1,"v1":-1}}',
+            "Node Voltage\nvout 3.3\nV(vout) 1\nSource Current\nv1 -1",
+            "Node Voltage\nvout 3.3\nSource Current\nv1 -1\nv1 1",
+            "Node Voltage\nvout 3.3\n\nNode Voltage\nvin 5\nSource Current\nv1 -1",
+            "Node Voltage\nvout 3.3\nSource Current\nv1 -1\n\nSource Current\nv2 1",
+        ):
+            with self.subTest(raw=raw):
+                with open(os.path.join(self.dir, "working-point.log"), "w", encoding="utf-8") as f:
+                    f.write(raw)
+                result = evaluate(check, ctx)
+                self.assertEqual(result.verdict, Verdict.UNVERIFIABLE)
+                self.assertIn("重复", _txt(result))
 
     def test_parse_ngspice_text_and_json_loader(self):
         result = sp.parse_ngspice_text(NGSPICE_TEXT)

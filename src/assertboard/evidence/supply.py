@@ -38,6 +38,8 @@ import json
 import math
 from typing import Any
 
+from ._snapshot_json import supported_schema, unique_fields
+
 # 生命周期取值（统一小写比较）。eol / obsolete 表示停产或淘汰，nrnd 表示不推荐新设计。
 LIFECYCLE_VALUES = ("active", "nrnd", "eol", "obsolete", "discontinued", "unknown")
 
@@ -104,7 +106,7 @@ def validate_supply_snapshot(data: Any) -> dict:
     """校验快照结构；合法返回原对象（含归一化后的编号索引），非法抛 SnapshotError。"""
     if not isinstance(data, dict):
         raise SnapshotError(f"快照顶层必须是 JSON 对象，实际为 {type(data).__name__}")
-    if data.get("schema") not in (None, 1):
+    if not supported_schema(data.get("schema")):
         raise SnapshotError(f"不支持的快照 schema={data.get('schema')!r}（仅支持 1）")
     for key in ("captured_at", "source", "currency"):
         if data.get(key) is not None and not isinstance(data[key], str):
@@ -124,21 +126,11 @@ def validate_supply_snapshot(data: Any) -> dict:
     return data
 
 
-def _unique_fields(pairs: list[tuple[str, Any]]) -> dict:
-    """Reject duplicate keys before the JSON decoder can discard earlier evidence."""
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise SnapshotError(f"供应快照 JSON 字段重复: {key!r}")
-        result[key] = value
-    return result
-
-
 def load_supply_snapshot(path: str) -> dict:
     """读取并校验 supply-snapshot.json。"""
     try:
         with open(path, encoding="utf-8-sig") as f:
-            data = json.load(f, object_pairs_hook=_unique_fields)
+            data = json.load(f, object_pairs_hook=unique_fields)
     except FileNotFoundError:
         raise SnapshotError(f"快照文件不存在: {path}") from None
     except (OSError, UnicodeDecodeError) as exc:
