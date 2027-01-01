@@ -1493,7 +1493,13 @@ def parse_datasheet_fields(text: str, package: str | None = None) -> dict:
 # --------------------------------------------------------------------------
 
 def _finite(value: Any) -> bool:
-    return not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        # JSON 整数可能超出后续单位换算所能表示的浮点范围。
+        return False
 
 
 def validate_datasheet_snapshot(data: Any) -> dict:

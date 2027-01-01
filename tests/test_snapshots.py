@@ -694,6 +694,8 @@ class TestDatasheetExtraction(unittest.TestCase):
             ({"parts": {}}, "parts"),
             (_datasheet_snapshot({"C1": {"fields": {}}}), "fields"),
             (_datasheet_snapshot({"C1": {"fields": {"vds_max": "30"}}}), "有限数值"),
+            (_datasheet_snapshot({"C1": {"fields": {"vds_max": 10**400}}}), "有限数值"),
+            (_datasheet_snapshot({"C1": {"fields": {"vds_max": {"value": -(10**400)}}}}), "有限数值"),
             (_datasheet_snapshot({"C1": {"fields": {"vds_max": {"value": float("nan")}}}}), "有限数值"),
             (_datasheet_snapshot({"C1": {"fields": {"vds_max": {"value": 30, "unit": 5}}}}), "unit"),
             (_datasheet_snapshot({"c1": {"fields": {"a": 1}}, "C1": {"fields": {"a": 1}}}), "重复"),
@@ -865,6 +867,16 @@ class TestComponentDerating(unittest.TestCase):
                 result = evaluate(check, ctx)
                 self.assertEqual(result.verdict, Verdict.UNVERIFIABLE)
                 self.assertIn("重复", _txt(result))
+
+        _write_json(
+            os.path.join(self.dir, "datasheet-snapshot.json"),
+            _datasheet_snapshot({"C1": {"fields": {"vds_max": 10**400}}}),
+        )
+        for assertion in (check, _a("thermal_margin", {"designator": "Q1", "power_w": 1, "ambient_c": 25})):
+            with self.subTest(kind=assertion.kind):
+                result = evaluate(assertion, ctx)
+                self.assertEqual(result.verdict, Verdict.UNVERIFIABLE)
+                self.assertIn("有限数值", _txt(result))
 
     def test_pass_and_fail_inline_ratings(self):
         ctx = _ctx([_comp("Q1", "C1")], self.dir)
