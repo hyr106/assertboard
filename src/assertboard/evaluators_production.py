@@ -993,13 +993,20 @@ def eval_key_part_present(a: Assertion, ctx: Context) -> Result:
       parts: [{"designator": "U1", "mpn": "CH32V203C8T6",
                "lcsc": "C3001172", "footprint": "LQFP-48"}, ...]
     """
+    parts = a.params.get("parts")
+    if not isinstance(parts, list) or not parts:
+        return _error(a, "params.parts 必须为非空列表")
+    if any(
+        not isinstance(item, dict)
+        or not isinstance(item.get("designator"), str)
+        or not item["designator"].strip()
+        for item in parts
+    ):
+        return _error(a, "params.parts 每项必须为含非空字符串 designator 的对象")
+
     ev, prod, res = _production(a, ctx)
     if prod is None:
         return res
-
-    parts = a.params.get("parts") or []
-    if not parts:
-        return _error(a, "params.parts 为空")
 
     table = _sch_table(prod)
     if not table:
@@ -1073,11 +1080,24 @@ def eval_lcsc_coverage(a: Assertion, ctx: Context) -> Result:
       ignore_designators  豁免位号（如 ["U6"] 只放在 PCB 上的二维码）
       require_in_library  是否要求编号命中系统库，默认 false
     """
+    side = a.params.get("side", "schematic")
+    if not isinstance(side, str) or side not in ("schematic", "pcb"):
+        return _error(a, "params.side 必须为 'schematic' 或 'pcb'")
+    require_all = a.params.get("require_all", True)
+    require_lib = a.params.get("require_in_library", False)
+    if not isinstance(require_all, bool) or not isinstance(require_lib, bool):
+        return _error(a, "params.require_all / require_in_library 必须为布尔值")
+    raw_ignore = a.params.get("ignore_designators")
+    if raw_ignore is not None and (
+        not isinstance(raw_ignore, list) or any(not isinstance(x, str) for x in raw_ignore)
+    ):
+        return _error(a, "params.ignore_designators 必须为字符串列表")
+    ignore = set(raw_ignore or [])
+
     ev, prod, res = _production(a, ctx)
     if prod is None:
         return res
 
-    side = str(a.params.get("side", "schematic"))
     summary = _summary(prod, side)
     if not summary:
         return _unverifiable(a, f"生产数据里没有 {side} 侧网表摘要，无法判定")
@@ -1088,10 +1108,6 @@ def eval_lcsc_coverage(a: Assertion, ctx: Context) -> Result:
         return _unverifiable(a, f"{side} 侧网表器件数量为 0，没有可核对的器件，不判为通过")
     if comp_count < 0:
         return _unverifiable(a, f"{side} 侧网表器件数量为负数（{summary.get('components')!r}），证据无效，无法判定")
-
-    require_all = bool(a.params.get("require_all", True))
-    ignore = {str(x) for x in (a.params.get("ignore_designators") or [])}
-    require_lib = bool(a.params.get("require_in_library", False))
 
     raw_missing = summary.get("missingLcsc")
     if not isinstance(raw_missing, list) or any(not isinstance(d, str) for d in raw_missing):

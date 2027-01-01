@@ -2581,6 +2581,46 @@ class EvidenceHardeningTest(unittest.TestCase):
                 )
                 self.assertEqual(res.verdict, Verdict.ERROR)
 
+    def test_key_part_present_and_lcsc_coverage_reject_malformed_params(self):
+        from assertboard.assertion import Assertion, Verdict
+        from assertboard.evaluators import Context, evaluate
+        from assertboard.evidence.runtime import RuntimeEvidence
+
+        ev = RuntimeEvidence(
+            available=True,
+            source="archived",
+            cli_version="test",
+            production={
+                "sch": {
+                    "table": {"U1": {"mpn": "X"}},
+                    "summary": {"components": 1, "missingLcsc": [], "uniqueLcsc": ["C1"]},
+                }
+            },
+        )
+        ctx = Context(case_dir=".", netlist_path="", export_dir=".", runtime_evidence=ev)
+
+        for bad_parts in ("U1", [{"designator": ""}], ["U1"], []):
+            with self.subTest(kind="key_part_present", parts=bad_parts):
+                res = evaluate(
+                    Assertion.from_dict({"id": "KP-BAD", "kind": "key_part_present", "params": {"parts": bad_parts}}),
+                    ctx,
+                )
+                self.assertEqual(res.verdict, Verdict.ERROR)
+
+        for bad_params in (
+            {"side": "other"},
+            {"require_all": "false"},
+            {"require_in_library": "false"},
+            {"ignore_designators": "U6"},
+            {"ignore_designators": [123]},
+        ):
+            with self.subTest(kind="lcsc_coverage", params=bad_params):
+                res = evaluate(
+                    Assertion.from_dict({"id": "LC-BAD", "kind": "lcsc_coverage", "params": bad_params}),
+                    ctx,
+                )
+                self.assertEqual(res.verdict, Verdict.ERROR)
+
 
 if __name__ == "__main__":
     unittest.main()
