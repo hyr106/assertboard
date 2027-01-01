@@ -2659,6 +2659,27 @@ class EvidenceHardeningTest(unittest.TestCase):
                 )
                 self.assertEqual(res.verdict, Verdict.ERROR)
 
+    def test_evaluators_reject_string_false_bool_flags_and_str_nets(self):
+        from assertboard.assertion import Assertion, Verdict
+        from assertboard.evaluators import Context, evaluate
+
+        ctx = Context(case_dir=".", netlist_path="", export_dir=".")
+        cases = (
+            ("pin_floating", {"expected": [], "allow_extra": "false"}),
+            ("bom_footprint_match", {"allow_uncomparable": "false"}),
+            ("pcb_component_footprint", {"designator": "R1", "footprint": "0603", "require_library_match": "false"}),
+            ("topology_isolated", {"allow_same_net": "false"}),
+            ("pcb_net_routed", {"include_filled_pours": "false"}),
+            ("pcb_net_routed", {"nets": "GND"}),
+        )
+        for kind, params in cases:
+            with self.subTest(kind=kind, params=params):
+                res = evaluate(
+                    Assertion.from_dict({"id": "BOOL-BAD", "kind": kind, "params": params}),
+                    ctx,
+                )
+                self.assertEqual(res.verdict, Verdict.ERROR)
+
 
 if __name__ == "__main__":
     unittest.main()

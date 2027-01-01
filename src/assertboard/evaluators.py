@@ -525,7 +525,9 @@ def eval_pin_floating(a: Assertion, ctx: Context) -> Result:
     if not isinstance(raw_expected, list) or any(not isinstance(e, dict) for e in raw_expected):
         return _error(a, "params.expected 须为对象数组")
     expected = {(str(e.get("designator", "")), str(e.get("pin", ""))) for e in raw_expected}
-    allow_extra = bool(a.params.get("allow_extra", False))
+    allow_extra = a.params.get("allow_extra", False)
+    if not isinstance(allow_extra, bool):
+        return _error(a, "params.allow_extra 必须为布尔值")
 
     actual = {(d, p) for d, p, _ in ctx.netlist.floating_pins()}
     violations: list[Violation] = []
@@ -1190,14 +1192,17 @@ def eval_bom_footprint_match(a: Assertion, ctx: Context) -> Result:
       → 该器件「无法比较」；未显式放行且无 FAIL 时返回 UNVERIFIABLE
     - 无有效比对或指定器件未出现在网表中，且无 FAIL → UNVERIFIABLE
     """
+    only = a.params.get("designators")
+    if only is not None and (not isinstance(only, list) or any(not isinstance(d, str) for d in only)):
+        return _error(a, "params.designators 必须是字符串列表")
+    allow_uncomparable = a.params.get("allow_uncomparable", False)
+    if not isinstance(allow_uncomparable, bool):
+        return _error(a, "params.allow_uncomparable 必须为布尔值")
+
     bom = ctx.bom()
     if not bom:
         return _error(a, ctx.bom_error or "BOM 文件不存在或解析为空")
 
-    only = a.params.get("designators")
-    if only is not None and (not isinstance(only, list) or any(not isinstance(d, str) for d in only)):
-        return _error(a, "params.designators 必须是字符串列表")
-    allow_uncomparable = bool(a.params.get("allow_uncomparable", False))
     netlist_ids = ctx.netlist.designators()
     absent = sorted(set(only or []) - set(netlist_ids))
 
@@ -1355,6 +1360,10 @@ def eval_pcb_component_footprint(a: Assertion, ctx: Context) -> Result:
     - 一致 → PASS
     - 任一侧提取不出可比较 token（如连接器）→ UNVERIFIABLE，不伪装成 PASS
     """
+    require_lib = a.params.get("require_library_match", False)
+    if not isinstance(require_lib, bool):
+        return _error(a, "params.require_library_match 必须为布尔值")
+
     board, res = _need_pcb(a, ctx)
     if board is None:
         return res
@@ -1416,7 +1425,7 @@ def eval_pcb_component_footprint(a: Assertion, ctx: Context) -> Result:
             f"设计意图 {want!r} 与板上封装 {actual!r} 提取不出同类可比 token，不能判定为一致。{ev}",
         )
 
-    if bool(a.params.get("require_library_match", False)):
+    if require_lib:
         lib_sizes, lib_ics = _footprint_tokens(lib_fp)
         lib_diffs: list[str] = []
         if lib_sizes and act_sizes and lib_sizes != act_sizes:
@@ -1605,12 +1614,15 @@ def eval_topology_isolated(a: Assertion, ctx: Context) -> Result:
     params 同 topology_path；另支持：
       allow_same_net: false  (可选) 是否允许两端本就在同一网络
     """
+    allow_same = a.params.get("allow_same_net", False)
+    if not isinstance(allow_same, bool):
+        return _error(a, "params.allow_same_net 必须为布尔值")
+
     cfg, res = _topo_common(a, ctx)
     if cfg is None:
         return res
 
     topo = cfg["topo"]
-    allow_same = bool(a.params.get("allow_same_net", False))
 
     if cfg["from_net"] == cfg["to_net"]:
         if allow_same:
@@ -1886,16 +1898,24 @@ def eval_pcb_net_routed(a: Assertion, ctx: Context) -> Result:
     params:
       nets: ["GND", ...]  (可选，默认检查全部有焊盘的网络)
     """
+    use_pours = a.params.get("include_filled_pours", False)
+    if not isinstance(use_pours, bool):
+        return _error(a, "params.include_filled_pours 必须为布尔值")
+    raw_nets = a.params.get("nets")
+    if raw_nets is not None and (
+        not isinstance(raw_nets, list) or any(not isinstance(n, str) for n in raw_nets)
+    ):
+        return _error(a, "params.nets 必须为字符串列表")
+
     board, res = _need_pcb(a, ctx)
     if board is None:
         return res
 
-    use_pours = bool(a.params.get("include_filled_pours", False))
     if use_pours:
         conn = analyze_board(board, include_filled_pours=True)
     else:
         conn = ctx.connectivity()
-    nets = [str(n) for n in (a.params.get("nets") or [])] or sorted(conn.keys())
+    nets = list(raw_nets) if raw_nets else sorted(conn.keys())
 
     violations: list[Violation] = []
     uncertain_single: list[str] = []
