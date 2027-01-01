@@ -1258,6 +1258,24 @@ class TestTemplatesAndSuggest(unittest.TestCase):
         self.assertIn("charger", detect_modules(ctx(["VBAT", "GND"])))
         self.assertIn("charger", detect_modules(ctx(["BATTERY", "GND"])))
 
+    def test_detect_modules_matches_atmega_case_insensitively(self):
+        from types import SimpleNamespace
+
+        mcu = SimpleNamespace(
+            designator="U1",
+            value="ATmega328P",
+            device_name="ATmega328P-AU",
+            supplier_part="",
+            supplier_footprint="TQFP-32",
+            pins={},
+        )
+        nl = SimpleNamespace(components={"g1": mcu}, all_pins=lambda: [])
+        ctx = SimpleNamespace(netlist=nl, case_name="avr", case_dir="")
+        self.assertIn("mcu_min", detect_modules(ctx))
+        res = suggest_for_context(ctx, modules=["mcu_min"])
+        reset_cand = next(c for c in res["candidates"] if c["kind"] == "reset_rc_and_boot_strap")
+        self.assertEqual(reset_cand["params"]["mcu"], "U1")
+
     def test_cli_suggest_rejects_blank_module_list(self):
         import contextlib
         import io

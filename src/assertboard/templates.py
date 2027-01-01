@@ -26,6 +26,7 @@ MODULE_NAMES = {
 }
 
 MODULE_ORDER = ("mcu_min", "i2c", "usb_c", "power", "charger", "can_rs485")
+_MCU_RE = re.compile(r"STM32|CH32|ESP32|ATMEGA|MSP430|GD32|RP2040|NRF5|PIC1|LPC1|SAMD|STM8")
 
 
 def _norm_net(s: str) -> str:
@@ -157,7 +158,7 @@ def detect_modules(ctx: Any) -> list[str]:
     texts = [_component_text(c) for c in comps]
     found: list[str] = []
 
-    if any(re.search(r"STM32|CH32|ESP32|ATmega|MSP430|GD32|RP2040|NRF5|PIC1|LPC1|SAMD|STM8", t) for t in texts):
+    if any(_MCU_RE.search(t) for t in texts):
         found.append("mcu_min")
     if (
         _find_net(nets, ("SDA", "I2C_SDA", "I2C1_SDA"), contains=True)
@@ -193,7 +194,7 @@ def detect_modules(ctx: Any) -> list[str]:
 def _mcu_candidates(ctx: Any, nets: list[str], explicit: bool) -> list[dict[str, Any]]:
     comps = _components(ctx)
     mcu = next(
-        (c for c in comps if re.search(r"STM32|CH32|ESP32|ATmega|MSP430|GD32|RP2040|NRF5|PIC1|LPC1|SAMD|STM8", _component_text(c))),
+        (c for c in comps if _MCU_RE.search(_component_text(c))),
         None,
     )
     gnd = _gnd_net(nets)
