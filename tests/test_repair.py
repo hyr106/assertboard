@@ -645,6 +645,16 @@ class TestRepairWithCustomAssertions(unittest.TestCase):
             self.assertEqual(len(installed["assertions"]), 1)
             self.assertEqual(installed["assertions"][0]["id"], "B1-3")
 
+    def test_all_registered_kinds_have_explicit_repair_guidance(self):
+        from assertboard.evaluators import available_kinds
+        from assertboard.repair import MECHANICAL_FIELDS, _DESIGN_REASONS
+
+        handled = set(MECHANICAL_FIELDS) | set(_DESIGN_REASONS) | {"bom_footprint_match"}
+        missing = sorted(set(available_kinds()) - handled)
+        self.assertEqual(missing, [], f"repair.py 缺少专属修复指导的断言类型: {missing}")
+        empty = sorted(k for k, v in _DESIGN_REASONS.items() if not isinstance(v, str) or not v.strip())
+        self.assertEqual(empty, [], f"_DESIGN_REASONS 存在空说明: {empty}")
+
 
 if __name__ == "__main__":
     unittest.main()

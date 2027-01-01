@@ -131,13 +131,23 @@ def parse_intent_sections(intent_text: str) -> list[dict[str, Any]]:
     return sections
 
 
+def _unique_json_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """拒绝 JSON 重复键，防止同对象内后者静默覆盖前者。"""
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"JSON 存在重复字段: {_safe_str(key)!r}")
+        result[key] = value
+    return result
+
+
 def load_assertions(path: str) -> list[dict[str, Any]]:
     """加载并校验断言集；空集、重复/空 ID、非对象条目直接报错。"""
     if not isinstance(path, (str, os.PathLike)) or not str(path).strip():
         raise ValueError(f"断言集路径必须是非空字符串或路径对象，实际为 {type(path).__name__}")
     try:
         with open(path, encoding="utf-8-sig") as f:
-            data = json.load(f)
+            data = json.load(f, object_pairs_hook=_unique_json_fields)
     except FileNotFoundError:
         raise
     except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
@@ -162,9 +172,10 @@ def load_assertions(path: str) -> list[dict[str, Any]]:
         aid = item.get("id")
         if not isinstance(aid, str) or not aid.strip():
             raise ValueError(f"断言集 assertions[{idx}].id 不能为空")
-        if aid in seen:
+        norm_id = aid.strip()
+        if norm_id in seen:
             raise ValueError(f"断言集存在重复断言 ID: {aid}")
-        seen.add(aid)
+        seen.add(norm_id)
         out.append(item)
     return out
 

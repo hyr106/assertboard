@@ -56,6 +56,16 @@ def _try_str(value: object) -> str:
     return _safe_str(text).strip()
 
 
+def _unique_json_fields(pairs: list[tuple[str, object]]) -> dict:
+    """拒绝 JSON 重复键，防止同对象内后者静默覆盖前者。"""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"JSON 存在重复字段: {_safe_str(key)!r}")
+        result[key] = value
+    return result
+
+
 def load_assertions(path: str) -> tuple[dict, list[Assertion]]:
     """加载断言集文件。返回 (case 元信息, 断言列表)。
 
@@ -66,7 +76,7 @@ def load_assertions(path: str) -> tuple[dict, list[Assertion]]:
         raise ValueError(f"断言集路径必须是非空字符串或路径对象，实际为 {type(path).__name__}")
     try:
         with open(path, encoding="utf-8-sig") as f:
-            data = json.load(f)
+            data = json.load(f, object_pairs_hook=_unique_json_fields)
     except FileNotFoundError:
         raise
     except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
@@ -95,11 +105,12 @@ def load_assertions(path: str) -> tuple[dict, list[Assertion]]:
             item = Assertion.from_dict(raw)
         except (ValueError, TypeError, KeyError, AttributeError, OverflowError, RecursionError) as exc:
             raise ValueError(f"断言集 assertions[{idx}] 字段非法: {_safe_str(exc)}") from exc
-        if not item.id.strip():
+        norm_id = item.id.strip()
+        if not norm_id:
             raise ValueError(f"断言集 assertions[{idx}].id 不能为空")
-        if item.id in seen:
+        if norm_id in seen:
             raise ValueError(f"断言集存在重复断言 ID: {item.id}")
-        seen.add(item.id)
+        seen.add(norm_id)
         assertions.append(item)
     return meta, assertions
 

@@ -93,6 +93,28 @@ class DiffSarifAndGateHtmlTest(unittest.TestCase):
                 ],
             })
 
+    def test_assertion_loaders_reject_duplicate_json_keys_and_trimmed_id_dups(self):
+        import tempfile
+        from assertboard.engine import load_assertions as eng_load
+        from assertboard.intent_coverage import load_assertions as cov_load
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dup_key = Path(tmp) / "dup-key.json"
+            dup_key.write_text(
+                '{"assertions":[{"id":"A-1","kind":"net_exists","kind":"manual_confirm"}]}',
+                encoding="utf-8",
+            )
+            trim_id = Path(tmp) / "trim-id.json"
+            trim_id.write_text(
+                '{"assertions":[{"id":"A-1","kind":"manual_confirm"},{"id":" A-1 ","kind":"manual_confirm"}]}',
+                encoding="utf-8",
+            )
+            for loader in (eng_load, cov_load):
+                with self.assertRaisesRegex(ValueError, "重复字段"):
+                    loader(str(dup_key))
+                with self.assertRaisesRegex(ValueError, "重复断言 ID"):
+                    loader(str(trim_id))
+
     def test_render_diff_html_severity_filter_csv_and_surrogates(self):
         xss = "<script>alert(2)</script>\ud800"
         old = {
