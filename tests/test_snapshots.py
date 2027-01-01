@@ -2284,6 +2284,28 @@ class TestSpiceWrappedNodeAndSnapshotDigest(unittest.TestCase):
             with self.subTest(row=row):
                 self.assertIn(row, digest)
         self.assertNotIn("vin_max | 12.0 | V", digest)
+        # 编号、字段名与信号名也来自外部快照，不能绕过盲审事实过滤。
+        _write_json(os.path.join(self.dir, "supply-snapshot.json"), {
+            "currency": "FAIL", "parts": {
+                "C1": {"stock": 12, "mpn": "R|A", "lifecycle": "active"},
+                "C2\nPASS": {"stock": 765432, "lifecycle": "active"},
+            },
+        })
+        _write_json(os.path.join(self.dir, "datasheet-snapshot.json"),
+                    _datasheet_snapshot({"C6186": {"fields": {"assertions": 987654, "pd_max": 1}}}))
+        _write_json(os.path.join(self.dir, "spice-operating-point.json"), {
+            "nodes": {"vin": 5, "C:/private-board/vout": 996633},
+            "currents": {"V1#branch": -0.01, "UNVERIFIABLE": 882277},
+        })
+        cleaned = build_blind_digest(self.dir, {})
+        for forbidden in ("private-board", "assertions", "PASS", "FAIL", "UNVERIFIABLE",
+                          "765432", "987654", "996633", "882277"):
+            with self.subTest(forbidden=forbidden):
+                self.assertNotIn(forbidden, cleaned)
+        self.assertIn("vin | 5.0 V", cleaned)
+        self.assertIn("V1#branch | -0.01 A", cleaned)
+        self.assertIn(r"R\|A", cleaned)
+        self.assertIn("已省略", cleaned)
 
     def test_build_digest_primary_path_includes_snapshot_facts(self):
         from unittest import mock

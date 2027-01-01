@@ -16,14 +16,28 @@ DEFAULT_DATASHEET_FILENAME = "datasheet-snapshot.json"
 DEFAULT_SPICE_FILENAME = "spice-operating-point.json"
 
 _FORBIDDEN_SUBSTRINGS = ("PASS", "FAIL", "UNVERIFIABLE", "assertions")
-_ABS_PATH_RE = re.compile(r"(?:[A-Za-z]:[\\/])|(?:/Users/)|(?:/home/)")
+_VERDICT_WORD = re.compile(r"\b(?:pass|fail|unverifiable|assertions)\b", re.I)
+_ABS_PATH_RE = re.compile(r"(?:[A-Za-z]:[\\/])|(?:/Users/)|(?:/home/)", re.I)
 
 
 def _clean_fact_text(value: object, limit: int = 200) -> str:
     s = str(value or "").strip().replace("\r", " ").replace("\n", " ")
-    if any(tok in s for tok in _FORBIDDEN_SUBSTRINGS) or _ABS_PATH_RE.search(s):
+    if any(tok in s for tok in _FORBIDDEN_SUBSTRINGS) or _VERDICT_WORD.search(s) or _ABS_PATH_RE.search(s):
         return ""
-    return s[:limit]
+    return s[:limit].replace("|", r"\|")
+
+
+def _fact_rows(mapping: dict, notes: list[str], label: str):
+    """名称无法可靠展示时整行省略，避免数值失去对应关系。"""
+    omitted = 0
+    for key in sorted(mapping):
+        name = _clean_fact_text(key)
+        if not name or len(key) > 200 or len(key.splitlines()) != 1:
+            omitted += 1
+            continue
+        yield name, mapping[key]
+    if omitted:
+        notes.append(f"- {label}有 {omitted} 条记录名称无法展示，已省略对应数值，请核对原始快照。")
 
 
 def render_offline_snapshots_facts(case_dir: str) -> tuple[str, bool, bool, bool]:
@@ -52,7 +66,7 @@ def render_offline_snapshots_facts(case_dir: str) -> tuple[str, bool, bool, bool
         else:
             has_supply = True
             currency = (snap.get("currency") or "").strip().upper()
-            lines.append(f"### 供应库存与阶梯价格（来自 `{DEFAULT_SUPPLY_FILENAME}`，币种 {currency or '(未标注)'}）")
+            lines.append(f"### 供应库存与阶梯价格（来自 `{DEFAULT_SUPPLY_FILENAME}`，币种 {_clean_fact_text(currency) or '(未标注)'}）")
             lines.append("")
             captured = _clean_fact_text(snap.get("captured_at"), 80)
             if captured:
@@ -61,8 +75,7 @@ def render_offline_snapshots_facts(case_dir: str) -> tuple[str, bool, bool, bool
             lines.append("")
             lines.append("| 立创编号 | 型号 MPN | 库存 stock | 生命周期 | 当前单价 | MOQ | 阶梯价格（数量:单价） |")
             lines.append("|---|---|---|---|---|---|---|")
-            for lcsc in sorted(snap["parts"]):
-                part = snap["parts"][lcsc]
+            for lcsc, part in _fact_rows(snap["parts"], notes, "供应快照"):
                 tiers = part.get("price_tiers") or []
                 tier_s = ", ".join(
                     f"{t.get('qty')}:{t.get('unit_price')}" for t in tiers if isinstance(t, dict)
@@ -101,8 +114,7 @@ def render_offline_snapshots_facts(case_dir: str) -> tuple[str, bool, bool, bool
                 "已知字段按规范单位列值，自定义字段保留归档单位。不可换算的值不能用于计算。原文供核对测试条件。"
             )
             lines.append("")
-            for lcsc in sorted(snap["parts"]):
-                entry = snap["parts"][lcsc]
+            for lcsc, entry in _fact_rows(snap["parts"], notes, "手册快照"):
                 meta_bits = [f"立创编号 {lcsc}"]
                 if entry.get("mpn"):
                     meta_bits.append(f"型号 {_clean_fact_text(entry.get('mpn'), 60)}")
@@ -114,8 +126,7 @@ def render_offline_snapshots_facts(case_dir: str) -> tuple[str, bool, bool, bool
                 lines.append("")
                 lines.append("  | 字段名 | value | unit | 原文（测试条件见此行） |")
                 lines.append("  |---|---|---|---|")
-                for fname in sorted(entry["fields"]):
-                    fv = entry["fields"][fname]
+                for fname, fv in _fact_rows(entry["fields"], notes, "手册参数"):
                     line_txt = _clean_fact_text(fv.get("line"), 160)
                     raw_unit = fv["unit"].strip()
                     unit = default_unit_for_key(fname) or raw_unit
@@ -157,10 +168,10 @@ def render_offline_snapshots_facts(case_dir: str) -> tuple[str, bool, bool, bool
             lines.append("")
             lines.append("| 类型 | 名称 | 数值 |")
             lines.append("|---|---|---|")
-            for name in sorted(op.get("nodes") or {}):
-                lines.append(f"| node 电压 | {name} | {op['nodes'][name]} V |")
-            for name in sorted(op.get("currents") or {}):
-                lines.append(f"| current 支路电流 | {name} | {op['currents'][name]} A |")
+            for name, value in _fact_rows(op["nodes"], notes, "SPICE 节点"):
+                lines.append(f"| node 电压 | {name} | {value} V |")
+            for name, value in _fact_rows(op["currents"], notes, "SPICE 支路"):
+                lines.append(f"| current 支路电流 | {name} | {value} A |")
 
     if not (has_supply or has_datasheet or has_spice) and not notes:
         return "", False, False, False
@@ -176,7 +187,7 @@ def render_offline_snapshots_facts(case_dir: str) -> tuple[str, bool, bool, bool
         section.append("快照可读性提示：")
         section.append("")
         section.extend(notes)
-    text = re.sub(r"\n*(### )", r"\n\n\1", "\n".join(section)).rstrip() + "\n"
+    text = re.sub(r"\n+(### )", r"\n\n\1", "\n".join(section)).rstrip() + "\n"
     # 最后一道硬保证：不泄露本机盘符路径
     text = _ABS_PATH_RE.sub("", text)
     return text, has_supply, has_datasheet, has_spice
