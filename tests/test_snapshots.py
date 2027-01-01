@@ -501,8 +501,7 @@ class TestLcscSupplyStatus(unittest.TestCase):
 
         mixed = _ctx([_comp("R1", "C1"), _comp("R2", "C2")], self.dir)
         valid = {"stock": 12345, "lifecycle": "active", "unit_price": 10}
-        for bad in (None, dict(valid, stock=True), dict(valid, lifecycle="bad"),
-                    dict(valid, price_tiers=[{"qty": 0, "unit_price": 98765}])):
+        for bad in (None, dict(valid, stock=True), dict(valid, lifecycle="bad"), dict(valid, moq=False)):
             with self.subTest(bad=bad):
                 self._snapshot({" c1 ": bad, "C2": valid})
                 with self.assertRaises(sup.SnapshotError):
@@ -525,6 +524,27 @@ class TestLcscSupplyStatus(unittest.TestCase):
                 self.assertEqual([v.designator for v in short.violations], ["R2", "R2"])
                 self._snapshot({"C1": bad})
                 self.assertFalse(render_offline_snapshots_facts(self.dir)[1])
+
+        for bad in (dict(valid, unit_price=False), dict(valid, price_tiers=[{"qty": 0, "unit_price": 98765}]),
+                    dict(valid, price_tiers=[{"qty": 1, "unit_price": 98765}] * 2)):
+            with self.subTest(price=bad):
+                self._snapshot({" c1 ": dict(bad, stock=0, lifecycle="eol")})
+                short = evaluate(_a("lcsc_supply_status", {"max_total_cost": 50}), ctx)
+                self.assertEqual(short.verdict, Verdict.FAIL, _txt(short))
+                self.assertEqual([v.designator for v in short.violations], ["R1", "R1"])
+                self._snapshot({" c1 ": bad})
+                with self.assertRaises(sup.SnapshotError):
+                    sup.load_supply_snapshot(os.path.join(self.dir, "supply-snapshot.json"))
+                self.assertEqual(evaluate(_a("lcsc_supply_status", {}), ctx).verdict, Verdict.PASS)
+                budget = evaluate(_a("lcsc_supply_status", {"max_total_cost": 5}), ctx)
+                self.assertEqual(budget.verdict, Verdict.UNVERIFIABLE, _txt(budget))
+                self.assertIn("缺单价编号: C1", _txt(budget))
+                facts = render_offline_snapshots_facts(self.dir)[0]
+                self.assertIn("12345", facts)
+                self.assertNotIn("98765", facts)
+                self.assertIn("报价格式无效", facts)
+                self._snapshot({"C1": dict(bad, moq=False)})
+                self.assertEqual(evaluate(_a("lcsc_supply_status", {}), ctx).verdict, Verdict.UNVERIFIABLE)
 
         ctx2 = _ctx([_comp("R1", "C1")], self.dir)
         ctx2.netlist_error = "网表不可用（x.net）: ValueError: bad"

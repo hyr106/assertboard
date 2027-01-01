@@ -195,8 +195,9 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
             "必须随案例归档快照）；证据缺失不判为有货",
         )
     rejected: dict[str, str] = {}
+    bad_prices: dict[str, str] = {}
     try:
-        snapshot = load_supply_snapshot(snapshot_path, rejected=rejected)
+        snapshot = load_supply_snapshot(snapshot_path, rejected=rejected, bad_prices=bad_prices)
     except SnapshotError as exc:
         return _unverifiable(a, f"供应快照 {snapshot_rel} 格式无效：{exc}")
 
@@ -306,7 +307,7 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
             continue
         price = unit_price_at(part, need)
         if price is None:
-            missing_price.append(lcsc)
+            missing_price.append(f"{lcsc}（报价格式无效: {bad_prices[lcsc]}）" if lcsc in bad_prices else lcsc)
         else:
             # 阶梯单价常小于一分，按原始十进制精度累加，显示精度不参与预算判定。
             total_cost += Decimal(str(price)) * need

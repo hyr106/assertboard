@@ -104,8 +104,9 @@ def _validate_part(lcsc: str, part: Any) -> dict:
     return part
 
 
-def validate_supply_snapshot(data: Any, *, rejected: dict[str, str] | None = None) -> dict:
-    """默认严格校验。仅求值与摘要传入空字典，收集单条错误并排除相应记录。"""
+def validate_supply_snapshot(data: Any, *, rejected: dict[str, str] | None = None,
+                             bad_prices: dict[str, str] | None = None) -> dict:
+    """默认严格校验。求值与摘要传入空字典，分别收集整条记录和仅报价无效的错误。"""
     if not isinstance(data, dict):
         raise SnapshotError(f"快照顶层必须是 JSON 对象，实际为 {type(data).__name__}")
     if not supported_schema(data.get("schema")):
@@ -117,6 +118,7 @@ def validate_supply_snapshot(data: Any, *, rejected: dict[str, str] | None = Non
     if not isinstance(parts, dict) or not parts:
         raise SnapshotError("快照缺少非空的 parts 对象（键为立创编号，如 C3001172）")
     seen: dict[str, str] = {}
+    usable = {}
     for key, part in parts.items():
         if not isinstance(key, str) or not key.strip():
             raise SnapshotError("parts 的编号键必须是非空字符串")
@@ -125,17 +127,28 @@ def validate_supply_snapshot(data: Any, *, rejected: dict[str, str] | None = Non
             raise SnapshotError(f"parts 存在大小写重复的编号: {seen[upper]} / {key}")
         seen[upper] = key
         try:
-            _validate_part(key, part)
+            usable[key] = _validate_part(key, part)
         except SnapshotError as exc:
             if rejected is None:
                 raise
+            if bad_prices is not None and isinstance(part, dict) and ("price_tiers" in part or "unit_price" in part):
+                # 不允许损坏的阶梯表退回单价。去掉全部报价后重验库存、型号和 MOQ。
+                without_prices = {k: v for k, v in part.items() if k not in ("unit_price", "price_tiers")}
+                try:
+                    usable[key] = _validate_part(key, without_prices)
+                except SnapshotError as remaining:
+                    rejected[upper] = str(remaining)
+                else:
+                    bad_prices[upper] = str(exc)
+                continue
             rejected[upper] = str(exc)
-    if rejected:
-        return {**data, "parts": {key: parts[key] for upper, key in seen.items() if upper not in rejected}}
+    if rejected or bad_prices:
+        return {**data, "parts": usable}
     return data
 
 
-def load_supply_snapshot(path: str, *, rejected: dict[str, str] | None = None) -> dict:
+def load_supply_snapshot(path: str, *, rejected: dict[str, str] | None = None,
+                         bad_prices: dict[str, str] | None = None) -> dict:
     """读取并校验 supply-snapshot.json。"""
     try:
         with open(path, encoding="utf-8-sig") as f:
@@ -146,7 +159,7 @@ def load_supply_snapshot(path: str, *, rejected: dict[str, str] | None = None) -
         raise SnapshotError(f"快照文件不可读: {path}: {exc}") from None
     except (ValueError, RecursionError) as exc:
         raise SnapshotError(f"快照不是合法 JSON: {path}: {exc}") from None
-    return validate_supply_snapshot(data, rejected=rejected)
+    return validate_supply_snapshot(data, rejected=rejected, bad_prices=bad_prices)
 
 
 def part_lookup(snapshot: dict, lcsc: str) -> dict | None:
