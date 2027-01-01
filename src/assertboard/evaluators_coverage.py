@@ -1639,6 +1639,29 @@ def eval_gerber_members_nonempty(a: Assertion, ctx: Context) -> Result:
             f"Gerber 压缩包 {os.path.basename(path)} 无法读取",
         )
 
+    seen_names: set[str] = set()
+    for info in infos:
+        reason = ""
+        if info.file_size < 0:
+            reason = f"条目大小异常（负值）: {info.filename!r} = {info.file_size}"
+        elif info.flag_bits & 0x1:
+            reason = f"ZIP 条目已加密: {info.filename!r}"
+        elif "\x00" in info.filename:
+            reason = f"ZIP 条目名含 NUL 字节: {info.filename!r}"
+        elif info.filename in seen_names:
+            reason = f"ZIP 存在重复条目名: {info.filename!r}"
+        if reason:
+            return _fail(
+                a,
+                [Violation(
+                    expected="无重复、未加密且条目名合法的 Gerber ZIP",
+                    actual=reason,
+                    detail=os.path.basename(path),
+                )],
+                f"Gerber 压缩包 {os.path.basename(path)} 结构异常（{reason}）",
+            )
+        seen_names.add(info.filename)
+
     checked = [
         i for i in infos
         if any(i.filename.lower().endswith(ext) for ext in match_exts)

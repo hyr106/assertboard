@@ -464,6 +464,47 @@ class EvidenceHardeningTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     validate_project(bad)  # type: ignore[arg-type]
 
+    def test_gerber_members_nonempty_rejects_duplicate_encrypted_nul_and_negative_entries(self):
+        import warnings
+        import zipfile
+        from pathlib import Path
+        from unittest import mock
+
+        from assertboard.assertion import Assertion, Verdict
+        from assertboard.evaluators import Context, evaluate
+
+        with tempfile.TemporaryDirectory() as tmp:
+            exp = Path(tmp)
+            zpath = exp / "board-gerber.zip"
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", UserWarning)
+                with zipfile.ZipFile(zpath, "w") as zf:
+                    zf.writestr("Gerber_TopLayer.GTL", b"x" * 64)
+                    zf.writestr("Gerber_TopLayer.GTL", b"y" * 64)
+
+            ctx = Context(case_dir=str(exp), netlist_path="", export_dir=str(exp))
+            a = Assertion.from_dict({"id": "G-1", "kind": "gerber_members_nonempty", "params": {"file": "board-gerber.zip"}})
+            r_dup = evaluate(a, ctx)
+            self.assertEqual(r_dup.verdict, Verdict.FAIL)
+            self.assertIn("重复条目名", r_dup.violations[0].actual)
+
+            with zipfile.ZipFile(zpath, "w") as zf:
+                zf.writestr("Gerber_TopLayer.GTL", b"z" * 64)
+
+            for fname, flag, fsize, expected in (
+                ("Gerber_TopLayer.GTL", 0x1, 64, "已加密"),
+                ("bad\x00.GTL", 0, 64, "NUL"),
+                ("Gerber_TopLayer.GTL", 0, -1, "负值"),
+            ):
+                info = zipfile.ZipInfo("placeholder.GTL")
+                info.filename = fname
+                info.flag_bits = flag
+                info.file_size = fsize
+                with self.subTest(expected=expected), mock.patch.object(zipfile.ZipFile, "infolist", return_value=[info]):
+                    res = evaluate(a, ctx)
+                self.assertEqual(res.verdict, Verdict.FAIL)
+                self.assertIn(expected, res.violations[0].actual)
+
 
 if __name__ == "__main__":
     unittest.main()
