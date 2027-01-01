@@ -127,20 +127,29 @@ class GerberInfo:
 
     def has_layer(self, ext: str) -> bool:
         """检查是否含指定后缀的层文件（大小写不敏感）。"""
-        ext = ext.lower()
-        return any(e.lower().endswith(ext) for e in self.entries)
+        if not isinstance(ext, str):
+            return False
+        ext_norm = ext.strip().lower()
+        if not ext_norm:
+            return False
+        return any(isinstance(e, str) and e.lower().endswith(ext_norm) for e in self.entries)
+
+
+def _coerce_path(path: str, label: str) -> str:
+    if not isinstance(path, (str, os.PathLike)):
+        raise ValueError(f"{label}路径必须是非空字符串或路径对象，实际为 {type(path).__name__}")
+    try:
+        path_s = os.fspath(path)
+    except TypeError as exc:
+        raise ValueError(f"{label}路径对象无效: {exc}") from exc
+    if not isinstance(path_s, str) or not path_s.strip():
+        raise ValueError(f"{label}路径必须是非空文本路径，实际为 {type(path_s).__name__}")
+    return path_s
 
 
 def inspect_gerber(path: str) -> GerberInfo:
     """检查 Gerber zip：大小、魔数、条目清单与各条目字节数（不读取内容）。"""
-    if not isinstance(path, (str, os.PathLike)):
-        raise ValueError(f"Gerber 路径必须是非空字符串或路径对象，实际为 {type(path).__name__}")
-    try:
-        path_s = os.fspath(path)
-    except TypeError as exc:
-        raise ValueError(f"Gerber 路径对象无效: {exc}") from exc
-    if not isinstance(path_s, str) or not path_s.strip():
-        raise ValueError(f"Gerber 路径必须是非空文本路径，实际为 {type(path_s).__name__}")
+    path_s = _coerce_path(path, "Gerber ")
     size = os.path.getsize(path_s)
     with open(path_s, "rb") as f:
         magic = f.read(4)
@@ -197,6 +206,7 @@ def inspect_gerber(path: str) -> GerberInfo:
 
 def check_file_magic(path: str) -> tuple[bool, str]:
     """校验文件魔数。返回 (是否通过, 实际魔数十六进制)。"""
-    with open(path, "rb") as f:
+    path_s = _coerce_path(path, "文件")
+    with open(path_s, "rb") as f:
         magic = f.read(4)
     return magic == MAGIC_ZIP, magic.hex()

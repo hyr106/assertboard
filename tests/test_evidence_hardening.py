@@ -2729,6 +2729,20 @@ class EvidenceHardeningTest(unittest.TestCase):
                 self.assertIsNone(payload)
                 self.assertIn("timeout", err)
 
+    def test_gerber_has_layer_and_check_file_magic_boundaries(self):
+        from assertboard.evidence.production import GerberInfo, check_file_magic
+
+        info = GerberInfo("a.zip", 10, True, ["Gerber_TopLayer.GTL"], {"Gerber_TopLayer.GTL": 10})
+        self.assertTrue(info.has_layer(".gtl"))
+        self.assertTrue(info.has_layer("  .GTL  "))
+        for bad_ext in ("", "   ", None, 123):
+            with self.subTest(ext=repr(bad_ext)):
+                self.assertFalse(info.has_layer(bad_ext))  # type: ignore[arg-type]
+        for bad_path in ("", "   ", None, 123, b"a.zip"):
+            with self.subTest(path=repr(bad_path)):
+                with self.assertRaises(ValueError):
+                    check_file_magic(bad_path)  # type: ignore[arg-type]
+
 
 if __name__ == "__main__":
     unittest.main()
