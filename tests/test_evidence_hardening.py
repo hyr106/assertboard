@@ -2464,6 +2464,45 @@ class EvidenceHardeningTest(unittest.TestCase):
         arc_bool_layer = PcbArc(net="N", layer_id=True, width_mil=10.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0, angle_deg=90.0)  # type: ignore[arg-type]
         self.assertEqual(sample_arc_segments(arc_bool_layer), [])
 
+    def test_production_board_size_and_nets_routed_reject_bad_params(self):
+        from assertboard.assertion import Assertion, Verdict
+        from assertboard.evaluators import Context, evaluate
+        from assertboard.evidence.runtime import RuntimeEvidence
+
+        ev = RuntimeEvidence(
+            available=True,
+            source="archived",
+            cli_version="test",
+            production={
+                "board": {
+                    "pcbInfoText": "板子尺寸: 1000mil x 1000mil\n网络: 总计 10, 未布线 0"
+                }
+            },
+        )
+        ctx = Context(case_dir=".", netlist_path="", export_dir=".", runtime_evidence=ev)
+
+        for params in (
+            {"width_mm": float("nan"), "height_mm": 25.4},
+            {"width_mm": 25.4, "height_mm": 25.4, "tolerance_mm": float("nan")},
+            {"width_mm": 25.4, "height_mm": 25.4, "tolerance_mm": float("inf")},
+            {"width_mm": True, "height_mm": 25.4},
+            {"width_mm": 25.4, "height_mm": 25.4, "tolerance_mm": -0.1},
+        ):
+            with self.subTest(board_size_params=params):
+                res = evaluate(Assertion.from_dict({"id": "BS-BAD", "kind": "runtime_board_size", "params": params}), ctx)
+                self.assertEqual(res.verdict, Verdict.ERROR)
+
+        for params in (
+            {"max_unrouted": True},
+            {"max_unrouted": 1.5},
+            {"max_unrouted": -1},
+            {"expected_nets": True},
+            {"expected_nets": 0},
+        ):
+            with self.subTest(nets_routed_params=params):
+                res = evaluate(Assertion.from_dict({"id": "NR-BAD", "kind": "nets_all_routed", "params": params}), ctx)
+                self.assertEqual(res.verdict, Verdict.ERROR)
+
 
 if __name__ == "__main__":
     unittest.main()

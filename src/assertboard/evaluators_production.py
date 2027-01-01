@@ -321,6 +321,18 @@ def eval_runtime_board_size(a: Assertion, ctx: Context) -> Result:
       height_mm     期望高（mm）
       tolerance_mm  容差，默认 0.05
     """
+    raw_w = a.params.get("width_mm")
+    raw_h = a.params.get("height_mm")
+    raw_tol = a.params.get("tolerance_mm", 0.05)
+    if (
+        not _finite_nums(raw_w, raw_h, raw_tol)
+        or raw_w < 0
+        or raw_h < 0
+        or raw_tol < 0
+    ):
+        return _error(a, "params.width_mm / height_mm / tolerance_mm 必须为非负有限数值")
+    want_w, want_h, tol = float(raw_w), float(raw_h), float(raw_tol)
+
     ev, prod, res = _production(a, ctx)
     if prod is None:
         return res
@@ -337,10 +349,6 @@ def eval_runtime_board_size(a: Assertion, ctx: Context) -> Result:
             f"板信息文件里的板子尺寸数值无效（{m.group(1)}mil x {m.group(2)}mil），无法判定",
         )
     w_mm, h_mm = round(w_mil * MIL_TO_MM, 3), round(h_mil * MIL_TO_MM, 3)
-
-    want_w = float(a.params["width_mm"])
-    want_h = float(a.params["height_mm"])
-    tol = float(a.params.get("tolerance_mm", 0.05))
 
     ev_text = (
         f"板信息文件：{w_mil:g}mil x {h_mil:g}mil = {w_mm}mm x {h_mm}mm；"
@@ -1144,6 +1152,16 @@ def eval_nets_all_routed(a: Assertion, ctx: Context) -> Result:
       max_unrouted   允许的未布线网络数，默认 0
       expected_nets  期望网络总数（可选）
     """
+    max_unrouted = _to_int(a.params.get("max_unrouted", 0))
+    if max_unrouted is None or max_unrouted < 0:
+        return _error(a, "params.max_unrouted 必须为非负整数")
+    raw_want = a.params.get("expected_nets")
+    want_nets = None
+    if raw_want is not None:
+        want_nets = _to_int(raw_want)
+        if want_nets is None or want_nets <= 0:
+            return _error(a, "params.expected_nets 必须为正整数")
+
     ev, prod, res = _production(a, ctx)
     if prod is None:
         return res
@@ -1158,12 +1176,14 @@ def eval_nets_all_routed(a: Assertion, ctx: Context) -> Result:
         return _unverifiable(
             a, f"板信息文件网络总数为 {total}，没有可核对的网络，不判为通过"
         )
+    if unrouted < 0:
+        return _unverifiable(
+            a, f"板信息文件未布线网络数为负数（{unrouted}），证据无效，无法判定"
+        )
     if unrouted > total:
         return _unverifiable(
             a, f"板信息文件未布线网络数 {unrouted} 大于网络总数 {total}，证据自相矛盾，无法判定"
         )
-    max_unrouted = int(a.params.get("max_unrouted", 0))
-    want_nets = a.params.get("expected_nets")
 
     ev_text = (
         f"板信息文件：网络总计 {total}，未布线 {unrouted}；"
@@ -1178,7 +1198,7 @@ def eval_nets_all_routed(a: Assertion, ctx: Context) -> Result:
                 detail="有网络没有走通，板子功能不完整",
             )
         )
-    if want_nets is not None and int(want_nets) != total:
+    if want_nets is not None and want_nets != total:
         violations.append(
             Violation(
                 expected=f"网络总数 {want_nets}",
