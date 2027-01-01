@@ -774,6 +774,59 @@ class EvidenceHardeningTest(unittest.TestCase):
         self.assertEqual(runtime_digest._base_name(None), "")
         self.assertEqual(runtime_digest._base_name("sub/PCB1.epcb2"), "PCB1.epcb2")
 
+    def test_format_check_rejects_non_string_doc_type_and_handles_non_string_problem_value(self):
+        import json
+        from pathlib import Path
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from assertboard.evidence import format_check
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pcb = root / "board.epcb2"
+            pcb.write_text('{"type":"DOCHEAD"}||{}\n', encoding="utf-8")
+
+            bad_payload = {
+                "ok": True,
+                "value": {
+                    "ok": True,
+                    "input": {"records": 1},
+                    "docs": [{"docType": ["PCB"], "records": 1}],
+                    "summary": {"error": 0, "warning": 0, "info": 0},
+                    "problems": [],
+                },
+            }
+            fake_proc = SimpleNamespace(stdout=json.dumps(bad_payload), stderr="", returncode=0)
+            with mock.patch.object(format_check, "cli_available", return_value=True), mock.patch.object(
+                format_check.subprocess, "run", return_value=fake_proc
+            ):
+                self.assertIsNone(format_check.validate_file(str(pcb)))
+
+            fv = format_check.FormatValidation(
+                ok=False,
+                records=1,
+                docs=1,
+                doc_types=["PCB"],
+                pcb_records=1,
+                error_count=1,
+                warning_count=0,
+                problems=[
+                    {
+                        "code": "REF_DANGLING",
+                        "severity": "error",
+                        "docType": "SYMBOL",
+                        "type": "OBJ",
+                        "field": "content",
+                        "value": 10**5000,
+                    }
+                ],
+            )
+            with mock.patch.object(format_check, "validate_file", return_value=fv):
+                entry = format_check._validate_document(pcb, root)
+            self.assertEqual(entry["status"], "needs_review")
+            self.assertNotIn("advisory", entry)
+
 
 if __name__ == "__main__":
     unittest.main()

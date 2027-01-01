@@ -111,8 +111,17 @@ def validate_file(path: str, lenient: bool = True) -> FormatValidation | None:
 
     # PCB 文档的记录数：取最后一个 docType == "PCB" 的文档（与本项目「最后一块是板子」一致）
     pcb_records = 0
+    doc_types: list[str] = []
     for d in docs:
-        if str(d.get("docType", "")) == "PCB":
+        raw_dt = d.get("docType")
+        if raw_dt is None:
+            dt = ""
+        elif isinstance(raw_dt, str):
+            dt = raw_dt
+        else:
+            return None
+        doc_types.append(dt)
+        if dt == "PCB":
             raw_rec = d.get("records")
             if raw_rec is None:
                 pcb_records = 0
@@ -125,7 +134,7 @@ def validate_file(path: str, lenient: bool = True) -> FormatValidation | None:
         ok=value["ok"],
         records=inp["records"],
         docs=len(docs),
-        doc_types=[str(d.get("docType", "")) for d in docs],
+        doc_types=doc_types,
         pcb_records=pcb_records,
         error_count=summary.get("error", 0),
         warning_count=summary.get("warning", 0),
@@ -302,7 +311,8 @@ def _validate_document(path: Path, folder: Path) -> dict:
         problem for problem in errors
         if problem.get("code") == "REF_DANGLING" and problem.get("docType") == "SYMBOL"
         and problem.get("type") == "OBJ" and problem.get("field") == "content"
-        and str(problem.get("value", "")).startswith("blob:")
+        and isinstance(problem.get("value"), str)
+        and problem["value"].startswith("blob:")
     ]
     only_image_errors = bool(image_errors) and len(image_errors) == len(errors) == result.error_count
     if (expected in result.doc_types and not result.ok and not only_image_errors

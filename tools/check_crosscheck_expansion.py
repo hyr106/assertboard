@@ -240,6 +240,7 @@ def _run_case(case_dir: Path, assertions_path: Path, report_path: Path) -> dict[
         text=True,
         encoding="utf-8",
         errors="replace",
+        timeout=120,
     )
     if proc.returncode not in (0, 1):
         raise RuntimeError(
