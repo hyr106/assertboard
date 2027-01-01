@@ -60,13 +60,26 @@ def _number(value: object) -> float:
 def _line_crossing(a: Point, b: Point, length: float) -> list[float]:
     x1, y1 = a
     x2, y2 = b
+    if not all(math.isfinite(v) for v in (x1, y1, x2, y2, length)):
+        raise ValueError("覆铜轮廓交点参数非有限")
     y1 = 0.0 if abs(y1) <= EPS else y1
     y2 = 0.0 if abs(y2) <= EPS else y2
     if y1 == y2 == 0 and min(length, max(x1, x2)) - max(0, min(x1, x2)) > EPS:
         raise ValueError("走线投影与铜皮边界共线")
     if (y1 > 0) == (y2 > 0):
         return []
-    return [x1 + (x2 - x1) * (-y1 / (y2 - y1))]
+    if y1 == 0.0:
+        return [x1]
+    if y2 == 0.0:
+        return [x2]
+    sy = max(abs(y1), abs(y2))
+    ay1 = abs(y1) / sy
+    ay2 = abs(y2) / sy
+    t = ay1 / (ay1 + ay2)
+    x = (1.0 - t) * x1 + t * x2
+    if not math.isfinite(x):
+        raise ValueError("覆铜轮廓交点计算溢出")
+    return [x]
 
 
 def _circle_x_half_chord(radius: float, cy: float) -> float:
@@ -130,7 +143,10 @@ def _arc_crossings(a: Point, b: Point, angle: float, length: float) -> list[floa
             continue
         mid = initial_angle + direction * ((start_t + end_t) / 2)
         dx = _circle_x_half_chord(radius, cy)
-        crossings.append(cx + math.copysign(dx, math.cos(mid)))
+        x_cross = cx + math.copysign(dx, math.cos(mid))
+        if not math.isfinite(x_cross):
+            raise ValueError("覆铜圆弧交点计算溢出")
+        crossings.append(x_cross)
     return crossings
 
 

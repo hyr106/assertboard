@@ -1120,6 +1120,19 @@ class EvidenceHardeningTest(unittest.TestCase):
         )
         self.assertEqual(conn.sample_arc_segments(arc), [])
 
+    def test_line_crossing_handles_huge_coordinates_without_nan_or_inf(self):
+        import math
+
+        from assertboard.evidence import reference_plane as rp
+
+        # Previously produced NaN via inf * 0.0
+        self.assertEqual(rp._line_crossing((-1e308, -1e308), (1e308, 1e308), 10.0), [0.0])
+        self.assertEqual(rp._line_crossing((-1e308, 0.0), (1e308, 10.0), 10.0), [-1e308])
+        # Previously produced inf via -1e308 + inf * 0.5
+        self.assertEqual(rp._line_crossing((-1e308, -10.0), (1e308, 10.0), 10.0), [0.0])
+        with self.assertRaises(ValueError):
+            rp._line_crossing((0.0, math.nan), (10.0, 10.0), 10.0)
+
 
 if __name__ == "__main__":
     unittest.main()
