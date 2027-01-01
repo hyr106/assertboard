@@ -147,7 +147,10 @@ def _render_snapshot_section(snapshots: dict[str, dict[str, Any]]) -> str:
             stock = info.get("stock")
             stock_txt = f"{stock:,}" if isinstance(stock, int) and not isinstance(stock, bool) else _plain(stock or "—")
             price = info.get("unit_price")
-            price_txt = f"{price}" if price is not None else "—"
+            if _finite_num(price) and price >= 0:
+                price_txt = f"{price}"
+            else:
+                price_txt = _format_price_tiers(info.get("price_tiers"))
             rows.append(
                 f"<tr><td><code>{_esc(lcsc)}</code></td>"
                 f"<td>{_esc(info.get('mpn') or '—')}</td>"
@@ -235,14 +238,43 @@ def _render_snapshot_section(snapshots: dict[str, dict[str, Any]]) -> str:
     )
 
 
-def _finite_xy(x: object, y: object) -> bool:
+def _finite_num(x: object) -> bool:
     import math as _math
 
-    if isinstance(x, bool) or isinstance(y, bool):
+    if isinstance(x, bool) or not isinstance(x, (int, float)):
         return False
-    if not isinstance(x, (int, float)) or not isinstance(y, (int, float)):
+    try:
+        return _math.isfinite(x)
+    except OverflowError:
         return False
-    return _math.isfinite(x) and _math.isfinite(y)
+
+
+def _finite_xy(x: object, y: object) -> bool:
+    return _finite_num(x) and _finite_num(y)
+
+
+def _format_price_tiers(raw_tiers: object) -> str:
+    """在缺基础单价时安全提取最低 qty 阶梯价摘要（纯标准库，不依赖 supply 模块）。"""
+    if not isinstance(raw_tiers, list) or not raw_tiers:
+        return "—"
+    valid: list[tuple[int, float | int]] = []
+    for t in raw_tiers:
+        if not isinstance(t, dict):
+            continue
+        qty = t.get("qty")
+        uprice = t.get("unit_price")
+        if (
+            not isinstance(qty, bool)
+            and isinstance(qty, int)
+            and qty >= 1
+            and _finite_num(uprice)
+            and uprice >= 0
+        ):
+            valid.append((qty, uprice))
+    if not valid:
+        return "—"
+    valid.sort(key=lambda item: item[0])
+    return f"{valid[0][1]}（{len(valid)} 档阶梯）"
 
 
 def _render_pcb_svg(
@@ -253,19 +285,31 @@ def _render_pcb_svg(
     if board is None:
         return "", {"available": False}
 
-    bbox = board.bbox_mil
+    raw_bbox = board.bbox_mil
+    bbox: tuple[float, float, float, float] | None = None
+    if (
+        raw_bbox is not None
+        and len(raw_bbox) == 4
+        and all(_finite_num(v) for v in raw_bbox)
+        and raw_bbox[2] >= raw_bbox[0]
+        and raw_bbox[3] >= raw_bbox[1]
+    ):
+        bbox = raw_bbox
     if bbox is None:
         xs: list[float] = []
         ys: list[float] = []
         for c in board.components.values():
-            xs.append(c.x_mil)
-            ys.append(c.y_mil)
+            if _finite_xy(c.x_mil, c.y_mil):
+                xs.append(c.x_mil)
+                ys.append(c.y_mil)
         for p in board.pads:
-            xs.append(p.x_mil)
-            ys.append(p.y_mil)
+            if _finite_xy(p.x_mil, p.y_mil):
+                xs.append(p.x_mil)
+                ys.append(p.y_mil)
         for t in board.tracks:
-            xs.extend((t.x1, t.x2))
-            ys.extend((t.y1, t.y2))
+            if _finite_xy(t.x1, t.y1) and _finite_xy(t.x2, t.y2):
+                xs.extend((t.x1, t.x2))
+                ys.extend((t.y1, t.y2))
         if not xs or not ys:
             return "", {"available": False}
         bbox = (min(xs), min(ys), max(xs), max(ys))
@@ -274,9 +318,25 @@ def _render_pcb_svg(
     min_y_mm = mil_to_mm(bbox[1])
     max_x_mm = mil_to_mm(bbox[2])
     max_y_mm = mil_to_mm(bbox[3])
-    w_mm = max(max_x_mm - min_x_mm, 1.0)
-    h_mm = max(max_y_mm - min_y_mm, 1.0)
-    pad_mm = max(w_mm, h_mm) * 0.08 + 1.5
+    if not (
+        _finite_num(min_x_mm)
+        and _finite_num(min_y_mm)
+        and _finite_num(max_x_mm)
+        and _finite_num(max_y_mm)
+    ):
+        return "", {"available": False}
+    try:
+        w_mm = max(max_x_mm - min_x_mm, 1.0)
+        h_mm = max(max_y_mm - min_y_mm, 1.0)
+        pad_mm = max(w_mm, h_mm) * 0.08 + 1.5
+        vb_w = w_mm + 2 * pad_mm
+        vb_h = h_mm + 2 * pad_mm
+    except OverflowError:
+        return "", {"available": False}
+    if not (_finite_num(w_mm) and _finite_num(h_mm) and _finite_num(pad_mm) and _finite_num(vb_w) and _finite_num(vb_h)):
+        return "", {"available": False}
+    if vb_w <= 0 or vb_h <= 0:
+        return "", {"available": False}
 
     def sx(x_mm: float) -> float:
         return x_mm - min_x_mm + pad_mm
@@ -284,34 +344,38 @@ def _render_pcb_svg(
     def sy(y_mm: float) -> float:
         return max_y_mm - y_mm + pad_mm
 
-    vb_w = w_mm + 2 * pad_mm
-    vb_h = h_mm + 2 * pad_mm
     stroke_scale = max(w_mm, h_mm) / 140.0
 
     # 统计实际存在的铜层与网络集合
     nets_set: set[str] = set()
     by_layer: dict[int, list[str]] = {}
     for t in board.tracks:
+        if not (_finite_xy(t.x1, t.y1) and _finite_xy(t.x2, t.y2)):
+            continue
         col = _layer_color(t.layer_id)
-        w = max(mil_to_mm(t.width_mil), 0.12)
+        raw_w = mil_to_mm(t.width_mil) if (_finite_num(t.width_mil) and t.width_mil > 0) else 0.12
+        w = max(raw_w, 0.12) if _finite_num(raw_w) else 0.12
         net_name = (t.net or "").strip()
         if net_name:
             nets_set.add(net_name)
         net_attr = f' data-net="{_esc(net_name)}"' if net_name else ""
-        title = f"<title>Track net={_esc(net_name or '(无网络)')} L={t.layer_id} W={mil_to_mm(t.width_mil):.2f}mm</title>"
+        title = f"<title>Track net={_esc(net_name or '(无网络)')} L={t.layer_id} W={w:.2f}mm</title>"
         by_layer.setdefault(t.layer_id, []).append(
             f'<line class="net-geom"{net_attr} x1="{sx(mil_to_mm(t.x1)):.3f}" y1="{sy(mil_to_mm(t.y1)):.3f}" '
             f'x2="{sx(mil_to_mm(t.x2)):.3f}" y2="{sy(mil_to_mm(t.y2)):.3f}" '
             f'stroke="{col}" stroke-width="{w:.3f}" stroke-linecap="round" opacity="0.76">{title}</line>'
         )
     for arc in board.arcs:
+        if not (_finite_xy(arc.x1, arc.y1) and _finite_xy(arc.x2, arc.y2)):
+            continue
         col = _layer_color(arc.layer_id)
-        w = max(mil_to_mm(arc.width_mil), 0.12)
+        raw_w = mil_to_mm(arc.width_mil) if (_finite_num(arc.width_mil) and arc.width_mil > 0) else 0.12
+        w = max(raw_w, 0.12) if _finite_num(raw_w) else 0.12
         net_name = (arc.net or "").strip()
         if net_name:
             nets_set.add(net_name)
         net_attr = f' data-net="{_esc(net_name)}"' if net_name else ""
-        title = f"<title>Arc net={_esc(net_name or '(无网络)')} L={arc.layer_id} W={mil_to_mm(arc.width_mil):.2f}mm</title>"
+        title = f"<title>Arc net={_esc(net_name or '(无网络)')} L={arc.layer_id} W={w:.2f}mm</title>"
         by_layer.setdefault(arc.layer_id, []).append(
             f'<line class="net-geom"{net_attr} x1="{sx(mil_to_mm(arc.x1)):.3f}" y1="{sy(mil_to_mm(arc.y1)):.3f}" '
             f'x2="{sx(mil_to_mm(arc.x2)):.3f}" y2="{sy(mil_to_mm(arc.y2)):.3f}" '
@@ -347,7 +411,7 @@ def _render_pcb_svg(
     parts.append(f'<rect class="pcb-canvas-bg" x="0" y="0" width="{vb_w:.3f}" height="{vb_h:.3f}" fill="url(#pcb-grid)"/>')
 
     # 板框多边形
-    if len(board.outline_points) >= 3:
+    if len(board.outline_points) >= 3 and all(_finite_xy(x, y) for x, y in board.outline_points):
         pts = " ".join(f"{sx(mil_to_mm(x)):.3f},{sy(mil_to_mm(y)):.3f}" for x, y in board.outline_points)
         parts.append(
             f'<polygon class="pcb-outline" points="{pts}" fill="rgba(15, 23, 42, 0.85)" '
@@ -364,7 +428,7 @@ def _render_pcb_svg(
         parts.append('<g class="layer-keepout">')
         for ko in board.keepouts:
             for poly in ko.polygons:
-                if len(poly) >= 3:
+                if len(poly) >= 3 and all(_finite_xy(x, y) for x, y in poly):
                     pts = " ".join(f"{sx(mil_to_mm(x)):.3f},{sy(mil_to_mm(y)):.3f}" for x, y in poly)
                     parts.append(
                         f'<polygon points="{pts}" fill="rgba(245,158,11,0.14)" '
@@ -408,10 +472,14 @@ def _render_pcb_svg(
     # 焊盘
     parts.append('<g class="layer-pads">')
     for p in board.pads:
+        if not _finite_xy(p.x_mil, p.y_mil):
+            continue
         cx = sx(mil_to_mm(p.x_mil))
         cy = sy(mil_to_mm(p.y_mil))
-        pw = max(mil_to_mm(p.width_mil), 0.25)
-        ph = max(mil_to_mm(p.height_mil), 0.25)
+        raw_pw = mil_to_mm(p.width_mil) if (_finite_num(p.width_mil) and p.width_mil > 0) else 0.25
+        raw_ph = mil_to_mm(p.height_mil) if (_finite_num(p.height_mil) and p.height_mil > 0) else 0.25
+        pw = max(raw_pw, 0.25) if _finite_num(raw_pw) else 0.25
+        ph = max(raw_ph, 0.25) if _finite_num(raw_ph) else 0.25
         col = "#94a3b8" if p.layer_id == 12 else _layer_color(p.layer_id)
         net_name = (p.net or "").strip()
         if net_name:
@@ -428,10 +496,14 @@ def _render_pcb_svg(
     if board.vias:
         parts.append('<g class="layer-vias">')
         for v in board.vias:
+            if not _finite_xy(v.x_mil, v.y_mil):
+                continue
             cx = sx(mil_to_mm(v.x_mil))
             cy = sy(mil_to_mm(v.y_mil))
-            r_out = max(mil_to_mm(v.diameter_mil) / 2.0, 0.2)
-            r_in = max(mil_to_mm(v.hole_mil) / 2.0, 0.08)
+            diam_mm = mil_to_mm(v.diameter_mil) if (_finite_num(v.diameter_mil) and v.diameter_mil > 0) else 0.4
+            hole_mm = mil_to_mm(v.hole_mil) if (_finite_num(v.hole_mil) and v.hole_mil > 0) else 0.16
+            r_out = max(diam_mm / 2.0, 0.2) if _finite_num(diam_mm) else 0.2
+            r_in = max(hole_mm / 2.0, 0.08) if _finite_num(hole_mm) else 0.08
             net_name = (v.net or "").strip()
             if net_name:
                 nets_set.add(net_name)
@@ -440,7 +512,7 @@ def _render_pcb_svg(
                 f'<g class="via-item net-geom"{net_attr}>'
                 f'<circle cx="{cx:.3f}" cy="{cy:.3f}" r="{r_out:.3f}" fill="#cbd5e1" opacity="0.9"/>'
                 f'<circle cx="{cx:.3f}" cy="{cy:.3f}" r="{r_in:.3f}" fill="#0f172a">'
-                f"<title>VIA net={_esc(net_name)} ({mil_to_mm(v.hole_mil):.2f}/{mil_to_mm(v.diameter_mil):.2f}mm)</title></circle>"
+                f"<title>VIA net={_esc(net_name)} ({hole_mm:.2f}/{diam_mm:.2f}mm)</title></circle>"
                 f"</g>"
             )
         parts.append("</g>")
@@ -481,6 +553,8 @@ def _render_pcb_svg(
     font_size = max(0.95, min(2.2, max(w_mm, h_mm) / 38.0))
     parts.append('<g class="layer-labels">')
     for des, comp in sorted(board.components.items()):
+        if not _finite_xy(comp.x_mm, comp.y_mm):
+            continue
         cx = sx(comp.x_mm)
         cy = sy(comp.y_mm)
         parts.append(
@@ -510,7 +584,7 @@ def _render_pcb_svg(
             if x_mm is None and v.designator and v.designator in board.components:
                 c = board.components[v.designator]
                 x_mm, y_mm = c.x_mm, c.y_mm
-            if x_mm is None or y_mm is None:
+            if x_mm is None or y_mm is None or not _finite_xy(x_mm, y_mm):
                 continue
             key = (r.assertion_id, f"{x_mm:.2f}", f"{y_mm:.2f}")
             if key in seen_pin_keys:
@@ -951,6 +1025,7 @@ h1 {{ margin: 0; font-size: 24px; letter-spacing: 0.2px; }}
 #pcb-svg.net-filter-active line.net-geom.net-hi {{ stroke: #fde047 !important; }}
 #pcb-svg.net-filter-active rect.net-geom.net-hi {{ stroke: #fde047; stroke-width: 0.25; }}
 #pcb-svg.net-filter-active g.via-item.net-hi circle:first-child {{ fill: #fde047 !important; }}
+#pcb-svg.net-filter-active polygon.net-geom.net-hi {{ stroke: #fde047 !important; stroke-opacity: 1 !important; fill-opacity: 0.34 !important; }}
 .defect-pin {{ cursor: pointer; }}
 .pin-pulse {{ animation: pulse 1.8s infinite; transform-box: fill-box; transform-origin: center; }}
 @keyframes pulse {{ 0% {{ opacity: .85; }} 50% {{ opacity: .25; }} 100% {{ opacity: .85; }} }}

@@ -197,6 +197,102 @@ class HtmlAndSkillUxTest(unittest.TestCase):
                 checked += 1
         self.assertGreater(checked, 100)
 
+    def test_html_report_handles_nonfinite_pcb_geometry_and_price_tiers(self):
+        import math
+        from assertboard.assertion import Violation
+        from assertboard.evidence.pcb import (
+            PcbArc,
+            PcbBoard,
+            PcbComponent,
+            PcbKeepout,
+            PcbPad,
+            PcbPour,
+            PcbTrack,
+            PcbVia,
+        )
+        from assertboard.html_report import _render_snapshot_section
+
+        board = PcbBoard(
+            path="demo.epcb2",
+            copper_layer_ids={1, 2},
+            copper_layers=["Top", "Bottom"],
+            outline_points=[(0.0, 0.0), (100.0, 0.0), (100.0, 100.0), (0.0, 100.0)],
+            components={
+                "R1": PcbComponent("R1", 50.0, 50.0, 0.0, 1),
+                "BAD": PcbComponent("BAD", math.nan, math.inf, 0.0, 1),
+            },
+            tracks=[
+                PcbTrack("GND", 1, 10.0, 0.0, 0.0, 50.0, 50.0),
+                PcbTrack("GND", 1, math.nan, math.nan, 0.0, 10.0, 10.0),
+            ],
+            arcs=[
+                PcbArc("GND", 1, 8.0, math.inf, 0.0, 10.0, 10.0, 90.0),
+            ],
+            pads=[
+                PcbPad("R1", "1", "GND", 50.0, 50.0, 20.0, 20.0, 1),
+                PcbPad("BAD", "1", "GND", math.nan, 0.0, math.inf, -5.0, 1),
+            ],
+            vias=[
+                PcbVia("GND", 25.0, 25.0, 12.0, 24.0),
+                PcbVia("GND", math.inf, 25.0, math.nan, -1.0),
+            ],
+            keepouts=[
+                PcbKeepout("k1", "bad-ko", 1, polygons=[[(0.0, 0.0), (math.nan, 10.0), (10.0, 10.0)]]),
+            ],
+            pours=[
+                PcbPour("GND", 2, polygons=[[(10.0, 10.0), (90.0, 10.0), (90.0, 90.0), (10.0, 90.0)]]),
+            ],
+        )
+        rep = Report(
+            case="nonfinite-demo",
+            generated_at="2027-01-01T00:00:00",
+            results=[
+                Result(
+                    assertion_id="NF-1",
+                    kind="net_exists",
+                    description="bad coord pin",
+                    verdict=Verdict.FAIL,
+                    violations=[Violation(designator="R1", net="GND", pcb_x_mm="nan", pcb_y_mm="inf")],
+                )
+            ],
+        )
+        html = render_html(rep, pcb=board)
+        self.assertIn('id="pcb-svg"', html)
+        self.assertIn("polygon.net-geom.net-hi", html)
+        for bad in ('"nan"', '"inf"', '"-inf"', 'x1="nan"', 'cx="nan"', 'cx="inf"', 'viewBox="0 0 inf'):
+            self.assertNotIn(bad, html.lower())
+
+        # 全非有限坐标工程必须优雅降级，不输出损坏 SVG
+        only_bad = PcbBoard(
+            path="bad.epcb2",
+            tracks=[PcbTrack("GND", 1, 10.0, math.nan, math.inf, 0.0, 0.0)],
+        )
+        bad_html = render_html(rep, pcb=only_bad)
+        self.assertNotIn('id="pcb-svg"', bad_html)
+
+        # 阶梯单价展示与异常格式降级
+        snap_html = _render_snapshot_section({
+            "supply": {
+                "currency": "CNY",
+                "parts": {
+                    "C1": {
+                        "mpn": "RES-10K",
+                        "stock": 50,
+                        "lifecycle": "active",
+                        "price_tiers": [{"qty": 100, "unit_price": 1.2}, {"qty": 1, "unit_price": 2}],
+                    },
+                    "C2": {
+                        "mpn": "BAD-TIER",
+                        "stock": 10,
+                        "lifecycle": "active",
+                        "price_tiers": [{"qty": True, "unit_price": 5}, {"qty": 1, "unit_price": math.nan}],
+                    },
+                },
+            }
+        })
+        self.assertIn("2（2 档阶梯）", snap_html)
+        self.assertIn("<td>—</td>", snap_html)
+
 
 if __name__ == "__main__":
     unittest.main()
