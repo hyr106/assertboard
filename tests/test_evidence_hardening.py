@@ -148,6 +148,28 @@ class EvidenceHardeningTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 read_xlsx_dicts(xp_col)
 
+    def test_duplicate_zip_members_rejected_in_gerber_and_xlsx(self):
+        import zipfile
+        from assertboard.evidence.xlsx_reader import read_xlsx_rows
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dup_gerber = os.path.join(tmp, "dup-gerber.zip")
+            with zipfile.ZipFile(dup_gerber, "w") as zf:
+                zf.writestr("Gerber_TopLayer.GTL", b"")
+                zf.writestr("Gerber_TopLayer.GTL", b"x" * 100)
+            info = inspect_gerber(dup_gerber)
+            self.assertFalse(info.magic_ok)
+            self.assertEqual(info.entries, [])
+            self.assertEqual(info.entry_sizes, {})
+
+            dup_xlsx = os.path.join(tmp, "dup.xlsx")
+            sheet = '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData/></worksheet>'
+            with zipfile.ZipFile(dup_xlsx, "w") as zf:
+                zf.writestr("xl/worksheets/sheet1.xml", sheet)
+                zf.writestr("xl/worksheets/sheet1.xml", sheet)
+            with self.assertRaisesRegex(ValueError, "重复成员"):
+                read_xlsx_rows(dup_xlsx)
+
     def test_topology_and_netlist_malformed_guards(self):
         nl = parse_netlist(
             {

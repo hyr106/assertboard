@@ -131,6 +131,37 @@ class TestArcCopperConnectivity(unittest.TestCase):
         self.assertFalse(nc.fully_connected)
         self.assertTrue(nc.needs_manual_check)
 
+    def test_connectivity_overflow_does_not_false_union_or_silently_fail(self):
+        from assertboard.evidence.pcb import PcbVia
+
+        # Case A: 极大坐标 + 超大直径过孔，禁止 inf <= inf 误判为已连通
+        p1 = PcbPad("U1", "1", "HV_NET", -1e308, 0.0, 20.0, 20.0, 1)
+        p2 = PcbPad("U2", "1", "HV_NET", 1e308, 0.0, 20.0, 20.0, 1)
+        v1 = PcbVia("HV_NET", -1e308, 0.0, 10.0, 1.5e308, record_id="v1", via_type="NORMAL", rule_name="")
+        v2 = PcbVia("HV_NET", 1e308, 0.0, 10.0, 1.5e308, record_id="v2", via_type="NORMAL", rule_name="")
+        board_a = PcbBoard(
+            path="hv.epcb2",
+            pads=[p1, p2],
+            vias=[v1, v2],
+            copper_layers=["TOP", "BOTTOM"],
+            copper_layer_ids={1, 2},
+        )
+        nc_a = analyze_net(board_a, "HV_NET")
+        self.assertFalse(nc_a.fully_connected)
+        self.assertIn("溢出", nc_a.uncertain)
+
+        # Case B: NaN/溢出距离不得静默归为普通断路 FAIL，必须置 uncertain
+        t_far = PcbTrack("HV_NET", 1, 10.0, 1e308, 0.0, 1e308, 10.0, record_id="t1")
+        board_b = PcbBoard(
+            path="hv2.epcb2",
+            pads=[p1],
+            tracks=[t_far],
+            copper_layers=["TOP", "BOTTOM"],
+            copper_layer_ids={1, 2},
+        )
+        nc_b = analyze_net(board_b, "HV_NET")
+        self.assertIn("溢出", nc_b.uncertain)
+
 
 class TestMultilayerViaDigest(unittest.TestCase):
     def test_eight_layer_digest_lists_via_ids_and_spans(self):

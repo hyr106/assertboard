@@ -50,7 +50,14 @@ def _col_to_index(col: str) -> int:
 
 
 def _read_xml_member(zf: zipfile.ZipFile, name: str) -> bytes:
-    info = zf.getinfo(name)
+    infolist = getattr(zf, "infolist", None)
+    if callable(infolist):
+        matches = [i for i in infolist() if i.filename == name]
+        if len(matches) > 1:
+            raise ValueError(f"xlsx 内部存在重复成员: {name}")
+        info = matches[0] if matches else zf.getinfo(name)
+    else:
+        info = zf.getinfo(name)
     if info.file_size > _MAX_XML_BYTES:
         raise ValueError(
             f"xlsx 内部 XML 过大（{info.file_size} 字节，上限 {_MAX_XML_BYTES}）: {name}"

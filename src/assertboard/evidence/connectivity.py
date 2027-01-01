@@ -66,6 +66,25 @@ def _finite_nums(*vals) -> bool:
     return True
 
 
+def _pair_dist(x1: float, y1: float, x2: float, y2: float) -> float:
+    dx = x1 - x2
+    dy = y1 - y2
+    if not (math.isfinite(dx) and math.isfinite(dy)):
+        return math.nan
+    try:
+        d = math.hypot(dx, dy)
+    except OverflowError:
+        return math.nan
+    return d if math.isfinite(d) else math.nan
+
+
+def _contact_check(d: float, thresh: float) -> bool | None:
+    """比较几何距离与接触阈值；任一侧非有限时返回 None（拒绝连通并标记证据不足）。"""
+    if not (_finite_nums(d) and _finite_nums(thresh)):
+        return None
+    return d <= thresh
+
+
 def point_to_segment(px: float, py: float, x1: float, y1: float, x2: float, y2: float) -> float:
     """点到线段的距离（大坐标下按比例归一化，避免平方溢出导致投影钳位错误）。"""
     if not _finite_nums(px, py, x1, y1, x2, y2):
@@ -444,6 +463,7 @@ def analyze_net(
         return n_pad + n_track + n_via + i
 
     # 走线 - 焊盘
+    geom_overflow = False
     for ti, t in enumerate(all_tracks):
         for pi, p in enumerate(pads):
             if pi in invalid_pads:
@@ -451,7 +471,10 @@ def analyze_net(
             if not _layer_ok(t.layer_id, p):
                 continue
             d = point_to_segment(p.x_mil, p.y_mil, t.x1, t.y1, t.x2, t.y2)
-            if d <= p.radius_mil + t.width_mil / 2:
+            hit = _contact_check(d, p.radius_mil + t.width_mil / 2.0)
+            if hit is None:
+                geom_overflow = True
+            elif hit:
                 uf.union(pad_i(pi), track_i(ti))
 
     # 走线 - 走线（同层）
@@ -461,7 +484,10 @@ def analyze_net(
             if a.layer_id != b.layer_id:
                 continue
             d = segment_to_segment(a.x1, a.y1, a.x2, a.y2, b.x1, b.y1, b.x2, b.y2)
-            if d <= (a.width_mil / 2.0 + b.width_mil / 2.0):
+            hit = _contact_check(d, a.width_mil / 2.0 + b.width_mil / 2.0)
+            if hit is None:
+                geom_overflow = True
+            elif hit:
                 uf.union(track_i(i), track_i(j))
 
     # 走线 - 过孔
@@ -470,7 +496,10 @@ def analyze_net(
             if t.layer_id not in contacts[vi]:
                 continue
             d = point_to_segment(v.x_mil, v.y_mil, t.x1, t.y1, t.x2, t.y2)
-            if d <= v.diameter_mil / 2 + t.width_mil / 2:
+            hit = _contact_check(d, v.diameter_mil / 2.0 + t.width_mil / 2.0)
+            if hit is None:
+                geom_overflow = True
+            elif hit:
                 uf.union(track_i(ti), via_i(vi))
 
     # 过孔 - 焊盘
@@ -481,8 +510,11 @@ def analyze_net(
             layers = _pad_layers(p)
             if not contacts[vi] or (layers is not None and contacts[vi].isdisjoint(layers)):
                 continue
-            d = math.hypot(v.x_mil - p.x_mil, v.y_mil - p.y_mil)
-            if d <= p.radius_mil + v.diameter_mil / 2:
+            d = _pair_dist(v.x_mil, v.y_mil, p.x_mil, p.y_mil)
+            hit = _contact_check(d, p.radius_mil + v.diameter_mil / 2.0)
+            if hit is None:
+                geom_overflow = True
+            elif hit:
                 uf.union(pad_i(pi), via_i(vi))
 
     # 过孔 - 过孔
@@ -491,9 +523,15 @@ def analyze_net(
             if contacts[i].isdisjoint(contacts[j]):
                 continue
             a, b = vias[i], vias[j]
-            d = math.hypot(a.x_mil - b.x_mil, a.y_mil - b.y_mil)
-            if d <= (a.diameter_mil / 2.0 + b.diameter_mil / 2.0):
+            d = _pair_dist(a.x_mil, a.y_mil, b.x_mil, b.y_mil)
+            hit = _contact_check(d, a.diameter_mil / 2.0 + b.diameter_mil / 2.0)
+            if hit is None:
+                geom_overflow = True
+            elif hit:
                 uf.union(via_i(i), via_i(j))
+
+    if geom_overflow:
+        unverified.append("部分铜图元坐标/尺寸运算溢出，无法确认连通性")
 
     # POURED 铜皮孤岛 - 焊盘 / 过孔 / 走线端点（显式开启 include_filled_pours 时生效）
     pour_parse_failed = False
