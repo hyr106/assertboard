@@ -319,6 +319,35 @@ class HtmlAndSkillUxTest(unittest.TestCase):
         self.assertNotIn("supply", snaps)
         self.assertIn("datasheet", snaps)
 
+    def test_skill_preflight_handles_bom_and_rejects_duplicate_json_keys(self):
+        import importlib.util
+
+        script = Path(__file__).resolve().parents[1] / "skill" / "assertboard" / "scripts" / "preflight.py"
+        spec = importlib.util.spec_from_file_location("ab_skill_preflight_r17", script)
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bom_af = Path(tmp) / "bom.json"
+            bom_af.write_text(
+                '{"assertions":[{"id":"A-1","kind":"component_count","params":{"min":1}}]}',
+                encoding="utf-8-sig",
+            )
+            audit_bom = mod._audit_case_assertions(Path(CASE_BREATH), bom_af)
+            self.assertEqual(audit_bom["count"], 1)
+            self.assertIsInstance(audit_bom["audit_ok"], bool)
+
+            dup_af = Path(tmp) / "dup.json"
+            dup_af.write_text(
+                '{"assertions":[{"id":"A-1","kind":"net_exists","kind":"manual_confirm"}]}',
+                encoding="utf-8",
+            )
+            res = mod.run_preflight(Path(CASE_BREATH), assertions_file=dup_af)
+            self.assertEqual(res["gate"], "blocked")
+            self.assertFalse(res["assertion_audit"]["audit_ok"])
+            self.assertIn("重复字段", res["assertion_audit"]["schema_errors"][0])
+
 
 if __name__ == "__main__":
     unittest.main()

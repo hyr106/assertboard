@@ -592,6 +592,23 @@ class PrCommentTest(unittest.TestCase):
         self.assertNotIn("\n## injected", body)
         self.assertIn("evil'name ## injected", body)
 
+    def test_load_json_handles_bom_and_rejects_duplicate_json_keys(self) -> None:
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("ab_github_action_r17", HELPER_PATH)
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        with tempfile.TemporaryDirectory() as td:
+            bom_path = Path(td) / "bom.json"
+            bom_path.write_text('{"release":{"decision":"GO"}}', encoding="utf-8-sig")
+            self.assertEqual(mod._load_json(str(bom_path)), {"release": {"decision": "GO"}})
+
+            dup_path = Path(td) / "dup.json"
+            dup_path.write_text('{"release":{"decision":"NO_GO","decision":"GO"}}', encoding="utf-8")
+            self.assertIsNone(mod._load_json(str(dup_path)))
+
 
 if __name__ == "__main__":
     unittest.main()

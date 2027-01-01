@@ -37,8 +37,20 @@ from assertboard.html_report import render_diff_html, render_html  # noqa: E402
 from assertboard.llm.generate import audit_assertion_coverage, validate_assertions  # noqa: E402
 
 
+def _unique_json_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"JSON 存在重复字段: {k!r}")
+        out[k] = v
+    return out
+
+
 def _audit_case_assertions(case_dir: Path, assertions_path: Path) -> dict[str, Any]:
-    raw = json.loads(assertions_path.read_text(encoding="utf-8"))
+    raw = json.loads(
+        assertions_path.read_text(encoding="utf-8-sig"),
+        object_pairs_hook=_unique_json_fields,
+    )
 
     nl = None
     nl_path = _find_netlist(str(case_dir))
@@ -52,7 +64,7 @@ def _audit_case_assertions(case_dir: Path, assertions_path: Path) -> dict[str, A
     intent_file = case_dir / "intent.md"
     if intent_file.is_file():
         try:
-            intent_text = intent_file.read_text(encoding="utf-8")
+            intent_text = intent_file.read_text(encoding="utf-8-sig")
         except (OSError, UnicodeDecodeError):
             intent_text = ""
 
@@ -126,7 +138,7 @@ def run_preflight(
     if assertions_path.exists():
         try:
             audit_info = _audit_case_assertions(case_dir, assertions_path)
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError, RecursionError) as exc:
             audit_info = {
                 "assertions_file": str(assertions_path),
                 "count": 0,

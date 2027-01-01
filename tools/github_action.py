@@ -69,12 +69,21 @@ def _append_text(path: str, text: str) -> None:
         f.write(text)
 
 
+def _unique_json_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    out: dict[str, object] = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"JSON 存在重复字段: {k!r}")
+        out[k] = v
+    return out
+
+
 def _load_json(path: str) -> Optional[dict]:
     try:
-        with open(path, "r", encoding="utf-8") as f:
-            data = json.load(f)
+        with open(path, "r", encoding="utf-8-sig") as f:
+            data = json.load(f, object_pairs_hook=_unique_json_fields)
         return data if isinstance(data, dict) else None
-    except (OSError, ValueError):
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError):
         return None
 
 
