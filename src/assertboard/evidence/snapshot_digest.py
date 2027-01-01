@@ -87,7 +87,7 @@ def render_offline_snapshots_facts(case_dir: str) -> tuple[str, bool, bool, bool
     has_datasheet = False
     p_ds = os.path.join(case_dir, DEFAULT_DATASHEET_FILENAME)
     if os.path.isfile(p_ds):
-        from .datasheet import DatasheetError, load_datasheet_snapshot
+        from .datasheet import DatasheetError, default_unit_for_key, field_value_as, load_datasheet_snapshot
 
         try:
             snap = load_datasheet_snapshot(p_ds)
@@ -98,7 +98,7 @@ def render_offline_snapshots_facts(case_dir: str) -> tuple[str, bool, bool, bool
             lines.append(f"### 数据手册额定/热参数（来自 `{DEFAULT_DATASHEET_FILENAME}`）")
             lines.append("")
             lines.append(
-                "下表数值均为抽取归档时的参数值与规范单位，`value` 即参数数值；`原文` 为该值在 PDF 中所在的原始行，供核对测试条件。"
+                "已知字段按规范单位列值，自定义字段保留归档单位。不可换算的值不能用于计算。原文供核对测试条件。"
             )
             lines.append("")
             for lcsc in sorted(snap["parts"]):
@@ -117,11 +117,18 @@ def render_offline_snapshots_facts(case_dir: str) -> tuple[str, bool, bool, bool
                 for fname in sorted(entry["fields"]):
                     fv = entry["fields"][fname]
                     line_txt = _clean_fact_text(fv.get("line"), 160)
-                    lines.append(f"  | {fname} | {fv.get('value')} | {fv.get('unit', '')} | {line_txt} |")
+                    raw_unit = fv["unit"].strip()
+                    unit = default_unit_for_key(fname) or raw_unit
+                    value, error = field_value_as(fv, unit)
+                    if raw_unit != unit:
+                        origin = f"归档 {fv['value']} {_clean_fact_text(raw_unit)}" if raw_unit else "归档未标单位"
+                        line_txt = "；".join(filter(None, (origin, line_txt)))
+                    shown = "不可换算" if error else str(value)
+                    lines.append(f"  | {fname} | {shown} | {_clean_fact_text(unit)} | {line_txt} |")
                 lines.append("")
             lines.append(
                 "- 降额核对口径：若断言参数给出内联 `rated`，直接用该值；否则按位号的立创编号与 `rated_key` "
-                "在以上字段表中取值（单位已归一到字段规范单位），核对 `applied ≤ rated × limit_ratio`。"
+                "在以上字段表中取值，核对 `applied ≤ rated × limit_ratio`。"
             )
             lines.append(
                 "- 热核算口径：Tj = `ambient_c` + `power_w` × RθJA（°C/W）；允许结温上限 = `tj_max` × `limit_ratio`；"

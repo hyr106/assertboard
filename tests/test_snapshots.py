@@ -2266,6 +2266,24 @@ class TestSpiceWrappedNodeAndSnapshotDigest(unittest.TestCase):
         for bad in ("PASS", "FAIL", "UNVERIFIABLE", "assertions"):
             self.assertNotIn(bad, d_snap)
         self.assertIsNone(sp_re_abs(d_snap))
+        fields = {
+            "Rated Power": {"value": 500, "unit": "mW", "line": "original rating"},
+            "vin_max": {"value": 12, "unit": "mA"},
+            "tj_max": 125,
+            "custom_current": {"value": 5, "unit": "mA"},
+        }
+        _write_json(os.path.join(self.dir, "datasheet-snapshot.json"),
+                    _datasheet_snapshot({"C6186": {"fields": fields}}))
+        digest = build_blind_digest(self.dir, {})
+        for row in (
+            "rated power | 0.5 | W | 归档 500.0 mW；original rating",
+            "vin_max | 不可换算 | V | 归档 12.0 mA",
+            "tj_max | 125.0 | °C | 归档未标单位",
+            "custom_current | 5.0 | mA |",
+        ):
+            with self.subTest(row=row):
+                self.assertIn(row, digest)
+        self.assertNotIn("vin_max | 12.0 | V", digest)
 
     def test_build_digest_primary_path_includes_snapshot_facts(self):
         from unittest import mock
