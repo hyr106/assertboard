@@ -1337,7 +1337,11 @@ def eval_pcb_antenna_and_crystal_guard(a: Assertion, ctx: Context) -> Result:
             return None if unknown else False
 
         for tr in board.tracks:
-            if not (tr.source_layer_known and tr.source_geometry_known):
+            if (
+                not (tr.source_layer_known and tr.source_geometry_known)
+                or type(tr.layer_id) is not int
+                or tr.layer_id <= 0
+            ):
                 unknown_track_geometry = True
                 continue
             if not _finite_nums(tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil) or tr.width_mil < 0:
@@ -1365,9 +1369,13 @@ def eval_pcb_antenna_and_crystal_guard(a: Assertion, ctx: Context) -> Result:
                 )
 
         for arc in getattr(board, "arcs", []):
-            if not (
-                getattr(arc, "source_layer_known", True)
-                and getattr(arc, "source_geometry_known", True)
+            if (
+                not (
+                    getattr(arc, "source_layer_known", True)
+                    and getattr(arc, "source_geometry_known", True)
+                )
+                or type(arc.layer_id) is not int
+                or arc.layer_id <= 0
             ):
                 unknown_track_geometry = True
                 continue
@@ -1757,8 +1765,8 @@ def eval_pcb_layer_copper_usage_balance(a: Assertion, ctx: Context) -> Result:
     len_by_layer: dict[int, float] = {}
     uncertain_geom: list[str] = []
     for tr in board.tracks:
-        if not tr.source_layer_known:
-            uncertain_geom.append(f"走线 {tr.record_id or '?'} 铜层未知，无法统计铜层长度")
+        if not tr.source_layer_known or type(tr.layer_id) is not int or tr.layer_id <= 0:
+            uncertain_geom.append(f"走线 {tr.record_id or '?'} 铜层未知或非法，无法统计铜层长度")
             continue
         if tr.layer_id not in tracked_layers:
             continue
@@ -1775,8 +1783,8 @@ def eval_pcb_layer_copper_usage_balance(a: Assertion, ctx: Context) -> Result:
             continue
         len_by_layer[tr.layer_id] = new_len
     for arc in board.arcs:
-        if not arc.source_layer_known:
-            uncertain_geom.append(f"圆弧 {arc.record_id or '?'} 铜层未知，无法统计铜层长度")
+        if not arc.source_layer_known or type(arc.layer_id) is not int or arc.layer_id <= 0:
+            uncertain_geom.append(f"圆弧 {arc.record_id or '?'} 铜层未知或非法，无法统计铜层长度")
             continue
         if arc.layer_id not in tracked_layers:
             continue
@@ -1819,10 +1827,10 @@ def eval_pcb_layer_copper_usage_balance(a: Assertion, ctx: Context) -> Result:
                 )
             )
     ev = f"对称铜层布线均衡检查：{'; '.join(notes)}"
-    if violations:
-        return _fail(a, violations, ev)
     if uncertain_geom:
         return _unverifiable(a, ev + "；" + "；".join(uncertain_geom[:6]))
+    if violations:
+        return _fail(a, violations, ev)
     if evaluated_pairs == 0:
         return _unverifiable(a, ev + "；所有对称层对铜总长均不足阈值，无法比较")
     return _ok(a, ev)

@@ -1272,6 +1272,51 @@ class EvidenceHardeningTest(unittest.TestCase):
                 )
                 self.assertEqual(r_pp.verdict, Verdict.UNVERIFIABLE)
 
+    def test_track_width_window_and_copper_balance_reject_unknown_or_bool_layer(self):
+        from assertboard.assertion import Assertion, Verdict
+        from assertboard.evaluators import Context, evaluate
+        from assertboard.evidence.pcb import PcbArc, PcbBoard, PcbTrack
+
+        def _eval_board(board, assertion_dict):
+            ctx = Context(case_dir=".", netlist_path="", export_dir=".", pcb_path="mem.epcb2")
+            ctx._pcb = board
+            ctx._pcb_loaded = True
+            return evaluate(Assertion.from_dict(assertion_dict), ctx)
+
+        for label, tracks, arcs in (
+            (
+                "unknown_track_layer",
+                [PcbTrack(net="SIG", layer_id=1, width_mil=10.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0, source_layer_known=False)],
+                [],
+            ),
+            (
+                "bool_arc_layer",
+                [],
+                [PcbArc(net="SIG", layer_id=True, width_mil=10.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0, angle_deg=90.0)],  # type: ignore[arg-type]
+            ),
+        ):
+            board = PcbBoard(path="mem.epcb2", copper_layer_ids={1, 2}, tracks=tracks, arcs=arcs)
+            with self.subTest(kind="width_window", label=label):
+                res = _eval_board(
+                    board,
+                    {"id": "TW-BOOL", "kind": "pcb_track_width_window", "params": {"min_width_mm": 0.1, "max_width_mm": 0.5}},
+                )
+                self.assertEqual(res.verdict, Verdict.UNVERIFIABLE)
+
+        board_bal = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1, 2},
+            tracks=[
+                PcbTrack(net="S1", layer_id=True, width_mil=6.0, x1=0.0, y1=0.0, x2=1000.0, y2=0.0),  # type: ignore[arg-type]
+                PcbTrack(net="S2", layer_id=2, width_mil=6.0, x1=0.0, y1=0.0, x2=1000.0, y2=0.0),
+            ],
+        )
+        r_bal = _eval_board(
+            board_bal,
+            {"id": "CB-BOOL", "kind": "pcb_layer_copper_usage_balance", "params": {"layer_pairs": [[1, 2]], "max_length_ratio": 3.0}},
+        )
+        self.assertEqual(r_bal.verdict, Verdict.UNVERIFIABLE)
+
 
 if __name__ == "__main__":
     unittest.main()

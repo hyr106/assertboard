@@ -992,12 +992,15 @@ def eval_pcb_track_width_window(a: Assertion, ctx: Context) -> Result:
     widths: list[float] = []
     checked = 0
     for kind, obj in objects:
-        if layer_filter:
-            if obj.source_layer_known and obj.layer_id not in layer_filter:
-                continue
-            if not obj.source_layer_known:
-                uncertain = True
-                continue
+        if (
+            not obj.source_layer_known
+            or type(obj.layer_id) is not int
+            or obj.layer_id <= 0
+        ):
+            uncertain = True
+            continue
+        if layer_filter and obj.layer_id not in layer_filter:
+            continue
         if not _finite(obj.width_mil) or obj.width_mil <= 0:
             uncertain = True
             continue
