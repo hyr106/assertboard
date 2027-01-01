@@ -1794,6 +1794,21 @@ class TestDatasheetUnitAndPackageSafety(unittest.TestCase):
             ds.merge_datasheet_snapshot(merged_eq, "C1", e1_diff)
         over = ds.merge_datasheet_snapshot(merged_eq, "C1", e1_diff, overwrite_fields=True)
         self.assertEqual(over["parts"]["C1"]["fields"]["pd_max"]["value"], 0.2)
+        # 自定义字段没有规范单位，数字相同也不能忽略单位变化。
+        reviewed = {"value": 10, "unit": "mA", "line": "manual review"}
+        custom = ds.merge_datasheet_snapshot(None, "C1", {"fields": {"load_budget": reviewed}})
+        for unit in ("A", "V", "", "MA", "mA", " mA "):
+            with self.subTest(unit=unit):
+                incoming = {"fields": {"load_budget": {"value": 10, "unit": unit}}}
+                if unit in ("mA", " mA "):
+                    same = ds.merge_datasheet_snapshot(custom, "C1", incoming)
+                    self.assertEqual(same["parts"]["C1"]["fields"]["load_budget"], reviewed)
+                    continue
+                with self.assertRaisesRegex(ds.DatasheetError, "load_budget.*--overwrite-fields"):
+                    ds.merge_datasheet_snapshot(custom, "C1", incoming)
+                updated = ds.merge_datasheet_snapshot(custom, "C1", incoming, overwrite_fields=True)
+                self.assertEqual(updated["parts"]["C1"]["fields"]["load_budget"]["unit"], unit)
+                self.assertEqual(custom["parts"]["C1"]["fields"]["load_budget"], reviewed)
         # 同编号不同封装拒绝混入
         with self.assertRaises(ds.DatasheetError):
             ds.merge_datasheet_snapshot(merged_eq, "C1", {"package": "0805", "fields": {"pd_max": {"value": 0.1, "unit": "W"}}})

@@ -1686,7 +1686,7 @@ def merge_datasheet_snapshot(
 
     - 合并前对 `base_snapshot` 与 `entry` 做完整校验；失败抛 `DatasheetError`，调用方原文件不受影响；
     - 同编号已存在且封装与本次非空封装不一致 → 拒绝；
-    - 同名字段已存在且换算后数值不同：默认拒绝并提示 `--overwrite-fields`，不静默覆盖人工复核值。
+    - 同名字段换算后数值不同或自定义字段单位不同：默认拒绝并提示 `--overwrite-fields`。
     """
     code = str(lcsc or "").strip().upper()
     new_entry = validate_datasheet_snapshot({"parts": {code: entry}})["parts"][code]
@@ -1725,10 +1725,12 @@ def merge_datasheet_snapshot(
             continue
         ov = old_fields[k]
         exp_u = default_unit_for_key(k)
+        # 自定义字段的施加值按快照原单位解释，不能只比较数字，也不能猜测换算方向。
+        comparable = bool(exp_u) or ov["unit"].strip() == fv["unit"].strip()
         ov_val, ov_err = field_value_as(ov, exp_u)
         nv_val, nv_err = field_value_as(fv, exp_u)
         same = (
-            ov_err == "" and nv_err == "" and ov_val is not None and nv_val is not None
+            comparable and ov_err == "" and nv_err == "" and ov_val is not None and nv_val is not None
             and math.isclose(ov_val, nv_val, rel_tol=1e-9, abs_tol=1e-12)
         )
         if same:
