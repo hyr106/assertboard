@@ -2467,10 +2467,12 @@ def eval_pcb_cpl_match(a: Assertion, ctx: Context) -> Result:
                 )
             )
 
-    def _num(s: str) -> float | None:
+    def _num(s: object) -> float | None:
+        if isinstance(s, bool):
+            return None
         try:
-            v = float(str(s).replace("mm", "").replace("mil", "").strip())
-        except (TypeError, ValueError):
+            v = float(_safe_text(s).replace("mm", "").replace("mil", "").strip())
+        except (TypeError, ValueError, OverflowError):
             return None
         return v if math.isfinite(v) else None
 
@@ -2488,7 +2490,13 @@ def eval_pcb_cpl_match(a: Assertion, ctx: Context) -> Result:
 
         mx, my = _num(row.mid_x), _num(row.mid_y)
         if mx is None or my is None:
-            violations.append(Violation(designator=des, expected="可解析的 Mid X/Y", actual=f"{row.mid_x!r}/{row.mid_y!r}"))
+            violations.append(
+                Violation(
+                    designator=des,
+                    expected="可解析的 Mid X/Y",
+                    actual=f"{_safe_param_repr(row.mid_x)}/{_safe_param_repr(row.mid_y)}",
+                )
+            )
             continue
         if abs(mx - comp.x_mm) > tol or abs(my - comp.y_mm) > tol:
             violations.append(
@@ -2510,11 +2518,11 @@ def eval_pcb_cpl_match(a: Assertion, ctx: Context) -> Result:
             if comp.side != "TOP":
                 violations.append(Violation(designator=des, expected="顶层", actual="底层", detail="所在层不一致"))
         else:
-            uncertain.append(f"器件 {des} 坐标文件层字段 {row.layer!r} 无法识别，无法核对顶/底层")
+            uncertain.append(f"器件 {des} 坐标文件层字段 {_safe_param_repr(row.layer)} 无法识别，无法核对顶/底层")
 
         rot = _num(row.rotation)
         if rot is None:
-            uncertain.append(f"器件 {des} 坐标文件旋转角 {row.rotation!r} 无法解析为有限数值，无法核对角度")
+            uncertain.append(f"器件 {des} 坐标文件旋转角 {_safe_param_repr(row.rotation)} 无法解析为有限数值，无法核对角度")
         elif abs((rot - comp.angle) % 360) > 0.5:
             violations.append(
                 Violation(designator=des, expected=f"{rot}°", actual=f"{comp.angle}°", detail="旋转角度不一致")
@@ -5251,13 +5259,16 @@ def eval_pcb_thermal_via_array(a: Assertion, ctx: Context) -> Result:
         net_pads = [p for p in comp_pads if p.net == thermal_net]
         if not net_pads:
             return _unverifiable(a, f"器件 {des} 上未找到连接 {thermal_net} 的焊盘")
-        valid_area_pads = [
-            p for p in net_pads if _finite_nums(p.width_mil, p.height_mil)
-        ]
-        if valid_area_pads:
-            tpad = max(valid_area_pads, key=lambda p: p.width_mil * p.height_mil)
-        else:
-            tpad = net_pads[0]
+        if any(
+            not _finite_nums(p.width_mil, p.height_mil)
+            or not _finite_nums(p.width_mil * p.height_mil)
+            for p in net_pads
+        ):
+            return _unverifiable(
+                a,
+                f"器件 {des} 在 {thermal_net} 网络上存在尺寸非有限或面积溢出的焊盘，无法唯一确定热焊盘",
+            )
+        tpad = max(net_pads, key=lambda p: p.width_mil * p.height_mil)
 
     if not _finite_nums(tpad.x_mil, tpad.y_mil, tpad.width_mil, tpad.height_mil):
         return _unverifiable(a, f"热焊盘 {des}.{tpad.pin} 几何坐标/尺寸非有限，无法核对散热过孔")
@@ -5283,6 +5294,8 @@ def eval_pcb_thermal_via_array(a: Assertion, ctx: Context) -> Result:
     pad_y_mm = mil_to_mm(tpad.y_mil)
     half_w_mm = max(mil_to_mm(tpad.width_mil) / 2.0, mil_to_mm(10.0)) + pad_margin_mm
     half_h_mm = max(mil_to_mm(tpad.height_mil) / 2.0, mil_to_mm(10.0)) + pad_margin_mm
+    if not _finite_nums(pad_x_mm, pad_y_mm, half_w_mm, half_h_mm):
+        return _unverifiable(a, f"热焊盘 {des}.{tpad.pin} 换算或外扩尺寸溢出，无法核对散热过孔")
     via_layers = load_via_layers(board)
     inside_vias = []
     qualifying = []
@@ -5299,8 +5312,13 @@ def eval_pcb_thermal_via_array(a: Assertion, ctx: Context) -> Result:
         ):
             uncertain.append(f"过孔 {via.record_id or '?'} 孔径/外径非有限或非正，无法核对散热过孔")
             continue
-        if (abs(mil_to_mm(via.x_mil) - pad_x_mm) > half_w_mm + 1e-6 * MIL_TO_MM
-                or abs(mil_to_mm(via.y_mil) - pad_y_mm) > half_h_mm + 1e-6 * MIL_TO_MM):
+        dx_mm = abs(mil_to_mm(via.x_mil) - pad_x_mm)
+        dy_mm = abs(mil_to_mm(via.y_mil) - pad_y_mm)
+        if not _finite_nums(dx_mm, dy_mm):
+            uncertain.append(f"过孔 {via.record_id or '?'} 到热焊盘距离溢出，无法核对散热过孔")
+            continue
+        if (dx_mm > half_w_mm + 1e-6 * MIL_TO_MM
+                or dy_mm > half_h_mm + 1e-6 * MIL_TO_MM):
             continue
         inside_vias.append(via)
         contacts = via_layers.contact_layers(via)

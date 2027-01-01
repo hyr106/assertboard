@@ -1802,6 +1802,115 @@ class EvidenceHardeningTest(unittest.TestCase):
             (case_dir / rel_decoy).mkdir(parents=True)
             self.assertTrue(os.path.isfile(crosscheck._resolve_case_path(str(case_dir), rel_decoy)))
 
+    def test_cpl_num_and_thermal_via_array_guard_overflow_and_bool(self):
+        from assertboard.assertion import Assertion, Verdict
+        from assertboard.evaluators import Context, evaluate
+        from assertboard.evidence.pcb import PcbBoard, PcbComponent, PcbPad, PcbVia
+        from assertboard.evidence.production import CplRow
+
+        def _eval_board(board, assertion_dict, *, cpl=None):
+            ctx = Context(case_dir=".", netlist_path="", export_dir=".", pcb_path="mem.epcb2")
+            ctx._pcb = board
+            ctx._pcb_loaded = True
+            if cpl is not None:
+                ctx._cpl = cpl
+            return evaluate(Assertion.from_dict(assertion_dict), ctx)
+
+        # 1) pcb_thermal_via_array: half_w_mm overflow (large width + huge pad_margin_mm) -> UNVERIFIABLE
+        board_tv1 = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1, 2},
+            components={"U1": PcbComponent(designator="U1", x_mil=0.0, y_mil=0.0, angle=0.0, layer_id=1)},
+            pads=[
+                PcbPad(
+                    designator="U1",
+                    pin="EP",
+                    net="GND",
+                    x_mil=0.0,
+                    y_mil=0.0,
+                    width_mil=1e308,
+                    height_mil=100.0,
+                    layer_id=1,
+                )
+            ],
+            vias=[PcbVia(net="GND", x_mil=0.0, y_mil=0.0, diameter_mil=20.0, hole_mil=10.0, via_type="NORMAL")],
+        )
+        r1 = _eval_board(
+            board_tv1,
+            {
+                "id": "TV-OVF1",
+                "kind": "pcb_thermal_via_array",
+                "params": {"designator": "U1", "thermal_net": "GND", "min_via_count": 1, "pad_margin_mm": 1e308},
+            },
+        )
+        self.assertEqual(r1.verdict, Verdict.UNVERIFIABLE)
+
+        # 2) pcb_thermal_via_array: overflowed pad area (1e200 * 1e200 = inf) fails closed -> UNVERIFIABLE
+        board_tv2 = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1, 2},
+            components={"U1": PcbComponent(designator="U1", x_mil=0.0, y_mil=0.0, angle=0.0, layer_id=1)},
+            pads=[
+                PcbPad(
+                    designator="U1",
+                    pin="BAD",
+                    net="GND",
+                    x_mil=5000.0,
+                    y_mil=5000.0,
+                    width_mil=1e200,
+                    height_mil=1e200,
+                    layer_id=1,
+                ),
+                PcbPad(
+                    designator="U1",
+                    pin="EP",
+                    net="GND",
+                    x_mil=0.0,
+                    y_mil=0.0,
+                    width_mil=100.0,
+                    height_mil=100.0,
+                    layer_id=1,
+                ),
+            ],
+            vias=[PcbVia(net="GND", x_mil=0.0, y_mil=0.0, diameter_mil=20.0, hole_mil=10.0, via_type="NORMAL")],
+        )
+        r2 = _eval_board(
+            board_tv2,
+            {
+                "id": "TV-OVF2",
+                "kind": "pcb_thermal_via_array",
+                "params": {"designator": "U1", "thermal_net": "GND", "min_via_count": 1},
+            },
+        )
+        self.assertEqual(r2.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("面积溢出", r2.note)
+
+        # 3) pcb_cpl_match: _num(True) and _num(10**5000) must not PASS or crash
+        board_cpl = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1, 2},
+            components={"U1": PcbComponent(designator="U1", x_mil=1.0 / 0.0254, y_mil=0.0, angle=0.0, layer_id=1)},
+        )
+        for label, bad_x in (("bool_mid_x", True), ("huge_int_mid_x", 10**5000)):
+            with self.subTest(label=label):
+                r_cpl = _eval_board(
+                    board_cpl,
+                    {"id": "CPL-1", "kind": "pcb_cpl_match", "params": {}},
+                    cpl=[
+                        CplRow(
+                            designator="U1",
+                            footprint="QFN",
+                            mid_x=bad_x,  # type: ignore[arg-type]
+                            mid_y="0",
+                            pad_x="",
+                            pad_y="",
+                            layer="Top",
+                            rotation="0",
+                        )
+                    ],
+                )
+                self.assertIn(r_cpl.verdict, (Verdict.UNVERIFIABLE, Verdict.FAIL))
+
 
 if __name__ == "__main__":
     unittest.main()
