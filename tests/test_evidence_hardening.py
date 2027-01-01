@@ -1716,6 +1716,59 @@ class EvidenceHardeningTest(unittest.TestCase):
                 )
                 self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
 
+    def test_pcb_parse_id_and_handoff_case_and_exp_revisions_guards(self):
+        import importlib.util
+        import json
+        import pathlib
+        import sys
+        import tempfile
+        from assertboard.evidence.pcb import _parse_id
+        from assertboard.handoff import _find_previous_report
+
+        # 1) pcb._parse_id rejects embedded objects with duplicate JSON keys
+        self.assertEqual(_parse_id('["PAD_NET",{"a":1,"a":2}]'), [])
+        self.assertEqual(_parse_id('["PAD_NET","U1","1"]'), ["PAD_NET", "U1", "1"])
+
+        # 2) handoff._find_previous_report ignores non-string case without calling str()
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            job1 = root / "job-1"
+            job1.mkdir()
+            (job1 / "gate.json").write_text(
+                json.dumps({"assertions_sha256": "abc", "report_json": "report.json"}),
+                encoding="utf-8",
+            )
+            (job1 / "report.json").write_text(
+                json.dumps({"case": 123, "results": [{"id": "A1", "verdict": "PASS"}]}),
+                encoding="utf-8",
+            )
+            self.assertIsNone(_find_previous_report(root / "job-2", "abc", case_name="123"))
+
+        # 3) tools/exp_handoff_revisions._read_json rejects BOM? No, accepts BOM & rejects duplicate keys
+        tools_dir = str(pathlib.Path(__file__).resolve().parents[1] / "tools")
+        added = False
+        if tools_dir not in sys.path:
+            sys.path.insert(0, tools_dir)
+            added = True
+        try:
+            spec = importlib.util.spec_from_file_location(
+                "exp_handoff_revisions_test",
+                pathlib.Path(tools_dir) / "exp_handoff_revisions.py",
+            )
+            assert spec and spec.loader
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+        finally:
+            if added:
+                sys.path.remove(tools_dir)
+        with tempfile.TemporaryDirectory() as td:
+            p = pathlib.Path(td) / "dup.json"
+            p.write_text('\ufeff{"a": 1, "a": 2}', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                mod._read_json(p)
+            p.write_text('\ufeff{"a": 1}', encoding="utf-8")
+            self.assertEqual(mod._read_json(p), {"a": 1})
+
 
 if __name__ == "__main__":
     unittest.main()

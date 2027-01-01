@@ -96,7 +96,8 @@ def _find_previous_report(output: Path, assertions_sha256: str, *, case_name: st
             if not saved.get("report_json"):
                 continue
             old = load_report(str(report_path))
-            if case_name and str(old.get("case", "") or "") != case_name:
+            old_case = old.get("case") if isinstance(old.get("case"), str) else ""
+            if case_name and old_case != case_name:
                 continue
         except (OSError, ValueError, RecursionError):
             continue

@@ -12,15 +12,31 @@ import time
 from exp_upstream_handoff import EPRJ3_REV, run, write_json
 
 
+def _unique_json_fields(pairs: list[tuple[str, object]]) -> dict:
+    out: dict = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"JSON 存在重复字段: {k!r}")
+        out[k] = v
+    return out
+
+
+def _read_json(path: Path) -> dict:
+    data = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=_unique_json_fields)
+    if not isinstance(data, dict):
+        raise ValueError(f"JSON 顶层必须是对象: {path}")
+    return data
+
+
 def experiment(builder: Path, work: Path, fixtures: Path) -> dict:
     if run(["git", "rev-parse", "HEAD"], builder).stdout.strip() != EPRJ3_REV:
         raise ValueError(f"官方构建器必须检出 {EPRJ3_REV}")
     inbox, jobs = work / "incoming", work / "jobs"
     work.mkdir(parents=True)
     inbox.mkdir()
-    design = json.loads((fixtures / "design.json").read_text(encoding="utf-8"))
+    design = _read_json(fixtures / "design.json")
     scope = {"RC-1", "RC-4", "RC-5", "RC-6", "RC-7"}
-    spec = json.loads((fixtures / "acceptance.json").read_text(encoding="utf-8"))
+    spec = _read_json(fixtures / "acceptance.json")
     spec["assertions"] = [item for item in spec["assertions"] if item["id"] in scope]
     assertions = work / "acceptance.json"
     write_json(assertions, spec)
@@ -46,8 +62,8 @@ def experiment(builder: Path, work: Path, fixtures: Path) -> dict:
                     time.sleep(0.25)
                 if not gate_file.is_file():
                     raise RuntimeError(f"{revision} 未收到验收结果，见 {work / 'watch.stderr'}")
-                gate = json.loads(gate_file.read_text(encoding="utf-8"))
-                report = json.loads((gate_file.parent / "report.json").read_text(encoding="utf-8"))
+                gate = _read_json(gate_file)
+                report = _read_json(gate_file.parent / "report.json")
                 fails = [item["id"] for item in report["results"] if item["verdict"] == "FAIL"]
                 gates.append({"revision": revision, "board_width_mil": width, "status": gate["status"],
                               "exit_code": gate["exit_code"], "summary": gate["summary"], "failed": fails,

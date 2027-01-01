@@ -535,7 +535,7 @@ def _parse_id(raw) -> list[str]:
         return [_s(x) for x in raw]
     if isinstance(raw, str) and raw.startswith("["):
         try:
-            v = json.loads(raw)
+            v = json.loads(raw, object_pairs_hook=_unique_json_fields)
             if isinstance(v, list):
                 return [_s(x) for x in v]
         except (ValueError, RecursionError):
