@@ -223,6 +223,26 @@ class TestHtmlReport(unittest.TestCase):
         self.assertIn("LCSC 供应快照", doc)
         self.assertIn("数据手册额定快照", doc)
         self.assertIn("SPICE 工作点快照", doc)
+        self.assertIn("spice/op.out", doc)
+        import tempfile
+        from pathlib import Path
+
+        from assertboard.html_report import _load_case_snapshots, _render_snapshot_section
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "spice-operating-point.json")
+            for raw in ('{"nodes":{"vin":true}}', '{"nodes":{"vin":1e-500}}',
+                        '{"nodes":{"vin":5,"VIN":99}}', '{"nodes":{"vin":5,"vin":99}}',
+                        '{"nodes":{"vin":NaN}}', '{"currents":{"v1":1,"v1#branch":2}}'):
+                with self.subTest(raw=raw):
+                    path.write_text(raw, encoding="utf-8")
+                    card = _render_snapshot_section(_load_case_snapshots(tmp))
+                    self.assertIn("工作点快照不可用", card)
+                    self.assertNotIn("kv-chip", card)
+            path.write_text('{"currents":{"v1#branch":-0.25}}', encoding="utf-8")
+            card = _render_snapshot_section(_load_case_snapshots(tmp))
+            self.assertIn("-0.25 A", card)
+            self.assertNotIn("节点电压", card)
         self.assertIn("C6186", doc)
         self.assertIn("AMS1117-3.3", doc)
         self.assertIn("3v3", doc)

@@ -109,14 +109,21 @@ def _layer_label(board: PcbBoard, layer_id: int) -> str:
 
 
 def _load_case_snapshots(case_dir: str | None) -> dict[str, dict[str, Any]]:
-    """只读加载案例根目录下的离线快照 JSON（损坏/缺失一律静默跳过）。"""
+    """只读加载案例快照，工作点沿用引擎的数值与信号校验。"""
     out: dict[str, dict[str, Any]] = {}
     if not case_dir or not os.path.isdir(case_dir):
         return out
+    spice_path = os.path.join(case_dir, "spice-operating-point.json")
+    if os.path.isfile(spice_path):
+        from .evidence.spice import SpiceError, load_operating_point
+
+        try:
+            out["spice"] = load_operating_point(spice_path, include_source=True)
+        except SpiceError:
+            out["invalid_spice"] = {}
     for key, fname in (
         ("supply", "supply-snapshot.json"),
         ("datasheet", "datasheet-snapshot.json"),
-        ("spice", "spice-operating-point.json"),
     ):
         path = os.path.join(case_dir, fname)
         if not os.path.isfile(path):
@@ -204,7 +211,13 @@ def _render_snapshot_section(snapshots: dict[str, dict[str, Any]]) -> str:
         )
 
     spice = snapshots.get("spice")
-    if isinstance(spice, dict):
+    if "invalid_spice" in snapshots:
+        blocks.append(
+            '<div class="snapshot-sub"><h3>SPICE 工作点快照不可用</h3>'
+            '<p class="sub">请用 <code>assertboard spice spice-operating-point.json</code> '
+            '核对文件格式、重复信号和测量值后重新生成报告。</p></div>'
+        )
+    elif isinstance(spice, dict):
         nodes = spice.get("nodes") if isinstance(spice.get("nodes"), dict) else {}
         currents = spice.get("currents") if isinstance(spice.get("currents"), dict) else {}
         node_chips = "".join(

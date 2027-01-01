@@ -194,7 +194,7 @@ def parse_ngspice_text(text: str) -> dict:
     )
 
 
-def load_operating_point(path: str) -> dict:
+def load_operating_point(path: str, *, include_source: bool = False) -> dict:
     """读取 SPICE 工作点快照：按内容自动区分 JSON 与 ngspice 文本输出。"""
     try:
         with open(path, "rb") as f:
@@ -215,7 +215,10 @@ def load_operating_point(path: str) -> dict:
             raise
         except (ValueError, RecursionError) as exc:
             raise SpiceError(f"快照不是合法 JSON: {path}: {exc}") from None
-        return validate_operating_point(data)
+        result = validate_operating_point(data)
+        if include_source and data.get("source"):
+            result["source"] = data["source"]
+        return result
     if path.lower().endswith(".json"):
         raise SpiceError(f"文件扩展名为 .json 但内容不是 JSON 对象: {path}")
     return parse_ngspice_text(text)
