@@ -716,7 +716,7 @@ def eval_pcb_via_pad_clearance(a: Assertion, ctx: Context) -> Result:
     comparable_pairs = 0
     min_gap = math.inf
     for v in vias:
-        if not _finite(v.x_mil, v.y_mil, v.diameter_mil, v.diameter_mil) or v.diameter_mil <= 0:
+        if not _finite(v.x_mil, v.y_mil, v.diameter_mil) or v.diameter_mil <= 0:
             uncertain = True
             continue
         contacts = via_layers.contact_layers(v)
@@ -732,6 +732,9 @@ def eval_pcb_via_pad_clearance(a: Assertion, ctx: Context) -> Result:
                 or p.height_mil <= 0
                 or p.hole_mil < 0
             ):
+                uncertain = True
+                continue
+            if type(p.layer_id) is not int or p.layer_id <= 0:
                 uncertain = True
                 continue
             if p.layer_id == 12 or p.hole_mil > 0:

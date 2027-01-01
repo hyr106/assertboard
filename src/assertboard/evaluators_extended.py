@@ -794,7 +794,13 @@ def eval_pcb_solder_mask_bridge_check(a: Assertion, ctx: Context) -> Result:
             continue
         smd_pads = []
         for p in board.pads_of(des):
+            if type(p.layer_id) is not int or p.layer_id <= 0:
+                unknown = True
+                continue
             if p.layer_id not in (1, 2):
+                continue
+            if isinstance(p.hole_mil, bool):
+                unknown = True
                 continue
             try:
                 hole = float(p.hole_mil)
@@ -1626,6 +1632,16 @@ def eval_pcb_pad_to_pad_clearance(a: Assertion, ctx: Context) -> Result:
     for i in range(len(pads)):
         for j in range(i + 1, len(pads)):
             p1, p2 = pads[i], pads[j]
+            if (
+                type(p1.layer_id) is not int
+                or p1.layer_id <= 0
+                or type(p2.layer_id) is not int
+                or p2.layer_id <= 0
+                or isinstance(p1.hole_mil, bool)
+                or isinstance(p2.hole_mil, bool)
+            ):
+                unknown = True
+                continue
             try:
                 h1, h2 = float(p1.hole_mil), float(p2.hole_mil)
             except (TypeError, ValueError, OverflowError):

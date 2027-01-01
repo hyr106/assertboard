@@ -1227,6 +1227,51 @@ class EvidenceHardeningTest(unittest.TestCase):
                 res = evaluate(a, ctx)
                 self.assertEqual(res.verdict, Verdict.UNVERIFIABLE)
 
+    def test_via_pad_solder_bridge_and_pad_to_pad_reject_bool_layer_and_hole(self):
+        from assertboard.assertion import Assertion, Verdict
+        from assertboard.evaluators import Context, evaluate
+        from assertboard.evidence.pcb import PcbBoard, PcbComponent, PcbPad, PcbVia
+
+        def _eval_board(board, assertion_dict):
+            ctx = Context(case_dir=".", netlist_path="", export_dir=".", pcb_path="mem.epcb2")
+            ctx._pcb = board
+            ctx._pcb_loaded = True
+            return evaluate(Assertion.from_dict(assertion_dict), ctx)
+
+        board_vp = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1, 2},
+            inner_copper_order=[],
+            vias=[PcbVia(net="SIG", x_mil=0.0, y_mil=0.0, diameter_mil=20.0, hole_mil=10.0, via_type="NORMAL")],
+            pads=[PcbPad(designator="U1", pin="1", net="GND", x_mil=200.0, y_mil=0.0, width_mil=20.0, height_mil=20.0, layer_id=True)],  # type: ignore[arg-type]
+        )
+        r_vp = _eval_board(board_vp, {"id": "VP-BOOL", "kind": "pcb_via_pad_clearance", "params": {"min_clearance_mm": 0.2}})
+        self.assertEqual(r_vp.verdict, Verdict.UNVERIFIABLE)
+
+        for label, bad_kwargs in (("bool_layer", {"layer_id": True}), ("bool_hole", {"layer_id": 1, "hole_mil": False})):
+            pads = [
+                PcbPad(designator="U1", pin="1", net="N1", x_mil=0.0, y_mil=0.0, width_mil=20.0, height_mil=20.0, **bad_kwargs),  # type: ignore[arg-type]
+                PcbPad(designator="U1", pin="2", net="N2", x_mil=100.0, y_mil=0.0, width_mil=20.0, height_mil=20.0, layer_id=1),
+            ]
+            board_p = PcbBoard(
+                path="mem.epcb2",
+                copper_layer_ids={1, 2},
+                components={"U1": PcbComponent(designator="U1", x_mil=0.0, y_mil=0.0, angle=0.0, layer_id=1)},
+                pads=pads,
+            )
+            with self.subTest(kind="solder_mask", label=label):
+                r_sm = _eval_board(
+                    board_p,
+                    {"id": "SM-BOOL", "kind": "pcb_solder_mask_bridge_check", "params": {"min_pad_gap_mm": 0.1, "min_pin_count": 2}},
+                )
+                self.assertEqual(r_sm.verdict, Verdict.UNVERIFIABLE)
+            with self.subTest(kind="pad_to_pad", label=label):
+                r_pp = _eval_board(
+                    board_p,
+                    {"id": "PP-BOOL", "kind": "pcb_pad_to_pad_clearance", "params": {"min_clearance_mm": 0.15}},
+                )
+                self.assertEqual(r_pp.verdict, Verdict.UNVERIFIABLE)
+
 
 if __name__ == "__main__":
     unittest.main()
