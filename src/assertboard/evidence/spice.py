@@ -76,9 +76,7 @@ def _finite_number(value: Any) -> bool:
         return False
 
 
-def _validate_map(name: str, value: Any, *, required: bool) -> dict:
-    if value is None and not required:
-        return {}
+def _validate_map(name: str, value: Any) -> dict:
     if not isinstance(value, dict):
         raise SpiceError(f"{name} 必须是对象（名称 → 数值），实际为 {type(value).__name__}")
     out: dict = {}
@@ -98,8 +96,6 @@ def _validate_map(name: str, value: Any, *, required: bool) -> dict:
             )
         seen_norm[norm] = stripped
         out[stripped] = float(num)
-    if required and not out:
-        raise SpiceError(f"{name} 不能为空对象（没有任何可核对的工作点结果）")
     return out
 
 
@@ -112,8 +108,10 @@ def validate_operating_point(data: Any) -> dict:
     for key in ("simulator", "netlist", "captured_at", "source"):
         if data.get(key) is not None and not isinstance(data[key], str):
             raise SpiceError(f"快照字段 {key} 必须是字符串")
-    nodes = _validate_map("nodes", data.get("nodes"), required=True)
-    currents = _validate_map("currents", data.get("currents"), required=False)
+    nodes = _validate_map("nodes", data.get("nodes", {}))
+    currents = _validate_map("currents", data.get("currents", {}))
+    if not nodes and not currents:
+        raise SpiceError("nodes 和 currents 不能同时为空，工作点结果不能为空")
     return {
         "schema": 1,
         "simulator": data.get("simulator") or "",

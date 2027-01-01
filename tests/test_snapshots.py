@@ -1513,6 +1513,8 @@ class TestSpiceOperatingPoint(unittest.TestCase):
             ([], "顶层"),
             ({"nodes": []}, "nodes"),
             ({"nodes": {}}, "不能为空"),
+            ({"currents": {}}, "不能为空"),
+            ({"nodes": None, "currents": {"v1": 1}}, "nodes"),
             ({"nodes": {"vout": "3.3"}}, "有限数值"),
             ({"nodes": {"vout": True}}, "有限数值"),
             ({"nodes": {"vout": float("inf")}}, "有限数值"),
@@ -1637,6 +1639,29 @@ class TestSpiceOperatingPoint(unittest.TestCase):
         self.assertEqual(rc2, 0)
         saved = json.loads(Path(out).read_text(encoding="utf-8"))
         self.assertEqual(saved["nodes"]["vin"], 5.0)
+
+        from assertboard.evidence.snapshot_digest import render_offline_snapshots_facts
+
+        Path(txt).write_text("Source Current\n------ -------\n\nv1#branch -0.25\n", encoding="utf-8")
+        target = os.path.join(self.dir, "spice-operating-point.json")
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(cli_main(["spice", txt, "--json", target]), 0)
+        op = sp.load_operating_point(target)
+        self.assertEqual(op["nodes"], {})
+        self.assertEqual(op["currents"], {"v1#branch": -0.25})
+        self.assertIn("v1#branch | -0.25 A", render_offline_snapshots_facts(self.dir)[0])
+        _write_json(out, {"currents": op["currents"]})
+        branch = {"kind": "current", "name": "V1", "min": -0.25}
+        node = {"kind": "node", "name": "vin", "min": 3}
+        for snapshot in ("op.out", "op.json", "spice-operating-point.json"):
+            for checks, verdict in (([branch], Verdict.PASS), ([branch, node], Verdict.UNVERIFIABLE),
+                                    ([dict(branch, min=-0.2), node], Verdict.FAIL)):
+                with self.subTest(snapshot=snapshot, checks=checks):
+                    result = evaluate(_a("spice_operating_point", {"snapshot": snapshot, "checks": checks}),
+                                      _ctx([], self.dir))
+                    self.assertEqual(result.verdict, verdict, _txt(result))
+                    if node in checks:
+                        self.assertIn("vin", _txt(result))
 
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
