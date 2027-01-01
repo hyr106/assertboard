@@ -376,6 +376,23 @@ class EvidenceHardeningTest(unittest.TestCase):
                 self.assertEqual(minima, {})
                 self.assertIn("规则选择器", reason)
 
+    def test_connectivity_handles_dict_parse_stats_bad_records(self):
+        from assertboard.evidence.connectivity import analyze_net
+        from assertboard.evidence.pcb import PcbBoard, PcbPad
+
+        board = PcbBoard(
+            path="x.epcb2",
+            pads=[
+                PcbPad("R1", "1", "SIG", 0.0, 0.0, 10.0, 10.0, 1),
+                PcbPad("R2", "1", "SIG", 200.0, 0.0, 10.0, 10.0, 1),
+            ],
+            parse_stats={"bad_records": 2},
+        )
+        res = analyze_net(board, "SIG")
+        self.assertFalse(res.fully_connected)
+        self.assertTrue(res.needs_manual_check)
+        self.assertIn("无法解析", res.uncertain)
+
 
 if __name__ == "__main__":
     unittest.main()

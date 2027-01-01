@@ -582,7 +582,12 @@ def analyze_net(
     result.groups = sorted((sorted(g) for g in groups.values()), key=lambda g: (-len(g), g))
     if len(result.groups) > 1:
         parse_stats = getattr(board, "parse_stats", None)
-        if getattr(parse_stats, "bad_records", 0):
+        bad_records = (
+            parse_stats.get("bad_records", 0)
+            if isinstance(parse_stats, dict)
+            else getattr(parse_stats, "bad_records", 0)
+        )
+        if bad_records:
             unverified.append("PCB 存在无法解析的源码记录")
         copper = unmodeled_copper_reason(
             board,

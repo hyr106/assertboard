@@ -671,6 +671,22 @@ class TestRepairWithCustomAssertions(unittest.TestCase):
                 _read_netlist_json(dup_nl)
             self.assertIn("重复字段", str(ctx.exception))
 
+    def test_mechanical_target_rejects_whitespace_only_values(self):
+        from assertboard.assertion import Assertion, Violation
+        from assertboard.repair import _mechanical_target
+
+        v = Violation(designator="R1", expected="   ", actual="10k")
+        for kind, key in (
+            ("component_value", "value"),
+            ("component_footprint", "footprint"),
+            ("component_lcsc", "lcsc"),
+        ):
+            with self.subTest(kind=kind):
+                a = Assertion(id="M1", kind=kind, description="d", params={key: "   "})
+                self.assertIsNone(_mechanical_target(a, v))
+        a_ok = Assertion(id="M2", kind="component_value", description="d", params={"value": " 4.7k "})
+        self.assertEqual(_mechanical_target(a_ok, v), ("Value", "4.7k"))
+
 
 if __name__ == "__main__":
     unittest.main()

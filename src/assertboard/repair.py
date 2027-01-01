@@ -336,6 +336,7 @@ def _mechanical_target(assertion: Assertion, v: Violation) -> tuple[str, str] | 
     else:  # component_lcsc
         want = params.get("lcsc")
         want = _safe_text(want) if want else ""
+    want = want.strip()
     if not want:
         return None
     return prop, want
@@ -355,7 +356,7 @@ def build_proposals(
     if report is None:
         report = run_case(case_dir, assertion_file)
 
-    by_id = {a.id: a for a in assertions}
+    by_id = {a.id.strip(): a for a in assertions}
     bom_rows = _bom_index(ctx)
     proposals: list[Proposal] = []
 
@@ -364,7 +365,7 @@ def build_proposals(
         if not isinstance(r, Result) or r.verdict != Verdict.FAIL:
             continue
         r_aid = _safe_text(r.assertion_id)
-        a = by_id.get(r_aid)
+        a = by_id.get(r_aid.strip())
         if a is None:
             # 报告来自别处（例如归档的模型断言集）时仍要给出方向，不能静默丢弃。
             a = Assertion(id=r_aid, kind=_safe_text(r.kind), description=_safe_text(r.description))
