@@ -373,7 +373,7 @@ def render_markdown(report: Report) -> str:
     if isinstance(prov, dict) and prov:
         lines.append("## 运行时取证来源")
         lines.append("")
-        lines.append(f"- 状态：{'可用' if prov.get('available') else '不可用'}；来源：`{_md_text(prov.get('source', 'none'))}`")
+        lines.append(f"- 状态：{'可用' if prov.get('available') is True else '不可用'}；来源：`{_md_text(prov.get('source', 'none'))}`")
         lines.append(f"- 工程清单哈希（SHA-256）：`{_md_text(prov.get('project_sha256') or '—')}`")
         lines.append(
             f"- 采集时间：{_md_text(prov.get('collected_at') or '—')}；"

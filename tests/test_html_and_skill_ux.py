@@ -896,6 +896,36 @@ class HtmlAndSkillUxTest(unittest.TestCase):
         self.assertIn('failures="1"', xml_fail)
         self.assertIn("NewRegression", xml_fail)
 
+    def test_doctor_engine_and_preflight_strict_bool_status(self):
+        from assertboard.assertion import Report, Result, Verdict
+        from assertboard.doctor import render_doctor_text
+        from assertboard.engine import render_markdown
+        from assertboard.llm.preflight import render_probe_text
+
+        for bad_bool in ("false", "true", 1, 0, None):
+            with self.subTest(bad_bool=repr(bad_bool)):
+                doc_txt = render_doctor_text(
+                    {
+                        "ok": bad_bool,
+                        "cases": {"items": [{"case": "c1", "assertions": 1, "valid_json": bad_bool}]},
+                    }
+                )
+                self.assertIn("总体状态: DEGRADED", doc_txt)
+                self.assertIn("JSON无效", doc_txt)
+
+                rep = Report(
+                    case="c1",
+                    results=[
+                        Result(assertion_id="A1", kind="net_exists", description="d", verdict=Verdict.PASS)
+                    ],
+                    runtime_provenance={"available": bad_bool, "source": "archive"},
+                )
+                md = render_markdown(rep)
+                self.assertIn("- 状态：不可用；", md)
+
+                pf_txt = render_probe_text({"ok": bad_bool, "results": []})
+                self.assertIn("总体状态: NOT_READY", pf_txt)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -394,12 +394,12 @@ def render_doctor_text(diag: dict[str, Any]) -> str:
             tags.append(".eprj3")
         if item.get("has_archived_runtime"):
             tags.append("runtime归档")
-        if not item.get("valid_json"):
+        if item.get("valid_json") is not True:
             tags.append("JSON无效")
         tag_s = f" [{', '.join(tags)}]" if tags else ""
         case_label = f"{_safe_text(item.get('case', '')):22}"
         lines.append(f"    - {case_label} {_n(item.get('assertions')):3} 条断言{tag_s}")
 
     lines.append("")
-    lines.append(f"总体状态: {'READY' if diag.get('ok') else 'DEGRADED'}")
+    lines.append(f"总体状态: {'READY' if diag.get('ok') is True else 'DEGRADED'}")
     return "\n".join(lines)

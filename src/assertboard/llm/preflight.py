@@ -449,13 +449,13 @@ def probe_reviewers(
             r["reviewer"] for r in results if r.get("quota_exhausted")
         ],
         "rate_limited": [
-            r["reviewer"] for r in results if r.get("rate_limited") and not r.get("ok")
+            r["reviewer"] for r in results if r.get("rate_limited") and r.get("ok") is not True
         ],
         "non_retryable": [
-            r["reviewer"] for r in results if r.get("non_retryable") and not r.get("ok")
+            r["reviewer"] for r in results if r.get("non_retryable") and r.get("ok") is not True
         ],
         "suspect_non_model_reply": [
-            r["reviewer"] for r in results if r.get("suspect_non_model_reply") and not r.get("ok")
+            r["reviewer"] for r in results if r.get("suspect_non_model_reply") and r.get("ok") is not True
         ],
         "results": results,
     }
@@ -531,5 +531,5 @@ def render_probe_text(report: dict[str, Any]) -> str:
                 detail += " [疑似网关错误页/非模型回复]"
         lines.append(f"  - {_pf_str(item.get('reviewer'))}: {detail}")
     lines.append("")
-    lines.append(f"总体状态: {'READY' if report.get('ok') else 'NOT_READY'}")
+    lines.append(f"总体状态: {'READY' if report.get('ok') is True else 'NOT_READY'}")
     return _pf_str("\n".join(lines))
