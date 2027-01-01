@@ -577,14 +577,29 @@ def eval_pcb_track_pad_clearance(a: Assertion, ctx: Context) -> Result:
             # 包围盒下界预筛：仅对可能小于阈值的对做精确几何。
             # 焊盘可能带旋转角度，必须用旋转后的轴对齐包围盒（AABB）做下界；
             # 否则 45° 等角度下投影变大时会被按未旋转宽高算出的下界误筛掉。
+            # 先除后加并做有限性守卫，防止大尺寸或极端坐标溢出为 inf/nan 后静默跳过该对。
             angle = float(angle_raw or 0.0)
             rad = math.radians(angle)
             cos_a, sin_a = abs(math.cos(rad)), abs(math.sin(rad))
-            pad_hx = (p.width_mil * cos_a + p.height_mil * sin_a) / 2.0
-            pad_hy = (p.width_mil * sin_a + p.height_mil * cos_a) / 2.0
+            pad_hx = (p.width_mil / 2.0) * cos_a + (p.height_mil / 2.0) * sin_a
+            pad_hy = (p.width_mil / 2.0) * sin_a + (p.height_mil / 2.0) * cos_a
+            if not _finite(pad_hx, pad_hy):
+                uncertain = True
+                continue
             dx = max(p.x_mil - pad_hx - txmax, txmin - (p.x_mil + pad_hx), 0.0)
             dy = max(p.y_mil - pad_hy - tymax, tymin - (p.y_mil + pad_hy), 0.0)
-            if math.hypot(dx, dy) - half_w >= min_mil - 1e-9:
+            if not _finite(dx, dy):
+                uncertain = True
+                continue
+            try:
+                lb = math.hypot(dx, dy) - half_w
+            except OverflowError:
+                uncertain = True
+                continue
+            if not _finite(lb):
+                uncertain = True
+                continue
+            if lb >= min_mil - 1e-9:
                 continue
             dist = _segment_rect_distance(
                 t.x1, t.y1, t.x2, t.y2, p.x_mil, p.y_mil, p.width_mil / 2, p.height_mil / 2,

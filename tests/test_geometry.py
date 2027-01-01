@@ -314,6 +314,21 @@ class ExactClearanceEvaluatorTest(unittest.TestCase):
             with self.subTest(deg=deg):
                 self.assertEqual(arc_points(0.0, 0.0, 10.0, 0.0, deg, "DOT"), [])
 
+    def test_track_to_pad_aabb_overflow_returns_unverifiable(self):
+        # 1) 极端焊盘尺寸在未先除后加时易溢出为 inf；缩放后若 dx/dy 仍溢出必须降级 UNVERIFIABLE
+        pad_far = PcbPad("U1", "1", "GND", 1e308, 0.0, 10.0, 10.0, 1, angle_deg=0.0)
+        track_far = PcbTrack("SIG", 1, 2.0, -1e308, 0.0, -1e308, 10.0, record_id="t_far")
+        b_far = _board(pads=[pad_far], tracks=[track_far])
+        r_far = evaluate(_a("pcb_track_pad_clearance", {"min_clearance_mm": 0.1}), _ctx(board=b_far))
+        self.assertEqual(r_far.verdict, Verdict.UNVERIFIABLE, r_far.evidence)
+
+        # 2) 超大旋转焊盘在旧的先加后除中溢出为 inf；缩放后若与走线重叠或相减溢出，不得静默误放行
+        pad_huge = PcbPad("U1", "1", "GND", 0.0, 0.0, 1.6e308, 1.6e308, 1, angle_deg=45.0)
+        track_near = PcbTrack("SIG", 1, 2.0, -1e308, 0.0, -1e308, 10.0, record_id="t_huge")
+        b_huge = _board(pads=[pad_huge], tracks=[track_near])
+        r_huge = evaluate(_a("pcb_track_pad_clearance", {"min_clearance_mm": 0.1}), _ctx(board=b_huge))
+        self.assertIn(r_huge.verdict, (Verdict.FAIL, Verdict.UNVERIFIABLE), r_huge.evidence)
+
 
 if __name__ == "__main__":
     unittest.main()
