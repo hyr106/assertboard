@@ -58,6 +58,16 @@ def _bucket_items(buckets: dict[str, Any], key: str) -> list[dict[str, Any]]:
     return [it for it in raw if isinstance(it, dict)]
 
 
+def _unique_json_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """在 JSON 解码阶段拒绝重复键，防止 {"verdict":"FAIL","verdict":"PASS"} 静默覆盖失败结果。"""
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"JSON 存在重复字段: {_safe_str(key)!r}")
+        result[key] = value
+    return result
+
+
 def validate_report(data: Any, *, source: str = "报告") -> dict[str, Any]:
     """校验报告 JSON 的基础结构，避免畸形 results 条目在门禁/增量路径中崩溃。"""
     source_s = _safe_str(source)
@@ -79,9 +89,10 @@ def validate_report(data: Any, *, source: str = "报告") -> dict[str, Any]:
             raise ValueError(
                 f"{source_s} results[{idx}].verdict 必须是 {'/'.join(VALID_REPORT_VERDICTS)} 之一，实际为 {_safe_str(item['verdict'])!r}"
             )
-        if item["id"] in seen:
+        norm_id = item["id"].strip()
+        if norm_id in seen:
             raise ValueError(f"{source_s} results 存在重复断言 ID: {_safe_str(item['id'])}")
-        seen.add(item["id"])
+        seen.add(norm_id)
     return data
 
 
@@ -90,7 +101,7 @@ def load_report(path: str) -> dict[str, Any]:
         raise ValueError(f"报告路径必须是非空字符串或路径对象，实际为 {type(path).__name__}")
     try:
         with open(path, encoding="utf-8-sig") as f:
-            data = json.load(f)
+            data = json.load(f, object_pairs_hook=_unique_json_fields)
     except FileNotFoundError:
         raise
     except (OSError, ValueError, RecursionError) as exc:

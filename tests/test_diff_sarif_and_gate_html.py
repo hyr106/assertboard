@@ -71,6 +71,28 @@ class DiffSarifAndGateHtmlTest(unittest.TestCase):
         self.assertNotIn("<img src=x onerror=alert(1)>", html)
         self.assertIn("&lt;img src=x onerror=alert(1)&gt;", html)
 
+    def test_load_report_rejects_duplicate_json_keys_and_trimmed_id_dups(self):
+        import tempfile
+        from assertboard.diff import load_report, validate_report
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bad_json = Path(tmp) / "dup.json"
+            bad_json.write_text(
+                '{"case":"demo","results":[{"id":"A-1","verdict":"FAIL","verdict":"PASS"}]}',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "重复字段"):
+                load_report(str(bad_json))
+
+        with self.assertRaisesRegex(ValueError, "重复断言 ID"):
+            validate_report({
+                "case": "demo",
+                "results": [
+                    {"id": "A-1", "verdict": "FAIL"},
+                    {"id": " A-1 ", "verdict": "PASS"},
+                ],
+            })
+
     def test_render_diff_html_severity_filter_csv_and_surrogates(self):
         xss = "<script>alert(2)</script>\ud800"
         old = {
