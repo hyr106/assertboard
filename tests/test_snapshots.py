@@ -1102,6 +1102,34 @@ class TestSpiceOperatingPoint(unittest.TestCase):
             sp.parse_ngspice_text("no tables here")
         self.assertIn("没有可解析", str(cm.exception))
 
+    def test_current_alias_is_symmetric_and_never_truncates_the_source_name(self):
+        result = sp.validate_operating_point({"nodes": {"v1": 3}, "currents": {"V10#branch": -1, "v1": 2}})
+        self.assertEqual(sp.lookup_signal(result, "current", "v1"), 2)
+        self.assertEqual(sp.lookup_signal(result, "current", " V1#BRANCH "), 2)
+        self.assertEqual(sp.lookup_signal(result, "current", "v10"), -1)
+        self.assertIsNone(sp.lookup_signal(result, "node", "v1#branch"))
+        with self.assertRaises(sp.SpiceError):
+            sp.validate_operating_point({"nodes": {"v1": 3}, "currents": {"#branch": 1}})
+
+    def test_similar_current_names_cannot_mask_a_missing_or_failing_source(self):
+        ctx = _ctx([], self.dir)
+        check = _a("spice_operating_point", {
+            "snapshot": "op.log", "checks": [{"kind": "current", "name": "V1", "max": 0}],
+        })
+        for rows, expected in (
+            ("v10#branch -0.1", Verdict.UNVERIFIABLE),
+            ("v10#branch -0.1\nv1#branch 0.2", Verdict.FAIL),
+            ("v1#branch 0.2\nv10#branch -0.1", Verdict.FAIL),
+            ("v10#branch 0.1\nv1#branch -0.2", Verdict.PASS),
+        ):
+            with self.subTest(rows=rows):
+                with open(os.path.join(self.dir, "op.log"), "w", encoding="utf-8") as f:
+                    f.write("Node Voltage\nvin 5\nSource Current\n" + rows + "\n")
+                result = evaluate(check, ctx)
+                self.assertEqual(result.verdict, expected)
+                if expected == Verdict.FAIL:
+                    self.assertEqual(result.violations[0].actual, "0.2 A")
+
     def test_real_ngspice41_log_does_not_leak_model_parameter_tables(self):
         """真实 ngspice-41 -b 输出：Source 表后紧跟 Resistor models / Vsource 参数表。"""
         text = (
@@ -1245,6 +1273,7 @@ class TestSpiceOperatingPoint(unittest.TestCase):
             ctx,
         )
         self.assertEqual(r3.verdict, Verdict.FAIL)
+        self.assertIn("节点 vout", _txt(r3))
 
         with open(os.path.join(self.dir, "spice-operating-point.json"), "w", encoding="utf-8") as f:
             f.write("not json or ngspice output")

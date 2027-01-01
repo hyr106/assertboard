@@ -641,6 +641,8 @@ def eval_spice_operating_point(a: Assertion, ctx: Context) -> Result:
         f"命中窗口 {len(matched)}，违规 {len(violations)}，无法核对 {len(unverified)}"
     )
     if violations:
+        if unverified:
+            evidence += "；另有无法核对项：" + "；".join(unverified[:8])
         return _fail(a, violations[:30], evidence)
     if unverified:
         return _unverifiable(a, evidence + "：" + "；".join(unverified[:8]))

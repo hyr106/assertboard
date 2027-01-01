@@ -59,6 +59,14 @@ def _norm_node_name(name: str) -> str:
     return m.group(1) if m else str(name or "").strip()
 
 
+def _signal_key(kind: str, name: str) -> str:
+    """Use the same exact signal identity for duplicate checks and lookup."""
+    key = name.strip().lower()
+    if kind == "current":
+        return key.removesuffix("#branch").strip()
+    return _norm_node_name(key)
+
+
 def _finite_number(value: Any) -> bool:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return False
@@ -81,13 +89,9 @@ def _validate_map(name: str, value: Any, *, required: bool) -> dict:
         if not _finite_number(num):
             raise SpiceError(f"{name}[{key}] 必须是有限数值（V 或 A），实际为 {num!r}")
         stripped = key.strip()
-        if name == "nodes":
-            norm = _norm_node_name(stripped).lower()
-        elif name == "currents":
-            low = stripped.lower()
-            norm = low[:-7] if low.endswith("#branch") else low
-        else:
-            norm = stripped.lower()
+        norm = _signal_key("node" if name == "nodes" else "current", stripped)
+        if not norm:
+            raise SpiceError(f"{name} 的信号名称不能为空: {key!r}")
         if norm in seen_norm:
             raise SpiceError(
                 f"{name} 存在归一后重复的键: {seen_norm[norm]!r} 与 {stripped!r}"
@@ -213,17 +217,14 @@ def lookup_signal(result: dict, kind: str, name: str) -> float | None:
     mapping = result.get(key) if isinstance(result, dict) else None
     if not isinstance(mapping, dict):
         return None
-    want = str(name or "").strip().lower()
-    if kind == "node":
-        want = _norm_node_name(want).lower()
+    if kind not in ("node", "current"):
+        return None
+    want = _signal_key(kind, str(name or ""))
+    if not want:
+        return None
     for nm, value in mapping.items():
         if not isinstance(nm, str):
             continue
-        nm_norm = _norm_node_name(nm).lower() if kind == "node" else nm.strip().lower()
-        if nm_norm == want:
+        if _signal_key(kind, nm) == want:
             return float(value) if _finite_number(value) else None
-        # ngspice 批处理表把电压源支路写作 v1#branch，断言里常写 v1；两者等价互通
-        if kind == "current":
-            if nm_norm == want + "#branch" or (nm_norm.endswith("#branch") and nm_norm[:-8] == want):
-                return float(value) if _finite_number(value) else None
     return None
