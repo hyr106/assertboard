@@ -1272,19 +1272,26 @@ def eval_pcb_board_outline_valid(a: Assertion, ctx: Context) -> Result:
         return res
 
     try:
-        raw = [(float(x), float(y)) for x, y in board.outline_points]
+        raw: list[tuple[float, float]] = []
+        for x, y in board.outline_points:
+            if isinstance(x, bool) or isinstance(y, bool):
+                return _unverifiable(a, "板框顶点坐标包含布尔值，无法判定")
+            raw.append((float(x), float(y)))
     except (TypeError, ValueError, OverflowError):
         return _unverifiable(a, "板框顶点坐标无法解析为数值，无法判定")
     if not raw:
         return _unverifiable(a, "PCB 中未找到板框（OUTLINE 层无图元）")
     if board.outline_has_arc:
         return _unverifiable(a, "板框含圆弧（OUTLINE 弧线），当前仅能按折线近似，无法可靠判定自交/面积")
+    if not all(_finite(x, y) for x, y in raw):
+        return _unverifiable(a, "板框顶点包含非有限坐标，无法判定")
 
     pts = list(raw)
-    if len(pts) >= 2 and math.hypot(pts[0][0] - pts[-1][0], pts[0][1] - pts[-1][1]) <= 1e-6:
-        pts.pop()
-    if not all(_finite(x, y) for x, y in pts):
-        return _unverifiable(a, "板框顶点包含非有限坐标，无法判定")
+    if len(pts) >= 2:
+        dx0 = pts[0][0] - pts[-1][0]
+        dy0 = pts[0][1] - pts[-1][1]
+        if math.isfinite(dx0) and math.isfinite(dy0) and math.hypot(dx0, dy0) <= 1e-6:
+            pts.pop()
 
     # 面积（鞋带公式）。极端大坐标会让乘积/求和溢出为非有限值，
     # 若继续参与 min/max_area 比较会误判面积违规或让后续 round() 崩溃。

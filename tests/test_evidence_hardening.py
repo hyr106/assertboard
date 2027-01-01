@@ -949,6 +949,40 @@ class EvidenceHardeningTest(unittest.TestCase):
                 self.assertEqual(html_report._find_case_pcb(str(root)), "sentinel")
             mock_pcb.assert_called_once_with(str(real_pcb))
 
+    def test_board_outline_valid_rejects_bool_and_checks_finiteness_before_closing_pop(self):
+        import math
+
+        from assertboard.assertion import Assertion, Verdict
+        from assertboard.evaluators import Context, evaluate
+        from assertboard.evidence.pcb import PcbBoard
+
+        a = Assertion.from_dict({"id": "OL-1", "kind": "pcb_board_outline_valid", "params": {}})
+        for label, pts, expected_substr in (
+            (
+                "bool_vertex",
+                [(True, 0.0), (100.0, 0.0), (100.0, 100.0), (0.0, 100.0)],
+                "布尔值",
+            ),
+            (
+                "nan_closing_vertex",
+                [(0.0, 0.0), (100.0, 0.0), (100.0, 100.0), (0.0, 100.0), (math.nan, 0.0)],
+                "非有限",
+            ),
+            (
+                "huge_diff_no_overflow",
+                [(1e308, 0.0), (-1e308, 0.0), (0.0, 1e308), (-1e308, 0.0)],
+                "溢出",
+            ),
+        ):
+            board = PcbBoard(path="mem.epcb2", outline_points=pts)
+            ctx = Context(case_dir=".", netlist_path="", export_dir=".", pcb_path="mem.epcb2")
+            ctx._pcb = board
+            ctx._pcb_loaded = True
+            with self.subTest(label=label):
+                res = evaluate(a, ctx)
+                self.assertEqual(res.verdict, Verdict.UNVERIFIABLE)
+                self.assertIn(expected_substr, res.note)
+
 
 if __name__ == "__main__":
     unittest.main()
