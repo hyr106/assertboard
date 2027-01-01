@@ -1078,8 +1078,8 @@ def unit_factor(unit: str | None, expected_unit: str) -> float | None:
 
 
 def default_unit_for_key(key: str) -> str:
-    """规范字段对应的默认规范单位；未收录的自定义字段返回空串。"""
-    return _default_unit(str(key or "").strip().lower())
+    """规范字段及已知别名使用同一单位；未收录的自定义字段返回空串。"""
+    return _default_unit(known_field_key(str(key or "")))
 
 
 def _clean_raw_unit(u: str) -> str:

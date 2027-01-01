@@ -1693,6 +1693,24 @@ class TestDatasheetUnitAndPackageSafety(unittest.TestCase):
             ctx,
         )
         self.assertEqual(r_pass.verdict, Verdict.PASS, r_pass.note)
+        # 别名只决定规范单位，不改变快照取值键，也不猜测自定义字段。
+        for key, unit, applied, expected in (
+            ("Rated Power", "mW", 0.45, Verdict.FAIL),
+            ("额定功率", "mW", 0.40, Verdict.PASS),
+            ("PD", "mA", 0.35, Verdict.UNVERIFIABLE),
+            ("V_DSS", "mV", 0.45, Verdict.FAIL),
+            ("custom_power", "mW", 350, Verdict.PASS),
+            ("pd_max", "mW", 0.45, Verdict.UNVERIFIABLE),
+        ):
+            with self.subTest(key=key, unit=unit):
+                fields = {"PD" if key == "pd_max" else key: {"value": 500, "unit": unit}}
+                _write_json(
+                    os.path.join(self.dir, "datasheet-snapshot.json"),
+                    _datasheet_snapshot({"C1": {"fields": fields}}),
+                )
+                check = {"designator": "Q1", "applied": applied, "rated_key": key}
+                result = evaluate(_a("component_derating", {"checks": [check]}), ctx)
+                self.assertEqual(result.verdict, expected, _txt(result))
         # 单位错误的 vin_max 不能当热阻用（℃/W 量纲不符 -> UNVERIFIABLE）
         _write_json(
             os.path.join(self.dir, "datasheet-snapshot.json"),

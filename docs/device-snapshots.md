@@ -260,6 +260,9 @@ python -m assertboard datasheet <resistor.pdf> --lcsc C25804 --package 0603 --sn
 - **单位换算**：`component_derating`（读 `rated_key`）与 `thermal_margin`（读 `r_theta_key` / `tj_max_key`）
   从快照取值时按规范单位换算（`mW→W` 等）；若快照字段单位与目标量纲不符（如把 `mA` 单位字段当电压用），
   返回 `UNVERIFIABLE` 并说明量纲不兼容。
+  降额检查对已收录的字段别名也执行单位换算。例如 `rated_key` 和快照均写 `Rated Power`，
+  额定值为 500 mW，降额系数为 0.8，允许值就是 0.4 W，施加 0.45 W 时判定为 `FAIL`。
+  别名只用于识别单位。快照只有 `PD` 时，指定 `pd_max` 仍会提示缺少证据。自定义字段的施加值须与快照同单位。
 - **封装一致性核对**：当快照条目声明了非空 `package` 时，求值器检查对应位号网表的 `supplier_footprint` /
   `footprint_name`。至少一个字段需给出可识别的封装，所有识别出的型号须与快照唯一对应。比如供应商写 `0603`、封装名为 `R0805`，两者冲突，即使手册写了 `0603`，也会返回 `UNVERIFIABLE`。报告列出两个网表字段，方便复核。
   `SOIC-8` 与 `SO-8` 按已有别名处理，`SOT-23-5`、`SOT-23-6` 与无后缀的 `SOT-23` 分开核对。无法识别的自定义封装需人工复核。快照未声明 `package` 时不额外推断封装。
