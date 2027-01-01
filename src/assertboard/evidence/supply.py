@@ -60,6 +60,8 @@ def _finite_number(value: Any) -> bool:
 def _validate_part(lcsc: str, part: Any) -> dict:
     if not isinstance(part, dict):
         raise SnapshotError(f"parts[{lcsc}] 必须是对象，实际为 {type(part).__name__}")
+    if part.get("mpn") is not None and not isinstance(part["mpn"], str):
+        raise SnapshotError(f"parts[{lcsc}].mpn 必须是字符串")
     stock = part.get("stock")
     if isinstance(stock, bool) or not isinstance(stock, int) or stock < 0:
         raise SnapshotError(f"parts[{lcsc}].stock 必须是非负整数，实际为 {stock!r}")

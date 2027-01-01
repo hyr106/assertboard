@@ -260,6 +260,34 @@ class TestLcscSupplyStatus(unittest.TestCase):
         r = evaluate(check, ctx)
         self.assertEqual(r.verdict, Verdict.PASS)
         self.assertIn("BOM 成本 20.00", _txt(r))
+        # 同编号的第二个位号型号冲突时，不能借用第一颗的供货记录或数量折扣。
+        part["mpn"] = " R-A "
+        self._snapshot({"c1": part})
+        for mpn in ("R-B", "", "R-A"):
+            with self.subTest(mpn=mpn):
+                board = _ctx([_comp("R1", "c1", mpn="R-A"), _comp("r2", "C1", mpn=mpn)], self.dir)
+                result = evaluate(check, board)
+                if mpn == "R-A":
+                    self.assertEqual(result.verdict, Verdict.PASS, _txt(result))
+                else:
+                    self.assertEqual(result.verdict, Verdict.UNVERIFIABLE)
+                    self.assertIn("r2", _txt(result))
+                    self.assertIn("R-A", _txt(result))
+                    self.assertNotIn("BOM 成本 20.00", _txt(result))
+        self._snapshot({"C1": dict(part, stock=9)})
+        partial = _ctx([_comp("R1", "C1", mpn="R-A"), _comp("R2", "c1", mpn="R-B")], self.dir)
+        result = evaluate(check, partial)
+        self.assertEqual(result.verdict, Verdict.FAIL)
+        self.assertEqual([v.designator for v in result.violations], ["R1"])
+        self.assertIn("库存 ≥ 10", result.violations[0].expected)
+        self._snapshot({"C1": part, "C2": {"stock": 0, "lifecycle": "active"}})
+        mixed = _ctx([_comp("R1", "C1", mpn="R-B"), _comp("R3", "C2")], self.dir)
+        result = evaluate(check, mixed)
+        self.assertEqual(result.verdict, Verdict.FAIL)
+        self.assertEqual([v.designator for v in result.violations], ["R3"])
+        self.assertIn("R-B", _txt(result))
+        self._snapshot({"C1": dict(part, mpn=123)})
+        self.assertEqual(evaluate(check, ctx).verdict, Verdict.UNVERIFIABLE)
 
     def test_supply_empty_scope_and_unlabelled_parts_cannot_pass(self):
         self._snapshot({"C1": {"stock": 10, "lifecycle": "active"}})

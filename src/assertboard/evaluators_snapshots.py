@@ -113,18 +113,26 @@ def _package_tokens(text: str) -> set[str]:
     return tokens
 
 
-def _snapshot_identity_problem(comp: Component, snapshot: dict, lcsc: str) -> str:
-    """读取额定值前，逐项核对手册声明的制造商型号和封装。"""
-    parts = snapshot.get("parts") if isinstance(snapshot, dict) else {}
-    entry = parts.get(str(lcsc or "").strip().upper()) if isinstance(parts, dict) else None
-    mpn = (entry or {}).get("mpn")
+def _mpn_problem(comp: Component, lcsc: str, entry: dict) -> str:
+    """供应与手册快照使用相同的型号匹配规则。"""
+    mpn = (entry.get("mpn") or "").strip()
     if mpn:
         actual = (comp.manufacturer_part or "").strip()
         if mpn != actual:
             return (
                 f"快照 {lcsc} 的 MPN 为 {mpn}，位号 {comp.designator} 的网表 Manufacturer Part "
-                f"为 {actual or '缺失'}，无法确认器件型号，请核对立创编号和手册"
+                f"为 {actual or '缺失'}，无法确认器件型号，请核对立创编号和快照"
             )
+    return ""
+
+
+def _snapshot_identity_problem(comp: Component, snapshot: dict, lcsc: str) -> str:
+    """读取额定值前，逐项核对手册声明的制造商型号和封装。"""
+    parts = snapshot.get("parts") if isinstance(snapshot, dict) else {}
+    entry = parts.get(str(lcsc or "").strip().upper()) if isinstance(parts, dict) else None
+    issue = _mpn_problem(comp, lcsc, entry or {})
+    if issue:
+        return issue
     snap_pkg = str((entry or {}).get("package") or "").strip()
     if not snap_pkg:
         return ""
@@ -237,11 +245,22 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
     total_cost = 0.0
     for lcsc in sorted(by_lcsc):
         des_list = by_lcsc[lcsc]
-        label = ",".join(des_list)
         part = part_lookup(snapshot, lcsc)
         if part is None:
-            missing_in_snapshot.append(f"{lcsc}({label})")
+            missing_in_snapshot.append(f"{lcsc}({','.join(des_list)})")
             continue
+        confirmed = []
+        for des in des_list:
+            issue = _mpn_problem(index[des.upper()][0], lcsc, part)
+            if issue:
+                gaps.append(issue)
+            else:
+                confirmed.append(des)
+        if not confirmed:
+            continue
+        # 已核实的最低需求仍可证明缺货。型号有缺口时下方不作整板预算判定。
+        des_list = confirmed
+        label = ",".join(des_list)
         need = len(des_list) * boards
         stock = part["stock"]
         if stock < need:
@@ -280,7 +299,7 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
             gaps.append("BOM 总成本计算溢出（非有限数），无法核算预算")
         elif gaps or missing_lcsc:
             # Unknown quantities can change the applicable price tier for a known part.
-            cost_note = "；位号或编号不完整，无法确定 BOM 成本"
+            cost_note = "；位号、编号或型号证据不完整，无法确定 BOM 成本"
         else:
             partial = bool(missing_price or missing_in_snapshot)
             actual = ("至少 " if partial else "") + f"{total_cost:.2f}"
