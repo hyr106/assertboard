@@ -574,22 +574,41 @@ def eval_led_matrix_connectivity(a: Assertion, ctx: Context) -> Result:
       col_net_regex  列网络正则（第一个捕获组为列号）
       rows / cols    期望的行数 / 列数
     """
+    prefix = a.params.get("prefix")
+    if not isinstance(prefix, str) or not prefix.strip():
+        return _error(a, "params.prefix 必须为非空字符串")
+    want_count = _to_int(a.params.get("count"))
+    pins_per = _to_int(a.params.get("pins_per_led", 2))
+    rows_n = _to_int(a.params.get("rows"))
+    cols_n = _to_int(a.params.get("cols"))
+    if (
+        want_count is None or want_count <= 0
+        or pins_per is None or pins_per <= 0
+        or rows_n is None or rows_n <= 0
+        or cols_n is None or cols_n <= 0
+    ):
+        return _error(a, "params.count / pins_per_led / rows / cols 必须为正整数")
+
+    raw_row_re = a.params.get("row_net_regex")
+    raw_col_re = a.params.get("col_net_regex")
+    if (
+        not isinstance(raw_row_re, str) or not raw_row_re
+        or not isinstance(raw_col_re, str) or not raw_col_re
+    ):
+        return _error(a, "row_net_regex / col_net_regex 必须为非空字符串")
+    try:
+        row_re = re.compile(raw_row_re)
+        col_re = re.compile(raw_col_re)
+    except re.error as exc:
+        return _error(a, f"行/列网络正则不合法：{exc}")
+    if row_re.groups < 1 or col_re.groups < 1:
+        return _error(a, "row_net_regex / col_net_regex 必须各包含至少 1 个捕获组")
+
     ev, prod, res = _production(a, ctx)
     if prod is None:
         return res
 
     table = _sch_table(prod)
-    prefix = str(a.params["prefix"])
-    want_count = int(a.params["count"])
-    pins_per = int(a.params.get("pins_per_led", 2))
-    rows_n = int(a.params["rows"])
-    cols_n = int(a.params["cols"])
-
-    try:
-        row_re = re.compile(str(a.params["row_net_regex"]))
-        col_re = re.compile(str(a.params["col_net_regex"]))
-    except re.error as exc:
-        return _error(a, f"行/列网络正则不合法：{exc}")
 
     leds = {d: t for d, t in table.items() if d.startswith(prefix)}
     if not leds:

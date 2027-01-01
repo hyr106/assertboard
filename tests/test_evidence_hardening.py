@@ -2540,6 +2540,47 @@ class EvidenceHardeningTest(unittest.TestCase):
                 )
                 self.assertEqual(res.verdict, Verdict.ERROR)
 
+    def test_led_matrix_connectivity_rejects_bad_params_and_missing_capture_group(self):
+        from assertboard.assertion import Assertion, Verdict
+        from assertboard.evaluators import Context, evaluate
+        from assertboard.evidence.runtime import RuntimeEvidence
+
+        ev = RuntimeEvidence(
+            available=True,
+            source="archived",
+            cli_version="test",
+            production={"sch": {"table": {"LED1": {"pins": {"1": "ROW1", "2": "COL1"}}}}},
+        )
+        ctx = Context(case_dir=".", netlist_path="", export_dir=".", runtime_evidence=ev)
+        base = {
+            "prefix": "LED",
+            "count": 1,
+            "pins_per_led": 2,
+            "rows": 1,
+            "cols": 1,
+            "row_net_regex": r"ROW(\d+)",
+            "col_net_regex": r"COL(\d+)",
+        }
+        bad_overrides = [
+            {"prefix": None},
+            {"prefix": ""},
+            {"count": True},
+            {"rows": 0},
+            {"cols": 1.5},
+            {"pins_per_led": False},
+            {"row_net_regex": r"ROW\d+"},
+            {"col_net_regex": r"COL\d+"},
+        ]
+        for ov in bad_overrides:
+            params = dict(base)
+            params.update(ov)
+            with self.subTest(override=ov):
+                res = evaluate(
+                    Assertion.from_dict({"id": "LED-BAD", "kind": "led_matrix_connectivity", "params": params}),
+                    ctx,
+                )
+                self.assertEqual(res.verdict, Verdict.ERROR)
+
 
 if __name__ == "__main__":
     unittest.main()
