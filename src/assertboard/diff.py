@@ -96,17 +96,28 @@ def validate_report(data: Any, *, source: str = "报告") -> dict[str, Any]:
     return data
 
 
-def load_report(path: str) -> dict[str, Any]:
-    if not isinstance(path, (str, os.PathLike)) or not str(path).strip():
-        raise ValueError(f"报告路径必须是非空字符串或路径对象，实际为 {type(path).__name__}")
+def _coerce_path(path: Any, label: str) -> str:
+    if not isinstance(path, (str, os.PathLike)):
+        raise ValueError(f"{label}路径必须是非空字符串或路径对象，实际为 {type(path).__name__}")
     try:
-        with open(path, encoding="utf-8-sig") as f:
+        raw = os.fspath(path)
+    except TypeError as exc:
+        raise ValueError(f"{label}路径对象无效: {type(path).__name__}: {_safe_str(exc)}") from exc
+    if not isinstance(raw, str) or not raw.strip():
+        raise ValueError(f"{label}路径必须是非空字符串，实际为 {type(raw).__name__}")
+    return raw
+
+
+def load_report(path: str) -> dict[str, Any]:
+    path_s = _coerce_path(path, "报告")
+    try:
+        with open(path_s, encoding="utf-8-sig") as f:
             data = json.load(f, object_pairs_hook=_unique_json_fields)
     except FileNotFoundError:
         raise
     except (OSError, ValueError, RecursionError) as exc:
-        raise ValueError(f"报告不可读或不是合法 JSON: {_safe_str(path)}: {_safe_str(exc)}") from exc
-    return validate_report(data, source=f"报告 {_safe_str(path)} ")
+        raise ValueError(f"报告不可读或不是合法 JSON: {_safe_str(path_s)}: {_safe_str(exc)}") from exc
+    return validate_report(data, source=f"报告 {_safe_str(path_s)} ")
 
 
 def _index(report: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -613,22 +624,21 @@ def junit_for_diff(diff: dict[str, Any], new_report: dict[str, Any] | None = Non
 
 def write_text(path: str, text: str) -> None:
     """原子写出 diff/gate 报告：失败时保留旧报告并清理临时文件。"""
-    if not isinstance(path, (str, os.PathLike)) or not str(path).strip():
-        raise ValueError(f"输出路径必须是非空字符串或路径对象，实际为 {type(path).__name__}")
+    path_s = _coerce_path(path, "输出")
     if not isinstance(text, str):
         raise ValueError(f"写出内容必须是字符串，实际为 {type(text).__name__}")
     text = _clean_utf8(text)
-    parent = os.path.dirname(os.path.abspath(path))
+    parent = os.path.dirname(os.path.abspath(path_s))
     if parent:
         os.makedirs(parent, exist_ok=True)
     directory = parent or "."
     existing_mode = None
     try:
-        existing_mode = os.stat(path).st_mode & 0o7777
+        existing_mode = os.stat(path_s).st_mode & 0o7777
     except (OSError, ValueError):
         pass
     fd, tmp_path = tempfile.mkstemp(
-        prefix=f".{os.path.basename(path)}.", suffix=".tmp", dir=directory
+        prefix=f".{os.path.basename(path_s)}.", suffix=".tmp", dir=directory
     )
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
@@ -637,7 +647,7 @@ def write_text(path: str, text: str) -> None:
             os.fsync(f.fileno())
         if existing_mode is not None:
             os.chmod(tmp_path, existing_mode)
-        os.replace(tmp_path, path)
+        os.replace(tmp_path, path_s)
     except BaseException:
         try:
             os.unlink(tmp_path)

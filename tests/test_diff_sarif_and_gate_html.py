@@ -279,6 +279,24 @@ class DiffSarifAndGateHtmlTest(unittest.TestCase):
             render_gate_html({"case": "demo", "gate": {"passed": True}}),
         )
 
+    def test_diff_load_report_and_write_text_reject_bytes_pathlike_and_blank(self):
+        from assertboard.diff import load_report, write_text
+
+        class _BytesPath:
+            def __fspath__(self):
+                return b"report.json"
+
+        class _BrokenPath:
+            def __fspath__(self):
+                return 123
+
+        for bad in (_BytesPath(), _BrokenPath(), "   ", b"report.json"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    load_report(bad)  # type: ignore[arg-type]
+                with self.assertRaises(ValueError):
+                    write_text(bad, "{}")  # type: ignore[arg-type]
+
 
 if __name__ == "__main__":
     unittest.main()

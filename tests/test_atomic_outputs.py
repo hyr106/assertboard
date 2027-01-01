@@ -696,6 +696,22 @@ class AtomicOutputTest(unittest.TestCase):
             leftovers = [p.name for p in Path(td).iterdir() if p.name.endswith(".tmp")]
             self.assertEqual(leftovers, [])
 
+    def test_cli_write_text_atomic_rejects_bytes_pathlike_and_blank(self):
+        from assertboard.cli import _write_text_atomic
+
+        class _BytesPath:
+            def __fspath__(self):
+                return b"out.txt"
+
+        class _BrokenPath:
+            def __fspath__(self):
+                return 123
+
+        for bad in (_BytesPath(), _BrokenPath(), "   ", b"out.txt"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    _write_text_atomic(bad, "ok\n")  # type: ignore[arg-type]
+
 
 if __name__ == "__main__":
     unittest.main()

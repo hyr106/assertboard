@@ -116,17 +116,23 @@ def _write_text_atomic(path: str, text: str) -> None:
     """原子写入文本输出：中断或失败时不破坏同路径的既有文件。"""
     if not isinstance(path, (str, os.PathLike)):
         raise ValueError(f"输出路径类型无效: {type(path).__name__}")
+    try:
+        path_s = os.fspath(path)
+    except TypeError as exc:
+        raise ValueError(f"输出路径对象无效: {type(path).__name__}: {_safe_cli_text(exc)}") from exc
+    if not isinstance(path_s, str) or not path_s.strip():
+        raise ValueError(f"输出路径必须是非空字符串，实际为 {type(path_s).__name__}")
     if not isinstance(text, str):
         raise ValueError(f"输出内容必须是字符串，实际为 {type(text).__name__}")
-    _ensure_parent(path)
-    directory = os.path.dirname(os.path.abspath(path)) or "."
+    _ensure_parent(path_s)
+    directory = os.path.dirname(os.path.abspath(path_s)) or "."
     existing_mode = None
     try:
-        existing_mode = os.stat(path).st_mode & 0o7777
+        existing_mode = os.stat(path_s).st_mode & 0o7777
     except OSError:
         pass
     fd, tmp_path = tempfile.mkstemp(
-        prefix=f".{os.path.basename(path)}.", suffix=".tmp", dir=directory
+        prefix=f".{os.path.basename(path_s)}.", suffix=".tmp", dir=directory
     )
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
@@ -135,7 +141,7 @@ def _write_text_atomic(path: str, text: str) -> None:
             os.fsync(f.fileno())
         if existing_mode is not None:
             os.chmod(tmp_path, existing_mode)
-        os.replace(tmp_path, path)
+        os.replace(tmp_path, path_s)
     except BaseException:
         try:
             os.unlink(tmp_path)
