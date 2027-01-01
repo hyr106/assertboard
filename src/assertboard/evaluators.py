@@ -2568,7 +2568,13 @@ def eval_pcb_track_width(a: Assertion, ctx: Context) -> Result:
     tracks = [
         track for track in board.tracks
         if (not nets or track.net in nets)
-        and (not layers or not track.source_layer_known or track.layer_id in layers)
+        and (
+            not layers
+            or not track.source_layer_known
+            or type(track.layer_id) is not int
+            or track.layer_id <= 0
+            or track.layer_id in layers
+        )
     ]
     if not tracks:
         return _unverifiable(a, "指定范围内未提取到 PCB LINE 走线")
@@ -2578,27 +2584,32 @@ def eval_pcb_track_width(a: Assertion, ctx: Context) -> Result:
     seen_layers: set[int] = set()
     checked = 0
     for track in tracks:
-        minimum = minima.get(track.layer_id) if track.source_layer_known else None
+        valid_layer = track.source_layer_known and type(track.layer_id) is int and track.layer_id > 0
+        minimum = minima.get(track.layer_id) if valid_layer else None
         if minimum is None or not _finite_nums(track.width_mil) or track.width_mil <= 0:
             continue
         checked += 1
         seen_nets.add(track.net)
         seen_layers.add(track.layer_id)
         if track.width_mil < minimum - 1e-6:
-            location = f"{basis}，铜层 {track.layer_id}"
+            location = f"{basis}，铜层 {_safe_param_repr(track.layer_id)}"
             if track.record_id:
-                location += f"，图元 {track.record_id}"
+                location += f"，图元 {_safe_text(track.record_id)}"
+            tx = f"{mil_to_mm(_midpoint_mil(track.x1, track.x2)):.4f}" if _finite_nums(track.x1, track.x2) else ""
+            ty = f"{mil_to_mm(_midpoint_mil(track.y1, track.y2)):.4f}" if _finite_nums(track.y1, track.y2) else ""
             violations.append(Violation(
                 net=track.net,
                 expected=f">= {minimum:g} mil ({mil_to_mm(minimum):.6g} mm)",
                 actual=f"{track.width_mil:g} mil ({mil_to_mm(track.width_mil):.6g} mm)",
                 detail=location,
-                pcb_x_mm=f"{mil_to_mm(_midpoint_mil(track.x1, track.x2)):.4f}",
-                pcb_y_mm=f"{mil_to_mm(_midpoint_mil(track.y1, track.y2)):.4f}",
+                pcb_x_mm=tx,
+                pcb_y_mm=ty,
             ))
     evidence = f"PCB LINE 与{basis}，已核对 {checked}/{len(tracks)} 段直线走线"
     if seen_layers:
-        limits = "、".join(f"{layer_id}={minima[layer_id]:g} mil" for layer_id in sorted(seen_layers))
+        limits = "、".join(
+            f"{_safe_param_repr(layer_id)}={minima[layer_id]:g} mil" for layer_id in sorted(seen_layers)
+        )
         evidence += f"，铜层下限 {limits}"
     gaps = []
     if checked != len(tracks):
@@ -2759,35 +2770,45 @@ def eval_pcb_net_track_layers(a: Assertion, ctx: Context) -> Result:
         )
 
     for track in lines:
-        if not track.source_layer_known or track.layer_id not in board.copper_layer_ids:
+        if (
+            not track.source_layer_known
+            or type(track.layer_id) is not int
+            or track.layer_id <= 0
+            or track.layer_id not in board.copper_layer_ids
+        ):
             unknown += 1
         elif track.layer_id not in allowed:
             tx, ty = _mid_xy(track.x1, track.y1, track.x2, track.y2)
             violations.append(Violation(
-                net=net, expected=expectation, actual=f"铜层 ID {track.layer_id}",
+                net=net, expected=expectation, actual=f"铜层 ID {_safe_param_repr(track.layer_id)}",
                 detail=f"直线走线，{board.layer_names.get(track.layer_id, '')}",
                 pcb_x_mm=tx,
                 pcb_y_mm=ty,
             ))
     for arc in modeled_arcs:
-        if not getattr(arc, "source_layer_known", True) or arc.layer_id not in board.copper_layer_ids:
+        if (
+            not getattr(arc, "source_layer_known", True)
+            or type(arc.layer_id) is not int
+            or arc.layer_id <= 0
+            or arc.layer_id not in board.copper_layer_ids
+        ):
             unknown += 1
         elif arc.layer_id not in allowed:
             ax, ay = _mid_xy(arc.x1, arc.y1, arc.x2, arc.y2)
             violations.append(Violation(
-                net=net, expected=expectation, actual=f"铜层 ID {arc.layer_id}",
-                detail=f"圆弧走线 {arc.record_id or '?'}，{board.layer_names.get(arc.layer_id, '')}",
+                net=net, expected=expectation, actual=f"铜层 ID {_safe_param_repr(arc.layer_id)}",
+                detail=f"圆弧走线 {_safe_text(arc.record_id or '?')}，{board.layer_names.get(arc.layer_id, '')}",
                 pcb_x_mm=ax,
                 pcb_y_mm=ay,
             ))
     for arc in arcs:
         layer_id = arc.get("layer_id")
-        if type(layer_id) is not int or layer_id not in board.copper_layer_ids:
+        if type(layer_id) is not int or layer_id <= 0 or layer_id not in board.copper_layer_ids:
             unknown += 1
         elif layer_id not in allowed:
             violations.append(Violation(
-                net=net, expected=expectation, actual=f"铜层 ID {layer_id}",
-                detail=f"弧线走线 {arc['id']}，{board.layer_names.get(layer_id, '')}",
+                net=net, expected=expectation, actual=f"铜层 ID {_safe_param_repr(layer_id)}",
+                detail=f"弧线走线 {_safe_text(arc.get('id', '?'))}，{board.layer_names.get(layer_id, '')}",
             ))
     evidence = (
         f"PCB 源码网络 {net}，直线 {len(lines)} 段，"

@@ -2048,6 +2048,74 @@ class EvidenceHardeningTest(unittest.TestCase):
         self.assertEqual(res_huge_lid.verdict, Verdict.FAIL)
         self.assertTrue(res_huge_lid.violations)
 
+    def test_track_width_and_net_layers_reject_bool_layer_id_and_guard_coords(self):
+        from assertboard.assertion import Assertion, Verdict
+        from assertboard.evaluators import Context, evaluate
+        from assertboard.evidence.pcb import PcbArc, PcbBoard, PcbTrack
+
+        def _eval_board(board, assertion_dict):
+            ctx = Context(case_dir=".", netlist_path="", export_dir=".", pcb_path="mem.epcb2")
+            ctx._pcb = board
+            ctx._pcb_loaded = True
+            return evaluate(Assertion.from_dict(assertion_dict), ctx)
+
+        # Sub-case A: pcb_track_width must NOT treat bool True as copper layer 1
+        board_tw_bool = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1},
+            tracks=[
+                PcbTrack(net="SIG", layer_id=True, width_mil=20.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0, record_id="T1"),  # type: ignore[arg-type]
+            ],
+        )
+        r_tw_bool = _eval_board(
+            board_tw_bool,
+            {"id": "TW-BOOL", "kind": "pcb_track_width", "params": {"min_width_mm": 0.2, "layer_ids": [1]}},
+        )
+        self.assertEqual(r_tw_bool.verdict, Verdict.UNVERIFIABLE)
+
+        # Sub-case B: pcb_track_width emits "" instead of "nan"/"inf" on non-finite coordinates
+        board_tw_nan = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1},
+            tracks=[
+                PcbTrack(
+                    net="SIG",
+                    layer_id=1,
+                    width_mil=4.0,
+                    x1=float("nan"),
+                    y1=float("inf"),
+                    x2=100.0,
+                    y2=0.0,
+                    record_id="T2",
+                ),
+            ],
+        )
+        r_tw_nan = _eval_board(
+            board_tw_nan,
+            {"id": "TW-NAN", "kind": "pcb_track_width", "params": {"min_width_mm": 0.5}},
+        )
+        self.assertEqual(r_tw_nan.verdict, Verdict.FAIL)
+        self.assertTrue(r_tw_nan.violations)
+        self.assertEqual(r_tw_nan.violations[0].pcb_x_mm, "")
+        self.assertEqual(r_tw_nan.violations[0].pcb_y_mm, "")
+
+        # Sub-case C: pcb_net_track_layers must reject bool True layer_id on tracks and modeled arcs
+        board_nl_bool = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1},
+            tracks=[
+                PcbTrack(net="SIG", layer_id=True, width_mil=10.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0, record_id="T3"),  # type: ignore[arg-type]
+            ],
+            arcs=[
+                PcbArc(net="SIG", layer_id=True, width_mil=10.0, x1=0.0, y1=0.0, x2=50.0, y2=50.0, angle_deg=90.0, record_id="A1"),  # type: ignore[arg-type]
+            ],
+        )
+        r_nl_bool = _eval_board(
+            board_nl_bool,
+            {"id": "NL-BOOL", "kind": "pcb_net_track_layers", "params": {"net": "SIG", "allowed_layer_ids": [1]}},
+        )
+        self.assertEqual(r_nl_bool.verdict, Verdict.UNVERIFIABLE)
+
 
 if __name__ == "__main__":
     unittest.main()
