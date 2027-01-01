@@ -4965,10 +4965,17 @@ def eval_pcb_silkscreen_pin1_marker(a: Assertion, ctx: Context) -> Result:
         checked += 1
         if not _finite_nums(comp.x_mil, comp.y_mil):
             uncertain.append(f"器件 {des} 坐标非有限或不是数值，无法核对丝印标记位置")
+        if type(comp.layer_id) is not int or comp.layer_id not in (1, 2):
+            uncertain.append(f"器件 {des} 层 ID 无效（{comp.layer_id!r}），无法确定目标丝印面")
+            continue
         expected_silk = 4 if comp.layer_id == 2 else 3
         side_label = "底层丝印(4)" if expected_silk == 4 else "顶层丝印(3)"
 
-        if req_refdes and (not comp.designator_visible or comp.designator_layer_id != expected_silk):
+        if req_refdes and (
+            not comp.designator_visible
+            or type(comp.designator_layer_id) is not int
+            or comp.designator_layer_id != expected_silk
+        ):
             violations.append(
                 Violation(
                     designator=des,
@@ -5024,6 +5031,10 @@ def eval_pcb_silkscreen_pin1_marker(a: Assertion, ctx: Context) -> Result:
             best_mark = None
             had_unknown_mark = False
             for mark in board.silk_marks:
+                if type(mark.layer_id) is not int or mark.layer_id <= 0:
+                    had_unknown_mark = True
+                    uncertain.append(f"丝印标记 {mark.record_id or '?'} 层 ID 无效（{mark.layer_id!r}），无法核对")
+                    continue
                 if mark.layer_id != expected_silk:
                     continue
                 # 器件位号文字本身不是 1 脚/极性标记，避免靠近 1 脚的位号冒充极性标识
@@ -7293,7 +7304,7 @@ def eval_pcb_trace_current_capacity(a: Assertion, ctx: Context) -> Result:
     tracks: list[PcbTrack] = []
     unknown_tracks = 0
     for t in board.tracks_of(net):
-        if not t.source_layer_known:
+        if not t.source_layer_known or type(t.layer_id) is not int or t.layer_id <= 0:
             unknown_tracks += 1
             continue
         if layer_filter is not None and t.layer_id not in layer_filter:

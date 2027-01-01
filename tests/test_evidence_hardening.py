@@ -1422,6 +1422,57 @@ class EvidenceHardeningTest(unittest.TestCase):
         r_at = _eval_board(board_at, {"id": "AT-L", "kind": "pcb_acid_trap_acute_angle", "params": {"min_angle_deg": 85.0}})
         self.assertEqual(r_at.verdict, Verdict.UNVERIFIABLE)
 
+    def test_silkscreen_pin1_and_trace_current_reject_invalid_layer(self):
+        from assertboard.assertion import Assertion, Verdict
+        from assertboard.evaluators import Context, evaluate
+        from assertboard.evidence.pcb import PcbBoard, PcbComponent, PcbPad, PcbSilkMark, PcbTrack
+
+        def _eval_board(board, assertion_dict):
+            ctx = Context(case_dir=".", netlist_path="", export_dir=".", pcb_path="mem.epcb2")
+            ctx._pcb = board
+            ctx._pcb_loaded = True
+            return evaluate(Assertion.from_dict(assertion_dict), ctx)
+
+        # 1) pcb_silkscreen_polarity_and_pin1: invalid comp.layer_id or mark.layer_id -> UNVERIFIABLE
+        board_sp1 = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1, 2},
+            components={"U1": PcbComponent(designator="U1", x_mil=0.0, y_mil=0.0, angle=0.0, layer_id=True, designator_visible=True, designator_layer_id=3)},  # type: ignore[arg-type]
+            pads=[PcbPad(designator="U1", pin="1", net="SIG", x_mil=0.0, y_mil=0.0, width_mil=20.0, height_mil=20.0, layer_id=1)],
+        )
+        r_sp1 = _eval_board(
+            board_sp1,
+            {"id": "SP1-C", "kind": "pcb_silkscreen_pin1_marker", "params": {"designators": ["U1"]}},
+        )
+        self.assertEqual(r_sp1.verdict, Verdict.UNVERIFIABLE)
+
+        board_sp2 = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1, 2},
+            components={"U1": PcbComponent(designator="U1", x_mil=0.0, y_mil=0.0, angle=0.0, layer_id=1, designator_visible=True, designator_layer_id=3)},
+            pads=[PcbPad(designator="U1", pin="1", net="SIG", x_mil=0.0, y_mil=0.0, width_mil=20.0, height_mil=20.0, layer_id=1)],
+            silk_marks=[PcbSilkMark(kind="TEXT", layer_id=3.0, x_mil=10.0, y_mil=0.0, text="1")],  # type: ignore[arg-type]
+        )
+        r_sp2 = _eval_board(
+            board_sp2,
+            {"id": "SP1-M", "kind": "pcb_silkscreen_pin1_marker", "params": {"designators": ["U1"]}},
+        )
+        self.assertEqual(r_sp2.verdict, Verdict.UNVERIFIABLE)
+
+        # 2) pcb_current_carrying_trace_width: bool/zero track layer_id -> UNVERIFIABLE (no outer-layer half-width spoof)
+        for bad_lid in (True, 0):
+            board_cc = PcbBoard(
+                path="mem.epcb2",
+                copper_layer_ids={1, 2, 15},
+                tracks=[PcbTrack(net="PWR", layer_id=bad_lid, width_mil=25.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0)],  # type: ignore[arg-type]
+            )
+            with self.subTest(kind="current_width", lid=repr(bad_lid)):
+                r_cc = _eval_board(
+                    board_cc,
+                    {"id": "CC-L", "kind": "pcb_trace_current_capacity", "params": {"net": "PWR", "current_a": 1.0}},
+                )
+                self.assertEqual(r_cc.verdict, Verdict.UNVERIFIABLE)
+
 
 if __name__ == "__main__":
     unittest.main()
