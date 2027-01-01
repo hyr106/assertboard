@@ -59,6 +59,18 @@ def _is_path(value: object) -> bool:
     return isinstance(raw, str) and bool(raw.strip())
 
 
+def _is_mirror_flag(value: object) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int):
+        return value != 0
+    if isinstance(value, float):
+        return math.isfinite(value) and value != 0.0
+    if isinstance(value, str):
+        return value.strip().lower() not in ("", "0", "false", "no", "off", "null", "none")
+    return False
+
+
 @dataclass
 class SchComponent:
     """图页上的一个器件。"""
@@ -436,7 +448,7 @@ def parse_schematic(path: str) -> Schematic:
             continue
         if not (math.isfinite(x) and math.isfinite(y) and math.isfinite(rot)):
             continue  # NaN/Inf 坐标会让后续版面与距离计算得出假结果
-        mirror = bool(body.get("isMirror"))
+        mirror = _is_mirror_flag(body.get("isMirror"))
         part_id = _safe_text(body.get("partId") or "")
         sym_uuid = _safe_text(a.get("Symbol") or "")
         resolved_pins: dict[str, tuple[float, float]] = {}
