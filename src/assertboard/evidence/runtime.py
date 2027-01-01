@@ -1447,10 +1447,18 @@ def load_archived(path: str, project_dir: str) -> RuntimeEvidence:
     工程文件清单哈希与归档不一致时返回 `available=False`：
     归档证据已过期，**不得**用于当前工程的判定。
     """
-    if not os.path.exists(path):
-        return unavailable(f"没有归档证据：{path}")
+    if not isinstance(path, (str, os.PathLike)):
+        return unavailable(f"归档证据路径无效：实际为 {type(path).__name__}")
     try:
-        with open(path, encoding="utf-8-sig") as f:
+        path_s = os.fspath(path)
+    except TypeError as exc:
+        return unavailable(f"归档证据路径对象无效：{exc}")
+    if not isinstance(path_s, str) or not path_s.strip():
+        return unavailable("归档证据路径必须是非空字符串")
+    if not os.path.exists(path_s):
+        return unavailable(f"没有归档证据：{path_s}")
+    try:
+        with open(path_s, encoding="utf-8-sig") as f:
             data = json.load(f, object_pairs_hook=_unique_json_fields)
     except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
         return unavailable(f"归档证据不可读：{type(exc).__name__}: {exc}")
@@ -1465,10 +1473,22 @@ def load_archived(path: str, project_dir: str) -> RuntimeEvidence:
         return unavailable(f"归档证据本身标记为不可用：{ev.reason}")
 
     has_local_project = False
-    if project_dir and os.path.isdir(project_dir):
+    proj_s = ""
+    if project_dir is not None:
+        if not isinstance(project_dir, (str, os.PathLike)):
+            return unavailable(f"工程目录路径无效：实际为 {type(project_dir).__name__}")
+        try:
+            proj_raw = os.fspath(project_dir)
+        except TypeError as exc:
+            return unavailable(f"工程目录路径对象无效：{exc}")
+        if not isinstance(proj_raw, str):
+            return unavailable("工程目录路径必须是字符串")
+        proj_s = proj_raw
+    if proj_s and os.path.isdir(proj_s):
         try:
             has_local_project = any(
-                fn.lower().endswith(".eprj3") for fn in os.listdir(project_dir)
+                fn.lower().endswith(".eprj3") and os.path.isfile(os.path.join(proj_s, fn))
+                for fn in os.listdir(proj_s)
             )
         except OSError as exc:
             return unavailable(
@@ -1502,7 +1522,7 @@ def load_archived(path: str, project_dir: str) -> RuntimeEvidence:
         )
 
     try:
-        current = project_manifest_sha256(project_dir)
+        current = project_manifest_sha256(proj_s)
     except OSError as exc:
         return unavailable(f"无法读取工程目录并计算清单哈希: {type(exc).__name__}: {exc}")
     if sha_hex != current.lower():

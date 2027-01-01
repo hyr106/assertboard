@@ -167,6 +167,37 @@ class TestRuntimeDigest(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_load_archived_rejects_bad_paths_and_ignores_eprj3_dir(self):
+        import json
+        from assertboard.evidence.runtime import load_archived
+
+        class _BytesPath:
+            def __fspath__(self):
+                return b"ev.json"
+
+        class _BrokenPath:
+            def __fspath__(self):
+                return 123
+
+        for bad in (_BytesPath(), _BrokenPath(), "   ", 123):
+            with self.subTest(bad=bad):
+                res = load_archived(bad, "")  # type: ignore[arg-type]
+                self.assertFalse(res.available)
+
+        tmp = tempfile.mkdtemp(prefix="ab-rt-dir-")
+        try:
+            os.mkdir(os.path.join(tmp, "decoy.eprj3"))
+            ev_path = os.path.join(tmp, "ev.json")
+            with open(ev_path, "w", encoding="utf-8") as f:
+                json.dump({"available": True, "project_sha256": "a" * 64, "external_project": False}, f)
+            res = load_archived(ev_path, tmp)
+            self.assertFalse(res.available)
+            self.assertIn("找不到 .eprj3", res.reason)
+            res_bad_proj = load_archived(ev_path, _BytesPath())  # type: ignore[arg-type]
+            self.assertFalse(res_bad_proj.available)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
 
 if __name__ == "__main__":
     unittest.main()

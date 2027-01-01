@@ -903,7 +903,7 @@ def load_pcb(path: str) -> PcbBoard:
                 )
             else:
                 board.unmodeled_copper.append(
-                    {"type": t, "net": net, "layer_id": lid, "id": str(h.get("id", ""))}
+                    {"type": t, "net": net, "layer_id": lid, "id": _s(h.get("id"))}
                 )
         elif t == "POURED":
             # 保留原有的取证计数，几何断言使用按父图元归并后的 filled_pours。
@@ -971,13 +971,13 @@ def load_pcb(path: str) -> PcbBoard:
                     "type": t,
                     "net": net,
                     "layer_id": lid,
-                    "id": str(h.get("id", "")),
+                    "id": _s(h.get("id")),
                     "modeled_arc": bool(valid_arc and math.isfinite(arc_rec.length_mil)),
                 }
             )
         elif t in UNMODELED_COPPER_TYPES and (on_copper or net):
             board.unmodeled_copper.append(
-                {"type": t, "net": net, "layer_id": lid, "id": str(h.get("id", ""))}
+                {"type": t, "net": net, "layer_id": lid, "id": _s(h.get("id"))}
             )
 
     for parent in invalid_fill_ids:
