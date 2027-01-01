@@ -2173,6 +2173,25 @@ class TestDatasheetUnitAndPackageSafety(unittest.TestCase):
             ds.merge_datasheet_snapshot(merged_eq, "C1", e1_diff)
         over = ds.merge_datasheet_snapshot(merged_eq, "C1", e1_diff, overwrite_fields=True)
         self.assertEqual(over["parts"]["C1"]["fields"]["pd_max"]["value"], 0.2)
+        # 皮安级限值的变化不能被固定绝对容差吞掉，换算等值时仍保留原出处。
+        for key, unit, before, after in (
+            ("rated_current", "A", 1e-12, 5e-13),
+            ("leakage_limit", "A", 5e-13, 0),
+            ("rated_current", "A", 1.0, 0.9999999999),
+        ):
+            with self.subTest(key=key, before=before, after=after):
+                reviewed = {"value": before, "unit": unit, "line": "reviewed"}
+                original = ds.merge_datasheet_snapshot(None, "C1", {"fields": {key: reviewed}})
+                incoming = {"fields": {key: {"value": after, "unit": unit, "line": "revised"}}}
+                with self.assertRaisesRegex(ds.DatasheetError, "overwrite-fields"):
+                    ds.merge_datasheet_snapshot(original, "C1", incoming)
+                updated = ds.merge_datasheet_snapshot(original, "C1", incoming, overwrite_fields=True)
+                self.assertEqual(ds.lookup_field(updated, "C1", key), incoming["fields"][key])
+                self.assertEqual(ds.lookup_field(original, "C1", key), reviewed)
+                if before == 1e-12:
+                    equivalent = {"fields": {key: {"value": 1e-6, "unit": "uA"}}}
+                    same = ds.merge_datasheet_snapshot(original, "C1", equivalent)
+                    self.assertEqual(ds.lookup_field(same, "C1", key), reviewed)
         # 自定义字段没有规范单位，数字相同也不能忽略单位变化。
         reviewed = {"value": 10, "unit": "mA", "line": "manual review"}
         custom = ds.merge_datasheet_snapshot(None, "C1", {"fields": {"load_budget": reviewed}})

@@ -1747,7 +1747,8 @@ def merge_datasheet_snapshot(
         nv_val, nv_err = field_value_as(fv, exp_u)
         same = (
             comparable and ov_err == "" and nv_err == "" and ov_val is not None and nv_val is not None
-            and math.isclose(ov_val, nv_val, rel_tol=1e-9, abs_tol=1e-12)
+            # 单位前缀已按十进制换算。合并复核记录不能用测量容差忽略限值修订。
+            and ov_val == nv_val
         )
         if same:
             continue  # 数值一致时保留原已审阅字段（含原出处说明）

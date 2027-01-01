@@ -279,6 +279,7 @@ python -m assertboard datasheet <resistor.pdf> --lcsc C25804 --package 0603 --sn
   型号冲突时即使指定 `--overwrite-fields`，也会退出并保留原文件。省略 MPN 不会清除原有型号。
 - **`--merge` 合并语义**：其他型号原样保留；同一型号封装（归一化后）不同拒绝合并；同名字段若换算后数值一致，
   保留原有已复核字段（含原 `line`）；若数值不同，默认拒绝合并并提示 `--overwrite-fields`，不静默覆盖人工复核值。
+  比较换算后的数值时不加绝对或相对容差。例如 `1e-12 A` 与 `1e-6 uA` 等价，改为 `5e-13 A` 则需要确认覆盖。
   自定义字段没有规范单位，合并时要求单位去掉首尾空白后完全一致，区分大小写。比如原值为 10 mA，
   新值为 10 A 或未标单位，默认均拒绝合并。确认要更换单位时，也要核对相关断言中的 `applied`。
 - `--merge` / `--overwrite-fields` 非法组合（如 `--overwrite-fields` 不带 `--merge`）直接退出码 2；
