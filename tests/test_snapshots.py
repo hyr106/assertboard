@@ -1549,6 +1549,30 @@ class TestSupplySnapshotProducer(unittest.TestCase):
         self.assertEqual([t["qty"] for t in part["price_tiers"]], [100, 1000])
         self.assertEqual(sup.unit_price_at(part, 50), 0.0014)
         self.assertEqual(sup.unit_price_at(part, 1500), 0.0011)
+        # 不能因重复档位的顺序、坏行位置或缺价，错用另一档单价核准预算。
+        good = {"ladder": 100, "currencyPrice": 0.01}
+        conflict = {"ladder": "100", "currencyPrice": "0.10"}
+        ctx = _ctx([_comp("R1", "C25804", mpn=part["mpn"])], self.dir)
+        for rows in (
+            [good, conflict], [conflict, good], [good, None],
+            [{"ladder": 1}, good], [good, {"ladder": 0, "currencyPrice": 1}],
+            [good, {"ladder": 200, "currencyPrice": "0,02"}],
+            [good, {"ladder": 200, "currencyPrice": 10**400}],
+            [good, {"ladder": 200, "currencyPrice": False, "productPrice": 1}],
+        ):
+            with self.subTest(rows=rows):
+                parsed = sf.parse_lcsc_product_html(self._html({"productPriceList": rows}))
+                snapshot = sf.build_supply_snapshot([parsed])
+                _write_json(os.path.join(self.dir, "supply-snapshot.json"), snapshot)
+                self.assertEqual(evaluate(_a("lcsc_supply_status", {}), ctx).verdict, Verdict.PASS)
+                budget = evaluate(_a("lcsc_supply_status", {"max_total_cost": 5}), ctx)
+                self.assertEqual(budget.verdict, Verdict.UNVERIFIABLE, _txt(budget))
+                self.assertNotIn("unit_price", parsed["part"])
+                self.assertNotIn("price_tiers", parsed["part"])
+        for value, expected in (("1,234.50", 1234.5), (0, 0.0)):
+            rows = [{"ladder": 100, "currencyPrice": value}]
+            parsed = sf.parse_lcsc_product_html(self._html({"productPriceList": rows}))
+            self.assertEqual(parsed["part"]["unit_price"], expected)
 
     def test_refuses_fabricated_stock_mismatch_and_mixed_currency(self):
         with self.assertRaises(sup.SnapshotError):

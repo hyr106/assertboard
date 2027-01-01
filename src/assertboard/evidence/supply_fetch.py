@@ -107,7 +107,10 @@ def _to_nonneg_int(value: Any) -> int | None:
     if isinstance(value, float) and value.is_integer() and value >= 0:
         return int(value)
     if isinstance(value, str) and re.fullmatch(r"\s*\d+\s*", value):
-        return int(value.strip())
+        try:
+            return int(value.strip())
+        except ValueError:
+            return None
     return None
 
 
@@ -115,18 +118,41 @@ def _to_nonneg_price(value: Any) -> float | None:
     if isinstance(value, bool) or value is None:
         return None
     if isinstance(value, str):
-        s = value.strip().replace(",", "")
-        if not re.fullmatch(r"\d+(?:\.\d+)?", s):
+        s = value.strip()
+        if not re.fullmatch(r"(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?", s):
             return None
         try:
-            value = float(s)
+            value = float(s.replace(",", ""))
         except ValueError:
             return None
     if isinstance(value, (int, float)):
-        fv = float(value)
+        try:
+            fv = float(value)
+        except OverflowError:
+            return None
         if math.isfinite(fv) and fv >= 0:
             return fv
     return None
+
+
+def _price_tiers(rows: Any, currency: str) -> list[dict]:
+    """仅输出完整、无冲突的阶梯表，避免缺档后错误套用邻档价格。"""
+    if not isinstance(rows, list):
+        return []
+    prices: dict[int, float] = {}
+    keys = ("currencyPrice", "productPrice", "usdPrice") if currency == "USD" else ("currencyPrice", "productPrice")
+    for row in rows:
+        if not isinstance(row, dict):
+            return []
+        qty = _to_nonneg_int(row.get("ladder"))
+        if not qty:
+            return []
+        raw = next((row[k] for k in keys if row.get(k) is not None), None)
+        price = _to_nonneg_price(raw)
+        if price is None or (qty in prices and prices[qty] != price):
+            return []
+        prices[qty] = price
+    return [{"qty": qty, "unit_price": prices[qty]} for qty in sorted(prices)]
 
 
 def _require_currency(value: Any, source: str) -> str:
@@ -167,32 +193,7 @@ def parse_lcsc_product_html(
 
     currency = _require_currency(chosen.get("currencyType"), f"{lcsc} 商品页 currencyType")
 
-    tiers: list[dict] = []
-    seen_qty: set[int] = set()
-    raw_tiers = chosen.get("productPriceList")
-    if isinstance(raw_tiers, list):
-        for item in raw_tiers:
-            if not isinstance(item, dict):
-                continue
-            qty = _to_nonneg_int(item.get("ladder"))
-            if not qty or qty < 1 or qty in seen_qty:
-                continue
-            price = None
-            for key in ("currencyPrice", "productPrice"):
-                price = _to_nonneg_price(item.get(key))
-                if price is not None:
-                    break
-            if price is None and "usdPrice" in item:
-                if currency != "USD":
-                    # 跳过单档会导致邻档价格误用，保留库存但不输出不完整的价格表。
-                    tiers.clear()
-                    break
-                price = _to_nonneg_price(item["usdPrice"])
-            if price is None:
-                continue
-            seen_qty.add(qty)
-            tiers.append({"qty": qty, "unit_price": price})
-    tiers.sort(key=lambda t: t["qty"])
+    tiers = _price_tiers(chosen.get("productPriceList"), currency)
 
     part: dict[str, Any] = {
         "mpn": str(chosen.get("productModel") or "").strip(),

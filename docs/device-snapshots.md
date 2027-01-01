@@ -135,6 +135,8 @@ python -m assertboard supply --html C6186.html --merge --json supply-snapshot.js
   采集支持 USD、CNY、HKD、EUR、JPY 和 GBP。页面或待合并快照缺少币种或币种不受支持时拒绝写入，不从货币符号猜测。
   只有 USD 页面能用 `usdPrice` 补充单价。其他币种若某档仅提供美元价，保留库存与生命周期，整组阶梯价留空，预算需人工确认。
 - **MOQ 与阶梯价**：`price_tiers` 按 `ladder` 升序去重，`moq` 取 `minBuyNumber`。
+  同一数量档位只有价格相同才合并。若同档异价、档位无效或缺少有效价格，采集时保留库存和生命周期，
+  不写该型号的单价及阶梯价，避免按相邻档位误算预算。
   求值器先应用 MOQ，再调用 `unit_price_at` 选择单价。缺少 MOQ 时不从价格档位推断起订量。
 
 ---
