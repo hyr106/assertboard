@@ -84,6 +84,7 @@ def render_offline_snapshots_facts(case_dir: str) -> tuple[str, bool, bool, bool
             lines.append("")
             lines.append("| 立创编号 | 型号 MPN | 库存 stock | 生命周期 | 当前单价 | MOQ | 阶梯价格（数量:单价） |")
             lines.append("|---|---|---|---|---|---|---|")
+            mixed_currency = False
             for lcsc, part in supply_rows:
                 tiers = part.get("price_tiers") or []
                 tier_s = ", ".join(
@@ -91,10 +92,13 @@ def render_offline_snapshots_facts(case_dir: str) -> tuple[str, bool, bool, bool
                 ) or "（无阶梯表，用当前单价）"
                 if has_currency_conflict(part, currency, snap):
                     tier_s += "（币种冲突或无效，不能合计）"
+                    mixed_currency = True
                 lines.append(
                     f"| {lcsc} | {_clean_fact_text(part.get('mpn'), 60) or '(未标注)'} | {part.get('stock')} | "
                     f"{part.get('lifecycle')} | {part.get('unit_price', '(无)')} | {part.get('moq', '(无)')} | {tier_s} |"
                 )
+            if mixed_currency:
+                notes.append("- 不对冲突报价换汇。预算币种和各编号采购量明确时，其余有效报价的同币种小计仅为总额下限。")
             lines.append("")
             lines.append(
                 "- 阶梯单价取值口径：采购数量为 Q 时，取「档位数量 ≤ Q」中档位数量最大的一档单价；若 Q 小于最小档位，按最小档位单价计。"

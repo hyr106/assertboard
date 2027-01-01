@@ -340,7 +340,8 @@ class TestLcscSupplyStatus(unittest.TestCase):
     def test_supply_partial_budget_is_only_a_lower_bound(self):
         ctx = _ctx([_comp("R1", "C1"), _comp("R2", "C2")], self.dir)
         parts = {"C1": {"stock": 3, "lifecycle": "active", "unit_price": 6}}
-        for missing in ({}, {"C2": {"stock": 3, "lifecycle": "active"}}):
+        other = {"stock": 3, "lifecycle": "active"}
+        for missing in ({}, {"C2": other}):
             self._snapshot({**parts, **missing})
             r = evaluate(_a("lcsc_supply_status", {"max_total_cost": 6}), ctx)
             self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
@@ -349,6 +350,21 @@ class TestLcscSupplyStatus(unittest.TestCase):
             self.assertEqual(r.verdict, Verdict.FAIL)
             self.assertIn("至少 6.00", r.violations[0].actual)
             self.assertIn("C2", _txt(r))
+
+        for extra in ({"currency": "USD", "unit_price": 9876},
+                      {"price_tiers": [{"qty": 1, "unit_price": 9876, "currency": "EUR"}]},
+                      {"currencyType": False, "unit_price": 9876}):
+            with self.subTest(extra=extra):
+                self._snapshot({**parts, "C2": {**other, **extra}})
+                for limit, expected in ((5, Verdict.FAIL), (6, Verdict.UNVERIFIABLE),
+                                        (10000, Verdict.UNVERIFIABLE)):
+                    r = evaluate(_a("lcsc_supply_status", {"max_total_cost": limit}), ctx)
+                    self.assertEqual(r.verdict, expected, _txt(r))
+                    self.assertIn("至少 6.00 CNY", _txt(r))
+                    self.assertIn("币种与快照不一致或无效: C2", _txt(r))
+                    self.assertNotIn("≤ 上限", _txt(r))
+                    if expected == Verdict.FAIL:
+                        self.assertEqual(r.violations[0].actual, "至少 6.00")
 
     def test_supply_cost_overflow_preserves_independent_stock_failure(self):
         ctx = _ctx([_comp("R1", "C1"), _comp("R2", "C1")], self.dir)

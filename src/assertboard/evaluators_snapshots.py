@@ -252,6 +252,7 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
     currency_conflicts: list[str] = []
     moq_adjustments: list[str] = []
     total_cost = Decimal(0)
+    has_known_price = False
     for lcsc in sorted(by_lcsc):
         des_list = by_lcsc[lcsc]
         part = part_lookup(snapshot, lcsc)
@@ -311,20 +312,20 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
         else:
             # 阶梯单价常小于一分，按原始十进制精度累加，显示精度不参与预算判定。
             total_cost += Decimal(str(price)) * need
+            has_known_price = True
 
     cost_note = ""
     if max_total_cost is not None:
         if not currency:
             gaps.append("供应快照未声明预算币种 currency")
-        if currency_conflicts:
-            gaps.append("型号或阶梯价币种与快照不一致或无效: " + ", ".join(currency_conflicts))
         if not math.isfinite(total_cost):
             gaps.append("BOM 总成本计算溢出（非有限数），无法核算预算")
-        elif gaps or missing_lcsc:
+        elif gaps or missing_lcsc or (currency_conflicts and not has_known_price):
             # Unknown quantities can change the applicable price tier for a known part.
             cost_note = "；采购证据不完整，无法确定 BOM 成本"
         else:
-            partial = bool(missing_price or missing_in_snapshot or invalid_records)
+            # 异币报价未计入小计，不能抵消其他编号已证实的超支。
+            partial = bool(missing_price or missing_in_snapshot or invalid_records or currency_conflicts)
             budget = Decimal(str(max_total_cost))
             actual = ("至少 " if partial else "") + _decimal_text(total_cost)
             cost_note = f"；BOM 成本 {actual} {currency}"
@@ -341,6 +342,8 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
                 cost_note += "，总额待核实"
             else:
                 cost_note += f" ≤ 上限 {budget:f}"
+        if currency_conflicts:
+            gaps.append("型号或阶梯价币种与快照不一致或无效: " + ", ".join(currency_conflicts))
 
     meta_bits = []
     if snapshot.get("captured_at"):
