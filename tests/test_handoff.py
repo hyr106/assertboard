@@ -309,6 +309,14 @@ class TestHandoff(unittest.TestCase):
         )
         (bad_shape / "gate.json").write_text(json.dumps(gate), encoding="utf-8")
 
+        dup_gate = parent / "job-4b"
+        dup_gate.mkdir()
+        (dup_gate / "report.json").write_text(json.dumps(report), encoding="utf-8")
+        (dup_gate / "gate.json").write_text(
+            '{"assertions_sha256":"other","assertions_sha256":"abc","report_json":"report.json"}',
+            encoding="utf-8",
+        )
+
         current = parent / "job-5"
         current.mkdir()
         chosen = _find_previous_report(current, "abc", case_name="demo")

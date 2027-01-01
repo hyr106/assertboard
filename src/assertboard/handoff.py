@@ -49,6 +49,16 @@ def _resolve_path(path: Path | str, label: str) -> Path:
         raise ValueError(f"无法解析{label}路径 {raw}: {_safe_str(exc)}") from exc
 
 
+def _unique_json_fields(pairs: list[tuple[str, object]]) -> dict:
+    """拒绝门禁 JSON 中的重复键，防止 assertions_sha256 或 report_json 被静默覆盖。"""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"JSON 存在重复字段: {key!r}")
+        result[key] = value
+    return result
+
+
 def _find_previous_report(output: Path, assertions_sha256: str, *, case_name: str = "") -> Path | None:
     """在同级作业目录里找同一案例、同一断言集的上一版报告（优先字典序更早的最近一版）。
 
@@ -75,7 +85,10 @@ def _find_previous_report(output: Path, assertions_sha256: str, *, case_name: st
         except (OSError, RuntimeError):
             continue
         try:
-            saved = json.loads(gate_path.read_text(encoding="utf-8"))
+            saved = json.loads(
+                gate_path.read_text(encoding="utf-8-sig"),
+                object_pairs_hook=_unique_json_fields,
+            )
             if not isinstance(saved, dict):
                 continue
             if saved.get("assertions_sha256") != assertions_sha256:

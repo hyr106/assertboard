@@ -216,7 +216,13 @@ def load_validation_archive(archive_path: str, pcb_path: str) -> FormatValidatio
 def _validate_manifest(path: Path) -> dict:
     entry = {"path": path.name, "validator": "json", "status": "passed", "problems": []}
     try:
-        if not isinstance(json.loads(path.read_text(encoding="utf-8-sig")), dict):
+        if not isinstance(
+            json.loads(
+                path.read_text(encoding="utf-8-sig"),
+                object_pairs_hook=_unique_json_fields,
+            ),
+            dict,
+        ):
             raise ValueError("工程清单必须是 JSON 对象")
     except OSError as exc:
         entry.update(status="unavailable", reason=str(exc))

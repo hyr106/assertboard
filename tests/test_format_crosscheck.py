@@ -619,6 +619,16 @@ class TestProjectFormat(unittest.TestCase):
             )
             self.assertIsNone(format_check.load_validation_archive(str(arch), pcb_path))
 
+    def test_validate_project_rejects_duplicate_json_keys_in_manifest(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "board.eprj3").write_text('{"name":"ok","name":"evil"}', encoding="utf-8")
+            (root / "source.esch2").touch()
+            report = format_check.validate_project(root)
+            self.assertEqual(report["status"], "invalid")
+            self.assertEqual(report["files"][0]["path"], "board.eprj3")
+            self.assertEqual(report["files"][0]["problems"][0]["code"], "MANIFEST_NOT_JSON")
+
 
 if __name__ == "__main__":
     unittest.main()
