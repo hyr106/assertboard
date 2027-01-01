@@ -153,29 +153,39 @@ class SetResult:
         }
 
 
+def _coerce_path(value: object, label: str) -> str:
+    if not isinstance(value, (str, os.PathLike)):
+        raise ValueError(f"{label}必须是非空路径字符串或路径对象，实际为 {type(value).__name__}")
+    try:
+        raw = os.fspath(value)
+    except TypeError as exc:
+        raise ValueError(f"{label}路径对象无效: {type(value).__name__}: {_safe_str(exc)}") from exc
+    if not isinstance(raw, str) or not raw.strip():
+        raise ValueError(f"{label}必须是非空字符串，实际为 {type(raw).__name__}")
+    return raw
+
+
 def _load_assertion_set(src_path: str) -> dict:
     """加载并校验断言集，避免畸形输入落到 AttributeError 等模糊异常。"""
-    if not isinstance(src_path, (str, os.PathLike)) or not str(src_path).strip():
-        raise ValueError(f"断言集路径必须是非空字符串或路径对象，实际为 {type(src_path).__name__}")
+    src_s = _coerce_path(src_path, "断言集路径")
     try:
-        with open(src_path, encoding="utf-8-sig") as f:
+        with open(src_s, encoding="utf-8-sig") as f:
             data = json.load(f, object_pairs_hook=_unique_json_fields)
     except FileNotFoundError:
         raise
     except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
-        raise ValueError(f"断言集不可读或不是合法 JSON: {_safe_str(src_path)}: {_safe_str(exc)}") from exc
+        raise ValueError(f"断言集不可读或不是合法 JSON: {_safe_str(src_s)}: {_safe_str(exc)}") from exc
     if not isinstance(data, dict):
-        raise ValueError(f"断言集顶层必须是 JSON 对象: {src_path}")
+        raise ValueError(f"断言集顶层必须是 JSON 对象: {_safe_str(src_s)}")
     project = data.get("project")
     if project is not None and not isinstance(project, dict):
-        raise ValueError(f"断言集 project 必须是 JSON 对象: {src_path}")
-    load_assertions(src_path)
+        raise ValueError(f"断言集 project 必须是 JSON 对象: {_safe_str(src_s)}")
+    load_assertions(src_s)
     return data
 
 
 def _prepare_assertion_file(src_path: str, variant_dir: str, tag: str) -> str:
-    if not isinstance(variant_dir, (str, os.PathLike)) or not str(variant_dir).strip():
-        raise ValueError("variant_dir 必须是非空路径字符串或路径对象")
+    vdir_s = _coerce_path(variant_dir, "variant_dir")
     if (
         not isinstance(tag, str)
         or not tag.strip()
@@ -187,8 +197,8 @@ def _prepare_assertion_file(src_path: str, variant_dir: str, tag: str) -> str:
     ):
         raise ValueError(f"断言文件标签非法（不得包含路径分隔符）: {_safe_str(tag)!r}")
     data = _load_assertion_set(src_path)
-    data = _rewrite_project(data, variant_dir)
-    out = os.path.join(os.fspath(variant_dir), f"assertions.{tag}.json")
+    data = _rewrite_project(data, vdir_s)
+    out = os.path.join(vdir_s, f"assertions.{tag}.json")
     # ensure_ascii=True 产出纯 ASCII JSON：孤立代理等字符经 \uXXXX 无损转义，json.load 原样还原且不触发编码错误。
     _write_text_atomic(out, json.dumps(data, ensure_ascii=True, indent=2))
     return out
@@ -211,13 +221,14 @@ def evaluate_set(
     if layers is not None and not isinstance(layers, dict):
         raise ValueError("layers 必须是字典或 None")
 
+    src_s = _coerce_path(src_path, "断言集路径")
     res = SetResult(
         name=name if isinstance(name, str) else _safe_str(name),
-        path=src_path if isinstance(src_path, str) else os.fspath(src_path),
+        path=src_s,
         layers=dict(layers or {}),
     )
 
-    res.assertion_count = len(_load_assertion_set(src_path)["assertions"])
+    res.assertion_count = len(_load_assertion_set(src_s)["assertions"])
 
     # 对照组编号随案例而变（案例 1 是 D00，案例 3 是 E00），按层识别而非写死编号
     control_id = next((d for d, l in res.layers.items() if l == "control"), None)
@@ -227,7 +238,7 @@ def evaluate_set(
         raise ValueError(f"缺陷集缺少对照组目录（{control_id}），无法建立基线")
 
     # 基线：原始案例
-    base_path = _prepare_assertion_file(src_path, variants[control_id], "base")
+    base_path = _prepare_assertion_file(src_s, variants[control_id], "base")
     base_report = run_case(variants[control_id], base_path)
     base_fails = [r for r in base_report.results if r.verdict == Verdict.FAIL]
     res.baseline_fail = sorted(_safe_str(r.assertion_id) for r in base_fails)
@@ -245,7 +256,7 @@ def evaluate_set(
         if did == control_id or dkey == control_id:
             continue
         try:
-            af = _prepare_assertion_file(src_path, vdir, "run")
+            af = _prepare_assertion_file(src_s, vdir, "run")
             report = run_case(vdir, af)
         except Exception as exc:
             res.errors[dkey] = f"{type(exc).__name__}: {_safe_str(exc)}"
@@ -277,12 +288,10 @@ def run_quality(
     """生成变体并评估全部断言集。"""
     if not isinstance(assertion_sets, dict) or not assertion_sets:
         raise ValueError("没有可比较的断言集，至少需要 1 个断言集")
-    if not isinstance(src_case, (str, os.PathLike)) or not str(src_case).strip():
-        raise ValueError(f"src_case 必须是非空路径字符串或路径对象，实际为 {type(src_case).__name__}")
-    if not isinstance(work_dir, (str, os.PathLike)) or not str(work_dir).strip():
-        raise ValueError(f"work_dir 必须是非空路径字符串或路径对象，实际为 {type(work_dir).__name__}")
-    src_abs = Path(src_case).resolve()
-    work_abs = Path(work_dir).resolve()
+    src_s = _coerce_path(src_case, "src_case")
+    work_s = _coerce_path(work_dir, "work_dir")
+    src_abs = Path(src_s).resolve()
+    work_abs = Path(work_s).resolve()
     if (
         work_abs == src_abs
         or work_abs.is_relative_to(src_abs)
@@ -290,14 +299,14 @@ def run_quality(
     ):
         raise ValueError(
             "质量量化工作目录不能与源案例目录重叠（相同、位于源案例内或包含源案例）: "
-            f"case={_safe_str(src_case)}, work={_safe_str(work_dir)}"
+            f"case={_safe_str(src_s)}, work={_safe_str(work_s)}"
         )
     # 先校验全部断言集，避免畸形输入在生成全部缺陷变体后才失败、留下无效工作目录。
     for name, path in assertion_sets.items():
         if not isinstance(name, str) or not name.strip():
             raise ValueError(f"断言集名称必须是非空字符串: {name!r}")
         _load_assertion_set(path)
-    pool = defects_for(src_case)
+    pool = defects_for(src_s)
     if defect_ids is not None:
         if isinstance(defect_ids, (str, bytes)) or not isinstance(defect_ids, (list, tuple)):
             raise ValueError(
@@ -317,13 +326,13 @@ def run_quality(
     variants: dict[str, str] = {}
     layers: dict[str, str] = {}
     for d in defects:
-        vdir = os.path.join(work_dir, d.id)
-        make_variant(src_case, vdir, d)
+        vdir = os.path.join(work_s, d.id)
+        make_variant(src_s, vdir, d)
         variants[d.id] = vdir
         layers[d.id] = d.layer
 
     results = [
-        evaluate_set(name, path, src_case, variants, layers)
+        evaluate_set(name, path, src_s, variants, layers)
         for name, path in assertion_sets.items()
     ]
     injected = [d.id for d in defects if d.layer != "control"]

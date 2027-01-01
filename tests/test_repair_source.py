@@ -935,6 +935,35 @@ class TestRuntimeEvidenceRefresh(unittest.TestCase):
         self.assertFalse(res["refreshed"])
         self.assertIn("工程目录不可读", res["reason"])
 
+    def test_repair_source_and_quality_reject_bytes_pathlike_and_blank(self):
+        from assertboard import quality
+        from assertboard.repair_source import apply_confirmed_via_source_api
+
+        class _BytesPath:
+            def __fspath__(self):
+                return b"path"
+
+        class _BrokenPath:
+            def __fspath__(self):
+                return 123
+
+        for bad in (_BytesPath(), _BrokenPath(), "   ", b"path"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    apply_confirmed_via_source_api(bad, "work", confirm_ids=["A"], confirmed_by="u")  # type: ignore[arg-type]
+                with self.assertRaises(ValueError):
+                    apply_confirmed_via_source_api("case", bad, confirm_ids=["A"], confirmed_by="u")  # type: ignore[arg-type]
+                with self.assertRaises(ValueError):
+                    quality._load_assertion_set(bad)  # type: ignore[arg-type]
+                with self.assertRaises(ValueError):
+                    quality._prepare_assertion_file("a.json", bad, "run")  # type: ignore[arg-type]
+                with self.assertRaises(ValueError):
+                    quality.evaluate_set("s", bad, "case", {})  # type: ignore[arg-type]
+                with self.assertRaises(ValueError):
+                    quality.run_quality(bad, "work", {"s": "a.json"})  # type: ignore[arg-type]
+                with self.assertRaises(ValueError):
+                    quality.run_quality("case", bad, {"s": "a.json"})  # type: ignore[arg-type]
+
 
 if __name__ == "__main__":
     unittest.main()

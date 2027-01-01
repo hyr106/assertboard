@@ -516,6 +516,18 @@ def _write_text_atomic(path: Path, text: str) -> None:
         raise
 
 
+def _coerce_path(value: object, label: str) -> str:
+    if not isinstance(value, (str, os.PathLike)):
+        raise ValueError(f"{label}必须是非空字符串或路径对象，实际为 {type(value).__name__}")
+    try:
+        raw = os.fspath(value)
+    except TypeError as exc:
+        raise ValueError(f"{label}对象无效: {type(value).__name__}: {_rs_text(exc)}") from exc
+    if not isinstance(raw, str) or not raw.strip():
+        raise ValueError(f"{label}必须是非空字符串，实际为 {type(raw).__name__}")
+    return raw
+
+
 def apply_confirmed_via_source_api(
     case_dir: str,
     work_dir: str,
@@ -530,12 +542,10 @@ def apply_confirmed_via_source_api(
     runtime_refresher: Callable[[str], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """人工确认门禁 + Source API 脚本生成/副本写回 + 格式校验 + 全量回归。"""
-    if not isinstance(case_dir, (str, os.PathLike)) or not str(case_dir).strip():
-        raise ValueError(f"案例目录路径必须是非空字符串或路径对象，实际为 {type(case_dir).__name__}")
-    if not isinstance(work_dir, (str, os.PathLike)) or not str(work_dir).strip():
-        raise ValueError(f"修复工作目录路径必须是非空字符串或路径对象，实际为 {type(work_dir).__name__}")
-    case_abs = Path(case_dir).resolve()
-    work_abs = Path(work_dir).resolve()
+    case_s = _coerce_path(case_dir, "案例目录路径")
+    work_s = _coerce_path(work_dir, "修复工作目录路径")
+    case_abs = Path(case_s).resolve()
+    work_abs = Path(work_s).resolve()
     if (
         work_abs == case_abs
         or work_abs.is_relative_to(case_abs)
@@ -543,17 +553,17 @@ def apply_confirmed_via_source_api(
     ):
         raise ValueError(
             "修复工作目录不能与源案例目录重叠（相同、位于源案例内或包含源案例）: "
-            f"case={_rs_text(case_dir)}, work={_rs_text(work_dir)}"
+            f"case={_rs_text(case_s)}, work={_rs_text(work_s)}"
         )
     if not case_abs.is_dir():
-        raise ValueError(f"源案例目录不存在或不是目录: {_rs_text(case_dir)}")
+        raise ValueError(f"源案例目录不存在或不是目录: {_rs_text(case_s)}")
     source_digest_before = _case_fingerprint(str(case_abs))
 
-    before = case_runner(case_dir, assertion_file)
-    proposals = build_proposals(case_dir, assertion_file, report=before)
+    before = case_runner(case_s, assertion_file)
+    proposals = build_proposals(case_s, assertion_file, report=before)
     selected = validate_confirmed_proposals(proposals, confirm_ids, confirmed_by)
 
-    work = Path(work_dir)
+    work = Path(work_s)
     work.mkdir(parents=True, exist_ok=True)
     script = build_source_api_patch_script(selected)
     script_path = work / "source-api-patch.js"

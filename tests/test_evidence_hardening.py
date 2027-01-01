@@ -448,6 +448,22 @@ class EvidenceHardeningTest(unittest.TestCase):
         self.assertEqual(pins, {"sym-ok": [("1", 10.0, -20.0, "A")]})
         self.assertEqual(names, {"sym-ok": {("A", "1"): "VCC"}})
 
+    def test_format_check_validate_project_rejects_bytes_pathlike_and_blank(self):
+        from assertboard.evidence.format_check import validate_project
+
+        class _BytesPath:
+            def __fspath__(self):
+                return b"proj"
+
+        class _BrokenPath:
+            def __fspath__(self):
+                return 123
+
+        for bad in (_BytesPath(), _BrokenPath(), "   ", b"proj"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    validate_project(bad)  # type: ignore[arg-type]
+
 
 if __name__ == "__main__":
     unittest.main()
