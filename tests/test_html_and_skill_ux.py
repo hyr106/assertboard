@@ -595,6 +595,28 @@ class HtmlAndSkillUxTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     gmod.main()
 
+    def test_exp_baseline_single_model_rejects_duplicate_keys_and_avoids_overwrite(self):
+        import importlib.util
+
+        root = Path(__file__).resolve().parents[1]
+        spec = importlib.util.spec_from_file_location("ab_ebsm_r65", root / "tools" / "exp_baseline_single_model.py")
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dup = Path(tmp) / "dup.json"
+            dup.write_text('{"a":1,"a":2}', encoding="utf-8")
+            with self.assertRaises(mod.BaselineError):
+                mod._load_json_dict(str(dup))
+
+            raw_dir = Path(tmp) / "raw"
+            raw_dir.mkdir()
+            target = raw_dir / "p_m__D01.json"
+            target.write_text('{"reviewer":"p/m","reviewer":"other"}', encoding="utf-8-sig")
+            chosen = mod._raw_filename_for("p/m", "D01", str(raw_dir), {})
+            self.assertNotEqual(chosen, target.name)
+
 
 if __name__ == "__main__":
     unittest.main()

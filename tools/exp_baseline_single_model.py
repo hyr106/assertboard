@@ -77,10 +77,19 @@ def _safe_stem(text: str) -> str:
     return cleaned or "item"
 
 
+def _unique_json_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"JSON 存在重复字段: {k!r}")
+        out[k] = v
+    return out
+
+
 def _load_json_dict(path: str) -> dict[str, Any]:
     try:
         with open(path, encoding="utf-8-sig") as f:
-            doc = json.load(f)
+            doc = json.load(f, object_pairs_hook=_unique_json_fields)
     except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise BaselineError(f"归档 JSON 不可读或已损坏: {path}（{type(exc).__name__}）") from exc
     if not isinstance(doc, dict):
@@ -112,12 +121,14 @@ def _raw_filename_for(
         path = os.path.join(raw_dir, candidate)
         if owner is None and os.path.isfile(path):
             try:
-                with open(path, encoding="utf-8") as f:
-                    prev = json.load(f)
-                if isinstance(prev, dict) and isinstance(prev.get("reviewer"), str) and prev["reviewer"] != rev_key:
+                with open(path, encoding="utf-8-sig") as f:
+                    prev = json.load(f, object_pairs_hook=_unique_json_fields)
+                if not isinstance(prev, dict) or (
+                    isinstance(prev.get("reviewer"), str) and prev["reviewer"] != rev_key
+                ):
                     disk_conflict = True
             except (OSError, UnicodeDecodeError, ValueError, RecursionError):
-                disk_conflict = False
+                disk_conflict = True
         if (owner is None or owner == (rev_key, def_key)) and not disk_conflict:
             claimed[key] = (rev_key, def_key)
             return candidate

@@ -126,8 +126,16 @@ def main() -> int:
     flip = None
     tmp = tempfile.mkdtemp(prefix="assertboard-rt-flip-")
     try:
-        with open(netlist, encoding="utf-8") as f:
-            data = json.load(f)
+        def _unique_json_fields(pairs):
+            out = {}
+            for k, v in pairs:
+                if k in out:
+                    raise ValueError(f"JSON 存在重复字段: {k!r}")
+                out[k] = v
+            return out
+
+        with open(netlist, encoding="utf-8-sig") as f:
+            data = json.load(f, object_pairs_hook=_unique_json_fields)
         target = None
         for _uid, cdata in (data.get("components") or {}).items():
             props = cdata.get("props") or {}
