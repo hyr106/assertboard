@@ -231,6 +231,74 @@ class TestLcscSupplyStatus(unittest.TestCase):
         self.assertIn("库存 ≥ 20", v.expected)
         self.assertIn("库存 15", v.actual)
 
+    def test_supply_groups_case_variants_before_stock_and_price_tiers(self):
+        part = {"stock": 15, "lifecycle": "active", "price_tiers": [
+            {"qty": 1, "unit_price": 2}, {"qty": 20, "unit_price": 1},
+        ]}
+        self._snapshot({"c1": part})
+        ctx = _ctx([_comp("R1", " c1 "), _comp("R2", "C1")], self.dir)
+        short = evaluate(_a("lcsc_supply_status", {"boards": 10}), ctx)
+        self.assertEqual(short.verdict, Verdict.FAIL)
+        self.assertEqual(short.violations[0].designator, "R1,R2")
+        check = _a("lcsc_supply_status", {"boards": 10, "max_total_cost": 20})
+        r = evaluate(check, ctx)
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertEqual([v.designator for v in r.violations], ["R1,R2"])
+        self.assertIn("库存 ≥ 20", r.violations[0].expected)
+        part["stock"] = 20
+        self._snapshot({"c1": part})
+        r = evaluate(check, ctx)
+        self.assertEqual(r.verdict, Verdict.PASS)
+        self.assertIn("BOM 成本 20.00", _txt(r))
+
+    def test_supply_empty_scope_and_unlabelled_parts_cannot_pass(self):
+        self._snapshot({"C1": {"stock": 10, "lifecycle": "active"}})
+        for designator in ("TP1", " "):
+            ctx = _ctx([_comp(designator, "C1")], self.dir)
+            r = evaluate(_a("lcsc_supply_status", {"ignore_designators": ["TP1"]}), ctx)
+            self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        ctx = _ctx([_comp("", "C1"), _comp("R1", "C1")], self.dir)
+        r = evaluate(_a("lcsc_supply_status", {}), ctx)
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("缺位号", _txt(r))
+
+    def test_supply_duplicate_json_keys_cannot_replace_shortage(self):
+        ctx = _ctx([_comp("R1", "C1")], self.dir)
+        for raw in (
+            '{"parts":{"C1":{"stock":0,"stock":20,"lifecycle":"active"}}}',
+            '{"parts":{"C1":{"stock":0,"lifecycle":"active"},"C1":{"stock":20,"lifecycle":"active"}}}',
+        ):
+            with open(os.path.join(self.dir, "supply-snapshot.json"), "w", encoding="utf-8") as f:
+                f.write(raw)
+            r = evaluate(_a("lcsc_supply_status", {}), ctx)
+            self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+            self.assertIn("重复", _txt(r))
+
+    def test_supply_partial_budget_is_only_a_lower_bound(self):
+        ctx = _ctx([_comp("R1", "C1"), _comp("R2", "C2")], self.dir)
+        parts = {"C1": {"stock": 3, "lifecycle": "active", "unit_price": 6}}
+        for missing in ({}, {"C2": {"stock": 3, "lifecycle": "active"}}):
+            self._snapshot({**parts, **missing})
+            r = evaluate(_a("lcsc_supply_status", {"max_total_cost": 6}), ctx)
+            self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+            self.assertNotIn("≤ 上限", _txt(r))
+            r = evaluate(_a("lcsc_supply_status", {"max_total_cost": 5}), ctx)
+            self.assertEqual(r.verdict, Verdict.FAIL)
+            self.assertIn("至少 6.00", r.violations[0].actual)
+            self.assertIn("C2", _txt(r))
+
+    def test_supply_cost_overflow_preserves_independent_stock_failure(self):
+        ctx = _ctx([_comp("R1", "C1"), _comp("R2", "C1")], self.dir)
+        self._snapshot({"C1": {"stock": 0, "lifecycle": "active", "unit_price": 1e308}})
+        # The board count is valid, but the aggregate quantity may exceed float range.
+        for boards in (2, 10 ** 308):
+            r = evaluate(_a("lcsc_supply_status", {"boards": boards, "max_total_cost": 5}), ctx)
+            self.assertEqual(r.verdict, Verdict.FAIL)
+            self.assertIn("库存不足", r.violations[0].detail)
+            self.assertIn("溢出", _txt(r))
+        invalid = evaluate(_a("lcsc_supply_status", {"boards": 10 ** 400}), ctx)
+        self.assertEqual(invalid.verdict, Verdict.ERROR)
+
     def test_fail_on_eol_or_nrnd_lifecycle(self):
         self._snapshot(
             {

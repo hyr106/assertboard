@@ -168,11 +168,16 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
 
     by_lcsc: dict[str, list[str]] = {}
     missing_lcsc: list[str] = []
+    missing_designators = 0
     for comp in ctx.netlist.components.values():
         des = (comp.designator or "").strip()
-        if not des or des in ignore:
+        if not des:
+            missing_designators += 1
             continue
-        lcsc = str(getattr(comp, "supplier_part", "") or "").strip()
+        if des in ignore:
+            continue
+        # Match part_lookup's identity rule before counting stock or selecting a price tier.
+        lcsc = str(getattr(comp, "supplier_part", "") or "").strip().upper()
         if not lcsc:
             if des not in missing_lcsc:
                 missing_lcsc.append(des)
@@ -183,6 +188,8 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
     for des_list in by_lcsc.values():
         des_list.sort()
     missing_lcsc.sort()
+    if not by_lcsc and not missing_lcsc and not missing_designators:
+        return _unverifiable(a, "全部位号均已豁免，没有可核对的供应需求")
 
     violations: list[Violation] = []
     for des in missing_lcsc:
@@ -226,32 +233,44 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
                     detail=f"{lcsc} 生命周期不在允许范围内（EOL/NRND 等需显式确认）",
                 )
             )
+        if max_total_cost is None:
+            continue
         price = unit_price_at(part, need)
         if price is None:
             missing_price.append(lcsc)
         else:
-            total_cost += price * need
+            try:
+                total_cost += price * need
+            except OverflowError:
+                total_cost = math.inf
 
     cost_note = ""
+    gaps: list[str] = []
+    if missing_designators:
+        gaps.append(f"缺位号器件 {missing_designators} 个")
     if max_total_cost is not None:
-        if missing_price:
-            cost_note = f"；BOM 成本无法核算（缺单价：{'、'.join(missing_price[:6])}）"
+        if not math.isfinite(total_cost):
+            gaps.append("BOM 总成本计算溢出（非有限数），无法核算预算")
+        elif missing_designators or missing_lcsc:
+            # Unknown quantities can change the applicable price tier for a known part.
+            cost_note = "；位号或编号不完整，无法确定 BOM 成本"
         else:
-            if not math.isfinite(total_cost):
-                return _unverifiable(
-                    a,
-                    f"供应快照 {snapshot_rel}：BOM 总成本计算溢出（非有限数），拒绝误判",
-                )
-            cost_note = f"；BOM 成本 {total_cost:.2f} ≤ 上限 {_fmt(float(max_total_cost))}"
+            partial = bool(missing_price or missing_in_snapshot)
+            actual = ("至少 " if partial else "") + f"{total_cost:.2f}"
+            cost_note = f"；BOM 成本 {actual}"
             if total_cost > float(max_total_cost) + 1e-9:
-                cost_note = f"；BOM 成本 {total_cost:.2f} > 上限 {_fmt(float(max_total_cost))}"
+                cost_note += f" > 上限 {_fmt(float(max_total_cost))}"
                 violations.append(
                     Violation(
                         expected=f"BOM 总成本 ≤ {_fmt(float(max_total_cost))}（快照货币单位）",
-                        actual=f"{total_cost:.2f}",
+                        actual=actual,
                         detail=f"按快照单价与 {boards} 块板需求核算",
                     )
                 )
+            elif partial:
+                cost_note += "，总额待核实"
+            else:
+                cost_note += f" ≤ 上限 {_fmt(float(max_total_cost))}"
 
     meta_bits = []
     if snapshot.get("captured_at"):
@@ -265,7 +284,6 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
         f"快照未覆盖 {len(missing_in_snapshot)}，违规 {len(violations)}{cost_note}"
     )
 
-    gaps: list[str] = []
     if missing_lcsc:
         gaps.append("缺编号位号: " + ", ".join(missing_lcsc[:10]))
     if missing_in_snapshot:

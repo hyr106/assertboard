@@ -124,11 +124,21 @@ def validate_supply_snapshot(data: Any) -> dict:
     return data
 
 
+def _unique_fields(pairs: list[tuple[str, Any]]) -> dict:
+    """Reject duplicate keys before the JSON decoder can discard earlier evidence."""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise SnapshotError(f"供应快照 JSON 字段重复: {key!r}")
+        result[key] = value
+    return result
+
+
 def load_supply_snapshot(path: str) -> dict:
     """读取并校验 supply-snapshot.json。"""
     try:
         with open(path, encoding="utf-8-sig") as f:
-            data = json.load(f)
+            data = json.load(f, object_pairs_hook=_unique_fields)
     except FileNotFoundError:
         raise SnapshotError(f"快照文件不存在: {path}") from None
     except (OSError, UnicodeDecodeError) as exc:
