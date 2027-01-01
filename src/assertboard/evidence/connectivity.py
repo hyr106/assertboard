@@ -188,7 +188,11 @@ def sample_arc_segments(arc: PcbArc, *, max_step_deg: float = 10.0) -> list[tupl
 
     几何无效、图层未知或线宽非正时返回空列表（由 unmodeled_copper 保守降级处理）。
     """
-    if not (arc.source_geometry_known and arc.source_layer_known):
+    if (
+        not (arc.source_geometry_known and arc.source_layer_known)
+        or type(getattr(arc, "layer_id", None)) is not int
+        or arc.layer_id <= 0
+    ):
         return []
     if not _finite_nums(arc.x1, arc.y1, arc.x2, arc.y2, arc.angle_deg, arc.width_mil):
         return []

@@ -2439,6 +2439,31 @@ class EvidenceHardeningTest(unittest.TestCase):
                 self.assertTrue(res.uncertain)
                 self.assertTrue(res.needs_manual_check)
 
+    def test_pcb_geometry_properties_and_sample_arc_reject_bool_values(self):
+        import math
+
+        from assertboard.evidence.connectivity import sample_arc_segments
+        from assertboard.evidence.pcb import PcbArc, PcbComponent, PcbPad, PcbTrack
+
+        comp = PcbComponent(designator="U1", x_mil=True, y_mil=False, angle=0.0, layer_id=1)  # type: ignore[arg-type]
+        self.assertTrue(math.isnan(comp.x_mm))
+        self.assertTrue(math.isnan(comp.y_mm))
+
+        pad = PcbPad(designator="U1", pin="1", net="N", x_mil=0.0, y_mil=0.0, width_mil=True, height_mil=10.0, layer_id=1)  # type: ignore[arg-type]
+        self.assertTrue(math.isnan(pad.radius_mil))
+
+        tr = PcbTrack(net="N", layer_id=1, width_mil=10.0, x1=False, y1=0.0, x2=True, y2=0.0)  # type: ignore[arg-type]
+        self.assertTrue(math.isnan(tr.length_mil))
+
+        arc_len = PcbArc(net="N", layer_id=1, width_mil=10.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0, angle_deg=True)  # type: ignore[arg-type]
+        self.assertTrue(math.isnan(arc_len.length_mil))
+
+        arc_mid = PcbArc(net="N", layer_id=1, width_mil=10.0, x1=True, y1=0.0, x2=100.0, y2=0.0, angle_deg=90.0)  # type: ignore[arg-type]
+        self.assertTrue(all(math.isnan(v) for v in arc_mid.midpoint_mil))
+
+        arc_bool_layer = PcbArc(net="N", layer_id=True, width_mil=10.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0, angle_deg=90.0)  # type: ignore[arg-type]
+        self.assertEqual(sample_arc_segments(arc_bool_layer), [])
+
 
 if __name__ == "__main__":
     unittest.main()

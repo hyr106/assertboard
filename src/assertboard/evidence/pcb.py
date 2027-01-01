@@ -75,6 +75,18 @@ def mil_to_mm(v: float) -> float:
     return v * MIL_TO_MM
 
 
+def _finite_real(*vals: object) -> bool:
+    for v in vals:
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            return False
+        try:
+            if not math.isfinite(v):
+                return False
+        except OverflowError:
+            return False
+    return True
+
+
 @dataclass
 class PcbComponent:
     """PCB 上的器件实例（物理实现）。"""
@@ -91,6 +103,8 @@ class PcbComponent:
 
     @property
     def x_mm(self) -> float:
+        if not _finite_real(self.x_mil):
+            return math.nan
         try:
             return mil_to_mm(self.x_mil)
         except (TypeError, ValueError, OverflowError):
@@ -98,6 +112,8 @@ class PcbComponent:
 
     @property
     def y_mm(self) -> float:
+        if not _finite_real(self.y_mil):
+            return math.nan
         try:
             return mil_to_mm(self.y_mil)
         except (TypeError, ValueError, OverflowError):
@@ -130,7 +146,7 @@ class PcbPad:
         """外接圆半径，用于"点是否落在焊盘上"的宽松判定。"""
         try:
             if (
-                not (math.isfinite(self.width_mil) and math.isfinite(self.height_mil))
+                not _finite_real(self.width_mil, self.height_mil)
                 or self.width_mil < 0
                 or self.height_mil < 0
             ):
@@ -159,9 +175,7 @@ class PcbTrack:
     @property
     def length_mil(self) -> float:
         try:
-            if not self.source_geometry_known or not all(
-                math.isfinite(v) for v in (self.x1, self.y1, self.x2, self.y2)
-            ):
+            if not self.source_geometry_known or not _finite_real(self.x1, self.y1, self.x2, self.y2):
                 return math.nan
             res = math.hypot(self.x2 - self.x1, self.y2 - self.y1)
             return res if math.isfinite(res) else math.nan
@@ -190,7 +204,7 @@ class PcbArc:
     def length_mil(self) -> float:
         vals = (self.x1, self.y1, self.x2, self.y2, self.angle_deg)
         try:
-            if not self.source_geometry_known or not all(math.isfinite(v) for v in vals):
+            if not self.source_geometry_known or not _finite_real(*vals):
                 return math.nan
             ang = abs(self.angle_deg)
             if ang <= 1e-9 or ang >= 360.0 - 1e-9:
@@ -215,7 +229,7 @@ class PcbArc:
     @property
     def midpoint_mil(self) -> tuple[float, float]:
         try:
-            if not all(math.isfinite(v) for v in (self.x1, self.y1, self.x2, self.y2)):
+            if not _finite_real(self.x1, self.y1, self.x2, self.y2):
                 return (math.nan, math.nan)
             mx = self.x1 / 2.0 + self.x2 / 2.0
             my = self.y1 / 2.0 + self.y2 / 2.0
