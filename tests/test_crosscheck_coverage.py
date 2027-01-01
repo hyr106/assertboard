@@ -133,6 +133,45 @@ class CoverageLedgerTest(unittest.TestCase):
                 cov._load_json(p)
             self.assertIn("重复字段", str(ctx.exception))
 
+    def test_crosscheck_and_inject_reject_bytes_pathlike_and_blank(self):
+        from assertboard import crosscheck as cc
+        from assertboard import inject as inj
+
+        class _BytesPath:
+            def __fspath__(self):
+                return b"path"
+
+        class _BrokenPath:
+            def __fspath__(self):
+                return 123
+
+        revs = [cc.Reviewer("p1", "m1"), cc.Reviewer("p2", "m2")]
+        d0 = inj.Defect(id="D00", name="control", layer="control", description="ctrl", apply=lambda _d: None)
+        for bad in (_BytesPath(), _BrokenPath(), "   ", b"path"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(cc.CrosscheckError):
+                    cc.reviewers_from_manifest(bad)  # type: ignore[arg-type]
+                with self.assertRaises(cc.CrosscheckError):
+                    cc._read_validated_prior_study(
+                        bad,  # type: ignore[arg-type]
+                        case_name="x",
+                        blind=False,
+                        prompt_version="v1",
+                        prompt_sha="0" * 64,
+                        digest_sha256="",
+                    )
+                with self.assertRaises(cc.CrosscheckError):
+                    cc.run_crosscheck(bad, reviewers=revs, fixture={})  # type: ignore[arg-type]
+                with self.assertRaises(cc.CrosscheckError):
+                    cc.run_crosscheck("case", reviewers=revs, assertion_file=bad, fixture={})  # type: ignore[arg-type]
+                with self.assertRaises(cc.CrosscheckError):
+                    cc.run_crosscheck("case", reviewers=revs, resume_from=bad, fixture={})  # type: ignore[arg-type]
+                self.assertEqual(cc.extract_intent_excerpt(bad, "intent.md §1"), "")  # type: ignore[arg-type]
+                with self.assertRaises(inj.InjectionError):
+                    inj.make_variant(bad, "dst", d0)  # type: ignore[arg-type]
+                with self.assertRaises(inj.InjectionError):
+                    inj.make_variant("src", bad, d0)  # type: ignore[arg-type]
+
 
 if __name__ == "__main__":
     unittest.main()

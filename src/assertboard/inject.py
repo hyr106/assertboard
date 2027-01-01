@@ -3128,13 +3128,17 @@ def make_variant(src_case: str, dst_case: str, defect: Defect) -> str:
     sch 必须一并复制：缺了它，变体里的违反项会丢失图页定位，
     让注入实验的定位能力看起来比真实引擎弱。
     """
-    if (
-        not isinstance(src_case, (str, os.PathLike))
-        or not str(src_case).strip()
-        or not isinstance(dst_case, (str, os.PathLike))
-        or not str(dst_case).strip()
-    ):
+    if not isinstance(src_case, (str, os.PathLike)) or not isinstance(dst_case, (str, os.PathLike)):
         raise InjectionError("源案例目录与变体输出目录必须是非空字符串或路径对象")
+    try:
+        src_s = os.fspath(src_case)
+        dst_s = os.fspath(dst_case)
+    except TypeError as exc:
+        raise InjectionError(f"源案例目录或变体输出目录路径对象无效: {_safe_text(exc)}") from exc
+    if not isinstance(src_s, str) or not src_s.strip() or not isinstance(dst_s, str) or not dst_s.strip():
+        raise InjectionError("源案例目录与变体输出目录必须是非空字符串")
+    src_case = src_s
+    dst_case = dst_s
     if not isinstance(defect, Defect):
         raise InjectionError(f"defect 必须是 Defect 对象，实际为 {type(defect).__name__}")
     try:

@@ -338,18 +338,29 @@ def parse_probe_reviewers(items: list[str] | None, *, minimum: int = 1) -> list[
     return out
 
 
+def _coerce_path(value: Any, label: str) -> str:
+    if not isinstance(value, (str, os.PathLike)):
+        raise CrosscheckError(f"{label}必须是非空字符串或路径对象，实际 {_safe_repr(value)}")
+    try:
+        raw = os.fspath(value)
+    except TypeError as exc:
+        raise CrosscheckError(f"{label}路径对象无效: {type(value).__name__}: {_safe_str(exc)}") from exc
+    if not isinstance(raw, str) or not raw.strip():
+        raise CrosscheckError(f"{label}必须是非空字符串，实际 {_safe_repr(raw)}")
+    return raw
+
+
 def reviewers_from_manifest(manifest_path: str) -> list[Reviewer]:
     """从阶段 4 ``manifest.json`` 读取复核员列表（供预检 ``--manifest`` 使用）。
 
     纯本地读取，绝不发起网络调用；文件缺失、JSON 非法或 reviewers 字段不合法时抛 CrosscheckError。
     """
-    if not isinstance(manifest_path, (str, os.PathLike)) or not str(manifest_path).strip():
-        raise CrosscheckError(f"manifest 路径必须是非空字符串或路径对象，实际 {_safe_str(manifest_path)!r}")
+    manifest_s = _coerce_path(manifest_path, "manifest 路径")
     try:
-        with open(manifest_path, encoding="utf-8-sig") as f:
+        with open(manifest_s, encoding="utf-8-sig") as f:
             data = json.load(f, object_pairs_hook=_unique_json_fields)
     except FileNotFoundError as exc:
-        raise CrosscheckError(f"manifest 文件不存在: {_safe_str(manifest_path)}") from exc
+        raise CrosscheckError(f"manifest 文件不存在: {_safe_str(manifest_s)}") from exc
     except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise CrosscheckError(f"manifest 文件不可读或不是合法 JSON: {_safe_str(exc)}") from exc
     if not isinstance(data, dict):
@@ -658,11 +669,11 @@ def extract_intent_excerpt(case_dir: str, source: str, *, limit: int = 1400) -> 
     未点名文件时默认 ``intent.md``。自动包含匹配章节的下级子章节，并剔除含判定词
     （PASS/FAIL/UNVERIFIABLE/ERROR）的行。找不到匹配、无章节引用或文件不可读时返回空串。
     """
-    if (
-        not isinstance(case_dir, (str, os.PathLike))
-        or not isinstance(source, str)
-        or not source.strip()
-    ):
+    if not isinstance(source, str) or not source.strip():
+        return ""
+    try:
+        case_dir_s = _coerce_path(case_dir, "case_dir")
+    except CrosscheckError:
         return ""
     if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1 or limit.bit_length() > 63:
         limit = 1400
@@ -694,7 +705,7 @@ def extract_intent_excerpt(case_dir: str, source: str, *, limit: int = 1400) -> 
             or not fn.lower().endswith(".md")
         ):
             continue
-        path = os.path.join(os.fspath(case_dir), fn)
+        path = os.path.join(case_dir_s, fn)
         if not os.path.isfile(path):
             continue
         try:
@@ -2172,13 +2183,12 @@ def _read_validated_prior_study(
     与 ``run_crosscheck`` 共用同一实现，保证错误文案、短路顺序与容错缺省完全一致；
     供批量执行器在扫描磁盘历史轮次文件时预筛可用候选（避免坏文件直接中断案例）。
     """
-    if not isinstance(resume_from, (str, os.PathLike)) or not str(resume_from).strip():
-        raise CrosscheckError(f"续跑文件路径必须是非空字符串或路径对象，实际 {_safe_repr(resume_from)}")
+    resume_s = _coerce_path(resume_from, "续跑文件路径")
     try:
-        with open(resume_from, encoding="utf-8-sig") as f:
+        with open(resume_s, encoding="utf-8-sig") as f:
             prior_study = json.load(f, object_pairs_hook=_unique_json_fields)
     except FileNotFoundError as exc:
-        raise CrosscheckError(f"续跑文件不存在: {_safe_str(resume_from)}") from exc
+        raise CrosscheckError(f"续跑文件不存在: {_safe_str(resume_s)}") from exc
     except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise CrosscheckError(f"续跑文件不可读或不是合法 JSON: {exc}") from exc
     if not isinstance(prior_study, dict):
@@ -2427,16 +2437,11 @@ def run_crosscheck(
         or max_calls.bit_length() > 63
     ):
         raise CrosscheckError(f"max_calls 必须是非负整数，实际 {_safe_repr(max_calls)}")
-    if not isinstance(case_dir, (str, os.PathLike)) or not str(case_dir).strip():
-        raise CrosscheckError(f"case_dir 必须是非空字符串或路径对象，实际 {_safe_repr(case_dir)}")
-    if assertion_file is not None and (
-        not isinstance(assertion_file, (str, os.PathLike)) or not str(assertion_file).strip()
-    ):
-        raise CrosscheckError(f"assertion_file 必须是非空字符串或路径对象，实际 {_safe_repr(assertion_file)}")
-    if resume_from is not None and (
-        not isinstance(resume_from, (str, os.PathLike)) or not str(resume_from).strip()
-    ):
-        raise CrosscheckError(f"resume_from 必须是非空字符串或路径对象，实际 {_safe_repr(resume_from)}")
+    case_dir = _coerce_path(case_dir, "case_dir")
+    if assertion_file is not None:
+        assertion_file = _coerce_path(assertion_file, "assertion_file")
+    if resume_from is not None:
+        resume_from = _coerce_path(resume_from, "resume_from")
     retries = int(retries)
     retry_delay = float(retry_delay)
     max_calls = int(max_calls)
