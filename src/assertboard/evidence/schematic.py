@@ -50,7 +50,13 @@ def _safe_text(value: object) -> str:
 
 
 def _is_path(value: object) -> bool:
-    return isinstance(value, (str, os.PathLike)) and bool(os.fspath(value).strip())
+    if not isinstance(value, (str, os.PathLike)):
+        return False
+    try:
+        raw = os.fspath(value)
+    except TypeError:
+        return False
+    return isinstance(raw, str) and bool(raw.strip())
 
 
 @dataclass

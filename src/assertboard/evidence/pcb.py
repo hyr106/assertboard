@@ -467,13 +467,18 @@ def _read_records(path: str) -> tuple[list[tuple[dict, dict]], ParseStats]:
 
     坏行不抛异常但**必须计数**：静默丢弃会让后续断言在空数据上"通过"。
     """
-    if not isinstance(path, (str, os.PathLike)) or not os.fspath(path).strip():
+    if not isinstance(path, (str, os.PathLike)):
         raise ValueError(f"PCB 路径必须是非空字符串或路径对象，实际为 {type(path).__name__}")
-    path_s = os.fspath(path)
+    try:
+        path_s = os.fspath(path)
+    except TypeError as exc:
+        raise ValueError(f"PCB 路径对象无效: {_s(exc)}") from exc
+    if not isinstance(path_s, str) or not path_s.strip():
+        raise ValueError(f"PCB 路径必须是非空文本路径，实际为 {type(path_s).__name__}")
     recs: list[tuple[dict, dict]] = []
     stats = ParseStats()
     try:
-        with open(path_s, encoding="utf-8") as f:
+        with open(path_s, encoding="utf-8-sig") as f:
             raw_lines = f.read().splitlines()
     except FileNotFoundError:
         raise

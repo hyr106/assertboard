@@ -133,8 +133,16 @@ class GerberInfo:
 
 def inspect_gerber(path: str) -> GerberInfo:
     """检查 Gerber zip：大小、魔数、条目清单与各条目字节数（不读取内容）。"""
-    size = os.path.getsize(path)
-    with open(path, "rb") as f:
+    if not isinstance(path, (str, os.PathLike)):
+        raise ValueError(f"Gerber 路径必须是非空字符串或路径对象，实际为 {type(path).__name__}")
+    try:
+        path_s = os.fspath(path)
+    except TypeError as exc:
+        raise ValueError(f"Gerber 路径对象无效: {exc}") from exc
+    if not isinstance(path_s, str) or not path_s.strip():
+        raise ValueError(f"Gerber 路径必须是非空文本路径，实际为 {type(path_s).__name__}")
+    size = os.path.getsize(path_s)
+    with open(path_s, "rb") as f:
         magic = f.read(4)
     magic_ok = magic == MAGIC_ZIP
 
@@ -142,7 +150,7 @@ def inspect_gerber(path: str) -> GerberInfo:
     entry_sizes: dict[str, int] = {}
     if magic_ok:
         try:
-            with zipfile.ZipFile(path) as zf:
+            with zipfile.ZipFile(path_s) as zf:
                 infos = sorted(
                     (i for i in zf.infolist() if not i.is_dir()),
                     key=lambda i: i.filename,
@@ -179,7 +187,7 @@ def inspect_gerber(path: str) -> GerberInfo:
             magic_ok = False
 
     return GerberInfo(
-        path=path,
+        path=path_s,
         size_bytes=size,
         magic_ok=magic_ok,
         entries=entries,

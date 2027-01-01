@@ -405,6 +405,25 @@ class EvidenceHardeningTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     load_netlist(bad)  # type: ignore[arg-type]
 
+    def test_evidence_loaders_reject_bytes_pathlike_and_blank(self):
+        from assertboard.evidence.schematic import SchematicParseError, load_schematic, parse_schematic
+        from assertboard.evidence.xlsx_reader import read_xlsx_rows
+
+        class _BytesPath:
+            def __fspath__(self):
+                return b"file.bin"
+
+        for fn, exc_cls in (
+            (parse_schematic, SchematicParseError),
+            (load_schematic, SchematicParseError),
+            (read_xlsx_rows, ValueError),
+            (inspect_gerber, ValueError),
+        ):
+            for bad in (_BytesPath(), "   "):
+                with self.subTest(fn=fn.__name__, bad=bad):
+                    with self.assertRaises(exc_cls):
+                        fn(bad)  # type: ignore[arg-type]
+
 
 if __name__ == "__main__":
     unittest.main()

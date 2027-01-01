@@ -322,6 +322,29 @@ class TestPcbReadErrors(unittest.TestCase):
         self.assertIn("p1", by_id)
         self.assertTrue(math.isfinite(by_id["p1"].x_mil))
 
+    def test_load_pcb_handles_utf8_bom_and_rejects_bytes_pathlike(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from assertboard.evidence.pcb import load_pcb
+
+        class _BytesPath:
+            def __fspath__(self):
+                return b"board.epcb2"
+
+        line = f'{json.dumps({"type": "DOCHEAD", "id": "b1"})}||{json.dumps({"uuid": "BRD", "docType": "PCB"})}|'
+        with tempfile.TemporaryDirectory() as tmp:
+            fp = Path(tmp) / "bom.epcb2"
+            fp.write_text(line + "\n", encoding="utf-8-sig")
+            board = load_pcb(str(fp))
+        self.assertEqual(board.parse_stats.bad_records, 0)
+        self.assertGreaterEqual(board.parse_stats.lines, 1)
+
+        for bad in (_BytesPath(), "   "):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    load_pcb(bad)  # type: ignore[arg-type]
+
 
 if __name__ == "__main__":
     unittest.main()
