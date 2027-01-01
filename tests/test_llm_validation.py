@@ -1726,6 +1726,41 @@ class TestProviderCompatibility(unittest.TestCase):
                 with self.assertRaisesRegex(GenerationError, "重复字段"):
                     extract_json(bad)
 
+    def test_provider_and_preflight_reject_duplicate_json_keys(self):
+        from assertboard.crosscheck import Reviewer
+        from assertboard.llm.preflight import probe_reviewers
+        from assertboard.llm.provider import (
+            ChatResult,
+            LLMError,
+            _parse_chat_json,
+            _parse_sse_stream,
+        )
+
+        with self.assertRaisesRegex(LLMError, "重复字段"):
+            _parse_chat_json(
+                '{"error":"quota","error":null,"choices":[{"message":{"content":"ok"}}]}',
+                "m",
+            )
+
+        with self.assertRaisesRegex(LLMError, "重复字段"):
+            _parse_sse_stream(
+                [b'data: {"error":"quota","error":null}\n', b"\n", b"data: [DONE]\n"]
+            )
+
+        rv = Reviewer(provider="deepseek", model="deepseek-chat")
+        res = probe_reviewers(
+            [rv],
+            call=lambda *_a, **_kw: ChatResult(
+                content='{"error":"quota","error":null}',
+                model="deepseek-chat",
+                provider="deepseek",
+                elapsed_ms=5,
+                usage={},
+            ),
+        )
+        self.assertFalse(res["ok"])
+        self.assertIn("重复字段", res["results"][0]["error"])
+
 
 if __name__ == "__main__":
     unittest.main()

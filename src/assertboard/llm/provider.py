@@ -646,6 +646,19 @@ def _content_to_text(value: Any) -> str:
     return ""
 
 
+class _DuplicateJsonKeyError(ValueError):
+    """模型网关响应 JSON 含重复键时立即中止，避免后键覆盖前键。"""
+
+
+def _unique_json_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for k, v in pairs:
+        if k in out:
+            raise _DuplicateJsonKeyError(f"JSON 存在重复字段: {_clean_utf8(_to_str_safe(k))!r}")
+        out[k] = v
+    return out
+
+
 def _parse_sse_stream(resp) -> tuple[str, str, str, dict[str, Any]]:
     """零依赖解析 OpenAI 兼容 SSE 流，返回 (content, model, finish_reason, usage)。
 
@@ -706,7 +719,7 @@ def _parse_sse_stream(resp) -> tuple[str, str, str, dict[str, Any]]:
     event_chars = 0
 
     def _flush_event() -> None:
-        nonlocal event_lines, event_chars
+        nonlocal event_lines, event_chars, error_detail
         if not event_lines:
             return
         lines = event_lines
@@ -714,15 +727,23 @@ def _parse_sse_stream(resp) -> tuple[str, str, str, dict[str, Any]]:
         event_chars = 0
         if len(lines) > 1:
             try:
-                combined = json.loads("\n".join(lines))
+                combined = json.loads("\n".join(lines), object_pairs_hook=_unique_json_fields)
                 if isinstance(combined, dict):
                     _handle_obj(combined)
                     return
+            except _DuplicateJsonKeyError as exc:
+                if not error_detail:
+                    error_detail = _clean_utf8(str(exc))
+                return
             except (ValueError, RecursionError):
                 pass
         for part in lines:
             try:
-                obj = json.loads(part)
+                obj = json.loads(part, object_pairs_hook=_unique_json_fields)
+            except _DuplicateJsonKeyError as exc:
+                if not error_detail:
+                    error_detail = _clean_utf8(str(exc))
+                return
             except (ValueError, RecursionError):
                 # 非法 JSON、超长整数或病态深层嵌套都视为坏帧跳过。
                 continue
@@ -783,7 +804,9 @@ def _parse_chat_json(
         raise LLMError(f"模型响应不是文本（{type(raw).__name__}）")
     raw = raw.lstrip("\ufeff")
     try:
-        data = json.loads(raw)
+        data = json.loads(raw, object_pairs_hook=_unique_json_fields)
+    except _DuplicateJsonKeyError as exc:
+        raise LLMError(_clean_utf8(f"模型响应 JSON 存在重复字段：{exc}")) from exc
     except (ValueError, RecursionError) as exc:
         raise LLMError(f"模型响应不是合法 JSON（前 300 字符）：{raw[:300]}") from exc
     if not isinstance(data, dict):

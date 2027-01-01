@@ -227,6 +227,19 @@ def check_reviewer_configs(reviewers: list[Reviewer]) -> dict[str, Any]:
     }
 
 
+class _DuplicateJsonKeyError(ValueError):
+    """预检响应 JSON 含重复键时按异常网关响应拦截。"""
+
+
+def _unique_json_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for k, v in pairs:
+        if k in out:
+            raise _DuplicateJsonKeyError(f"JSON 存在重复字段: {_pf_str(k)!r}")
+        out[k] = v
+    return out
+
+
 def _detect_non_model_reply(reply: str) -> str:
     """识别 HTTP 200 但内容实为网关 HTML 错误页或 JSON error 对象的「假通过」回复。
 
@@ -246,7 +259,12 @@ def _detect_non_model_reply(reply: str) -> str:
         return "预检返回 HTML 页面而非模型回复（疑似网关错误页或 base_url 指向了网页地址）"
     if stripped.startswith("{") and stripped.endswith("}"):
         try:
-            obj = json.loads(stripped)
+            obj = json.loads(stripped, object_pairs_hook=_unique_json_fields)
+        except _DuplicateJsonKeyError as exc:
+            return (
+                "预检返回 JSON 存在重复字段（疑似网关异常响应）: "
+                + redact_secrets(_pf_str(exc))[:200]
+            )
         except (ValueError, RecursionError):
             obj = None
         if isinstance(obj, dict) and obj.get("error") and "verdict" not in obj:
