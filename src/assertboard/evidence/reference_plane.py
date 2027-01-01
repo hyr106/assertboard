@@ -677,25 +677,44 @@ def _angle_on_arc(ang: float, a0: float, sweep: float) -> bool:
 def _segment_hits_arc(x1: float, y1: float, x2: float, y2: float, prim: tuple) -> bool:
     """精确判断线段与圆/圆弧是否相交（解二次方程并筛选扫角区间，不靠采样）。"""
     _, cx, cy, r = prim[:4]
+    if not all(math.isfinite(v) for v in (x1, y1, x2, y2, cx, cy, r)) or r < 0:
+        raise ValueError("线段与覆铜圆弧求交参数非有限")
     dx, dy = x2 - x1, y2 - y1
     fx, fy = x1 - cx, y1 - cy
-    qa = dx * dx + dy * dy
-    if qa <= 1e-24:
+    if not (math.isfinite(dx) and math.isfinite(dy) and math.isfinite(fx) and math.isfinite(fy)):
+        raise ValueError("线段与覆铜圆弧差值溢出")
+    if math.hypot(dx, dy) <= 1e-12:
         if abs(math.hypot(fx, fy) - r) <= 1e-7:
             if prim[0] == "C" or _angle_on_arc(math.atan2(fy, fx), prim[4], prim[5]):
                 return True
         return False
+    qa = dx * dx + dy * dy
     qb = 2.0 * (fx * dx + fy * dy)
     qc = fx * fx + fy * fy - r * r
     disc = qb * qb - 4.0 * qa * qc
-    if disc < -1e-9:
+    disc_tol = -1e-9
+    use_scaled = False
+    sdx = sdy = sfx = sfy = 0.0
+    if not (math.isfinite(qa) and math.isfinite(qb) and math.isfinite(qc) and math.isfinite(disc)):
+        scale = max(abs(dx), abs(dy), abs(fx), abs(fy), r)
+        sdx, sdy = dx / scale, dy / scale
+        sfx, sfy, sr = fx / scale, fy / scale, r / scale
+        qa = sdx * sdx + sdy * sdy
+        qb = 2.0 * (sfx * sdx + sfy * sdy)
+        qc = sfx * sfx + sfy * sfy - sr * sr
+        disc = qb * qb - 4.0 * qa * qc
+        s2 = scale * scale
+        disc_tol = -1e-9 / s2 if math.isfinite(s2) else -1e-12
+        use_scaled = True
+    if disc < disc_tol:
         return False
-    disc = max(0.0, disc)
-    sq = math.sqrt(disc)
+    sq = math.sqrt(max(0.0, disc))
     for t in ((-qb - sq) / (2.0 * qa), (-qb + sq) / (2.0 * qa)):
         if -1e-9 <= t <= 1.0 + 1e-9:
-            qx, qy = x1 + t * dx - cx, y1 + t * dy - cy
-            if prim[0] == "C" or _angle_on_arc(math.atan2(qy, qx), prim[4], prim[5]):
+            if prim[0] == "C":
+                return True
+            qx, qy = (sfx + t * sdx, sfy + t * sdy) if use_scaled else (fx + t * dx, fy + t * dy)
+            if _angle_on_arc(math.atan2(qy, qx), prim[4], prim[5]):
                 return True
     return False
 
@@ -797,17 +816,31 @@ def rotated_rect_to_pour_copper_distance_mil(
 
 
 def _circle_arc_intersections(cx1: float, cy1: float, r1: float, cx2: float, cy2: float, r2: float) -> list[tuple[float, float]]:
+    if not all(math.isfinite(v) for v in (cx1, cy1, r1, cx2, cy2, r2)) or r1 < 0 or r2 < 0:
+        raise ValueError("覆铜圆弧求交参数无效")
     dx, dy = cx2 - cx1, cy2 - cy1
     d = math.hypot(dx, dy)
-    if d <= 1e-12 or d > r1 + r2 + 1e-7 or d < abs(r1 - r2) - 1e-7:
+    if not math.isfinite(d):
+        if math.isfinite(r1 + r2):
+            return []
+        raise ValueError("覆铜圆弧求交距离溢出")
+    if d <= 1e-12:
         return []
-    a = (r1 * r1 - r2 * r2 + d * d) / (2.0 * d)
-    h2 = r1 * r1 - a * a
-    h = math.sqrt(max(0.0, h2))
-    mx, my = cx1 + a * dx / d, cy1 + a * dy / d
-    ox, oy = -dy / d * h, dx / d * h
-    pts = [(mx + ox, my + oy), (mx - ox, my - oy)]
-    return pts if h > 1e-12 else [(mx, my)]
+    scale = max(r1, r2, d)
+    sr1, sr2, sd = r1 / scale, r2 / scale, d / scale
+    eps_s = 1e-7 / scale
+    if sd > sr1 + sr2 + eps_s or sd < abs(sr1 - sr2) - eps_s:
+        return []
+    sa = (sr1 * sr1 - sr2 * sr2 + sd * sd) / (2.0 * sd)
+    sh = math.sqrt(max(0.0, sr1 * sr1 - sa * sa))
+    a, h = sa * scale, sh * scale
+    ux, uy = dx / d, dy / d
+    mx, my = cx1 + a * ux, cy1 + a * uy
+    ox, oy = -uy * h, ux * h
+    pts = [(mx + ox, my + oy), (mx - ox, my - oy)] if h > 1e-12 else [(mx, my)]
+    if not all(math.isfinite(px) and math.isfinite(py) for px, py in pts):
+        raise ValueError("覆铜圆弧交点坐标溢出")
+    return pts
 
 
 def _primitive_endpoints(prim: tuple) -> list[tuple[float, float]]:

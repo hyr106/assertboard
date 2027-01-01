@@ -343,3 +343,20 @@ class TestPcbReferencePlane(unittest.TestCase):
         self.assertEqual(len(xs), 1)
         self.assertTrue(math.isfinite(xs[0]))
         self.assertTrue(math.isclose(xs[0], 1e200))
+
+    def test_large_coord_circle_intersections_and_segment_arc_hit_do_not_overflow(self):
+        import math
+        from assertboard.evidence.reference_plane import _circle_arc_intersections, _segment_hits_arc
+
+        pts = _circle_arc_intersections(0.0, 0.0, 1e200, 1e200, 0.0, 1e200)
+        self.assertEqual(len(pts), 2)
+        expected_y = math.sqrt(3.0) / 2.0 * 1e200
+        for px, py in pts:
+            self.assertTrue(math.isfinite(px) and math.isfinite(py))
+            self.assertTrue(math.isclose(px, 5e199))
+            self.assertTrue(math.isclose(abs(py), expected_y))
+
+        self.assertEqual(_circle_arc_intersections(-1e308, 0.0, 1e200, 1e308, 0.0, 1e200), [])
+        self.assertTrue(_segment_hits_arc(-2e200, 0.0, 2e200, 0.0, ("C", 0.0, 0.0, 1e200)))
+        self.assertFalse(_segment_hits_arc(-2e200, 2e200, 2e200, 2e200, ("C", 0.0, 0.0, 1e200)))
+        self.assertTrue(_segment_hits_arc(0.0, 0.0, 2e200, 0.0, ("A", 0.0, 0.0, 1e200, -0.5, 1.0)))
