@@ -1958,6 +1958,52 @@ class EvidenceHardeningTest(unittest.TestCase):
                 res = _eval_board(board_huge, ad)
                 self.assertEqual(res.verdict, Verdict.UNVERIFIABLE)
 
+    def test_extract_stackup_profile_guards_layer_id_repr_and_overflow(self):
+        from assertboard.evaluators import _extract_stackup_profile
+        from assertboard.evidence.runtime import RuntimeEvidence
+
+        def _make_ev(layers, copper_count=None):
+            board_rt = {"ready": True, "stackup": {"unit": "mm", "layers": layers}}
+            if copper_count is not None:
+                board_rt["copperLayerCount"] = copper_count
+            return RuntimeEvidence(available=True, pcb={"pcbs": [board_rt]})
+
+        # 1) Zero copper layerId rejected
+        prof, err = _extract_stackup_profile(
+            _make_ev([{"layerId": 0, "kind": "copper", "zIndex": 0, "thickness": 0.035}])
+        )
+        self.assertEqual(prof, [])
+        self.assertIn("正整数", err)
+
+        # 2) Huge negative int copper layerId rejected without ValueError
+        prof_huge_id, err_huge_id = _extract_stackup_profile(
+            _make_ev([{"layerId": -(10**5000), "kind": "copper", "zIndex": 0, "thickness": 0.035}])
+        )
+        self.assertEqual(prof_huge_id, [])
+        self.assertIn("正整数", err_huge_id)
+
+        # 3) Huge int copperLayerCount must not raise ValueError
+        prof2, err2 = _extract_stackup_profile(
+            _make_ev(
+                [{"layerId": 1, "kind": "copper", "zIndex": 0, "thickness": 0.035}],
+                copper_count=-(10**5000),
+            )
+        )
+        self.assertEqual(prof2, [])
+        self.assertIn("copperLayerCount", err2)
+
+        # 4) Cumulative thickness overflow rejected cleanly
+        prof3, err3 = _extract_stackup_profile(
+            _make_ev(
+                [
+                    {"layerId": 1, "kind": "copper", "zIndex": 0, "thickness": 1.2e308},
+                    {"layerId": 2, "kind": "copper", "zIndex": 1, "thickness": 1.2e308},
+                ]
+            )
+        )
+        self.assertEqual(prof3, [])
+        self.assertIn("溢出", err3)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -3924,13 +3924,13 @@ def _extract_stackup_profile(ev: "RuntimeEvidence") -> tuple[list[dict[str, Any]
         return [], "需要唯一一块已就绪的 PCB 叠层数据"
     board_rt = pcbs[0]
     if board_rt.get("ready") is not True:
-        return [], f"PCB {board_rt.get('name') or '?'} 运行时未就绪"
+        return [], f"PCB {_safe_text(board_rt.get('name') or '?')} 运行时未就绪"
     stackup = board_rt.get("stackup")
     if not isinstance(stackup, dict):
         return [], "运行时证据缺少 stackup 叠层信息"
     unit = stackup.get("unit")
     if unit not in ("mil", "mm"):
-        return [], f"叠层单位未知或缺失：{unit!r}"
+        return [], f"叠层单位未知或缺失：{_safe_param_repr(unit)}"
     scale = 0.0254 if unit == "mil" else 1.0
     rows = stackup.get("layers")
     if not isinstance(rows, list) or not rows:
@@ -3942,18 +3942,18 @@ def _extract_stackup_profile(ev: "RuntimeEvidence") -> tuple[list[dict[str, Any]
             return [], "叠层分层列表包含非对象条目，无法确认是否含铜层"
         kind = row.get("kind")
         if kind not in ("copper", "dielectric", "other"):
-            return [], f"叠层项类别未知（{kind!r}），无法确认是否含铜层"
+            return [], f"叠层项类别未知（{_safe_param_repr(kind)}），无法确认是否含铜层"
         if kind == "other":
             continue
         z_idx = row.get("zIndex")
         th = row.get("thickness")
         if not _finite_nums(z_idx, th) or th <= 0:
-            return [], f"叠层项 {row.get('layerName') or row.get('layerId')} 缺少有效的 zIndex 或正数厚度"
+            return [], f"叠层项 {_safe_text(row.get('layerName') or row.get('layerId'))} 缺少有效的 zIndex 或正数厚度"
         ordered.append({
             "kind": kind,
             "layer_id": row.get("layerId"),
-            "name": str(row.get("layerName") or row.get("layerType") or row.get("layerId") or ""),
-            "layer_type": str(row.get("layerType") or ""),
+            "name": _safe_text(row.get("layerName") or row.get("layerType") or row.get("layerId") or ""),
+            "layer_type": _safe_text(row.get("layerType") or ""),
             "z_index": float(z_idx),
             "thickness_mm": float(th) * scale,
         })
@@ -3962,15 +3962,15 @@ def _extract_stackup_profile(ev: "RuntimeEvidence") -> tuple[list[dict[str, Any]
     copper_ids = [row["layer_id"] for row in ordered if row["kind"] == "copper"]
     if not copper_ids:
         return [], "叠层中没有铜层，无法构建物理叠层"
-    if any(type(layer_id) is not int for layer_id in copper_ids):
-        return [], "叠层中铜层缺少整数 layerId，无法唯一确定铜层"
+    if any(type(layer_id) is not int or layer_id <= 0 for layer_id in copper_ids):
+        return [], "叠层中铜层缺少正整数 layerId，无法唯一确定铜层"
     if len(set(copper_ids)) != len(copper_ids):
         return [], "叠层中铜层 layerId 重复，无法唯一确定铜层"
     declared_copper = board_rt.get("copperLayerCount")
     if declared_copper is not None:
         declared_i = _to_int(declared_copper)
         if declared_i is None or declared_i <= 0:
-            return [], f"copperLayerCount 格式异常（{declared_copper!r}），无法确认铜层数"
+            return [], f"copperLayerCount 格式异常（{_safe_param_repr(declared_copper)}），无法确认铜层数"
         if len(copper_ids) != declared_i:
             return [], f"叠层铜层数 {len(copper_ids)} 与 copperLayerCount={declared_i} 不一致"
     z_values = [row["z_index"] for row in ordered]
@@ -3981,8 +3981,13 @@ def _extract_stackup_profile(ev: "RuntimeEvidence") -> tuple[list[dict[str, Any]
     for item in ordered:
         item["z_top_mm"] = z_cursor
         z_cursor += item["thickness_mm"]
+        if not _finite_nums(z_cursor):
+            return [], "叠层累计厚度溢出，无法计算物理深度"
         item["z_bot_mm"] = z_cursor
-        item["z_mid_mm"] = (item["z_top_mm"] + item["z_bot_mm"]) / 2.0
+        z_mid = item["z_top_mm"] / 2.0 + item["z_bot_mm"] / 2.0
+        if not _finite_nums(z_mid):
+            return [], "叠层中心深度溢出，无法计算物理深度"
+        item["z_mid_mm"] = z_mid
     return ordered, ""
 
 
