@@ -1911,6 +1911,53 @@ class EvidenceHardeningTest(unittest.TestCase):
                 )
                 self.assertIn(r_cpl.verdict, (Verdict.UNVERIFIABLE, Verdict.FAIL))
 
+    def test_courtyard_rotated_aabb_scales_before_add_and_layer_repr_safe(self):
+        from assertboard.assertion import Assertion, Verdict
+        from assertboard.evaluators import Context, evaluate
+        from assertboard.evidence.pcb import PcbBoard, PcbComponent, PcbPad
+
+        def _eval_board(board, assertion_dict):
+            ctx = Context(case_dir=".", netlist_path="", export_dir=".", pcb_path="mem.epcb2")
+            ctx._pcb = board
+            ctx._pcb_loaded = True
+            return evaluate(Assertion.from_dict(assertion_dict), ctx)
+
+        # 1) pcb_component_courtyard_clearance: 45-deg pad with 1.5e308 dimensions must NOT overflow hx/hy
+        board_cy = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1, 2},
+            components={
+                "U1": PcbComponent(designator="U1", x_mil=0.0, y_mil=0.0, angle=0.0, layer_id=1),
+                "U2": PcbComponent(designator="U2", x_mil=1e308, y_mil=0.0, angle=0.0, layer_id=1),
+            },
+            pads=[
+                PcbPad(designator="U1", pin="1", net="N1", x_mil=0.0, y_mil=0.0, width_mil=1.5e308, height_mil=1.5e308, angle_deg=45.0, layer_id=1),
+                PcbPad(designator="U2", pin="1", net="N2", x_mil=1e308, y_mil=0.0, width_mil=100.0, height_mil=100.0, angle_deg=0.0, layer_id=1),
+            ],
+        )
+        r_cy = _eval_board(
+            board_cy,
+            {"id": "CY-OVF", "kind": "pcb_component_courtyard_clearance", "params": {"min_clearance_mm": 1.0}},
+        )
+        self.assertEqual(r_cy.verdict, Verdict.FAIL)
+
+        # 2) Huge negative int layer_id (-(10**5000)) in silkscreen pin1 / testpoint / via-in-pad -> UNVERIFIABLE, not ERROR
+        huge_lid = -(10**5000)
+        board_huge = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1, 2},
+            components={"U1": PcbComponent(designator="U1", x_mil=0.0, y_mil=0.0, angle=0.0, layer_id=huge_lid)},  # type: ignore[arg-type]
+            pads=[PcbPad(designator="TP1", pin="1", net="SIG", x_mil=0.0, y_mil=0.0, width_mil=20.0, height_mil=20.0, layer_id=huge_lid)],  # type: ignore[arg-type]
+        )
+        for ad in (
+            {"id": "SP-HUGE", "kind": "pcb_silkscreen_pin1_marker", "params": {"designators": ["U1"]}},
+            {"id": "TP-HUGE", "kind": "pcb_testpoint_coverage", "params": {"required_nets": ["SIG"], "required_side": "TOP"}},
+            {"id": "VIP-HUGE", "kind": "pcb_via_in_pad_check", "params": {}},
+        ):
+            with self.subTest(kind=ad["kind"]):
+                res = _eval_board(board_huge, ad)
+                self.assertEqual(res.verdict, Verdict.UNVERIFIABLE)
+
 
 if __name__ == "__main__":
     unittest.main()

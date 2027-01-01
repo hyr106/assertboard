@@ -4986,7 +4986,7 @@ def eval_pcb_silkscreen_pin1_marker(a: Assertion, ctx: Context) -> Result:
         if not _finite_nums(comp.x_mil, comp.y_mil):
             uncertain.append(f"器件 {des} 坐标非有限或不是数值，无法核对丝印标记位置")
         if type(comp.layer_id) is not int or comp.layer_id not in (1, 2):
-            uncertain.append(f"器件 {des} 层 ID 无效（{comp.layer_id!r}），无法确定目标丝印面")
+            uncertain.append(f"器件 {des} 层 ID 无效（{_safe_param_repr(comp.layer_id)}），无法确定目标丝印面")
             continue
         expected_silk = 4 if comp.layer_id == 2 else 3
         side_label = "底层丝印(4)" if expected_silk == 4 else "顶层丝印(3)"
@@ -5177,7 +5177,7 @@ def eval_pcb_testpoint_coverage(a: Assertion, ctx: Context) -> Result:
         if pad.net not in tp_by_net:
             continue
         if type(pad.layer_id) is not int or pad.layer_id <= 0:
-            uncertain_geom.append(f"焊盘 {pad.designator}.{pad.pin} 层 ID 无效（{pad.layer_id!r}），无法判定是否测试点")
+            uncertain_geom.append(f"焊盘 {pad.designator}.{pad.pin} 层 ID 无效（{_safe_param_repr(pad.layer_id)}），无法判定是否测试点")
             continue
         if not _side_ok(pad.layer_id):
             continue
@@ -5531,7 +5531,7 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
                     if des in exempt_des:
                         continue
                     if type(comp.layer_id) is not int or comp.layer_id <= 0:
-                        uncertain.append(f"器件 {des} 层 ID 无效（{comp.layer_id!r}），无法核对禁布区")
+                        uncertain.append(f"器件 {des} 层 ID 无效（{_safe_param_repr(comp.layer_id)}），无法核对禁布区")
                         continue
                     if comp.layer_id not in z_layers:
                         continue
@@ -6702,8 +6702,8 @@ def eval_pcb_component_courtyard_clearance(a: Assertion, ctx: Context) -> Result
                 break
             ang = math.radians(p_ang)
             ca, sa = abs(math.cos(ang)), abs(math.sin(ang))
-            hx = max((p.width_mil * ca + p.height_mil * sa) / 2.0, p.hole_mil / 2.0)
-            hy = max((p.width_mil * sa + p.height_mil * ca) / 2.0, p.hole_mil / 2.0)
+            hx = max((p.width_mil / 2.0) * ca + (p.height_mil / 2.0) * sa, p.hole_mil / 2.0)
+            hy = max((p.width_mil / 2.0) * sa + (p.height_mil / 2.0) * ca, p.hole_mil / 2.0)
             if not (math.isfinite(hx) and math.isfinite(hy)):
                 uncertain_geom.append(f"器件 {des} 焊盘 {p.pin} 旋转包围盒溢出，无法计算间距")
                 pad_bad = True
@@ -6811,7 +6811,7 @@ def eval_pcb_via_in_pad_check(a: Assertion, ctx: Context) -> Result:
         if p.designator in allow_des or p.net in allow_nets:
             continue
         if type(p.layer_id) is not int or p.layer_id <= 0:
-            uncertain.append(f"焊盘 {p.designator}.{p.pin} 层 ID 无效（{p.layer_id!r}），无法判定是否 SMD 盘中孔")
+            uncertain.append(f"焊盘 {p.designator}.{p.pin} 层 ID 无效（{_safe_param_repr(p.layer_id)}），无法判定是否 SMD 盘中孔")
             continue
         if p.layer_id not in (1, 2):
             continue
@@ -9691,7 +9691,7 @@ def eval_pcb_creepage_hv_clearance(a: Assertion, ctx: Context) -> Result:
         if not relevant:
             continue
         if type(pad.layer_id) is not int or pad.layer_id <= 0:
-            uncertain_geom.append(f"焊盘 {pad.designator}.{pad.pin} 层 ID 无效（{pad.layer_id!r}）")
+            uncertain_geom.append(f"焊盘 {pad.designator}.{pad.pin} 层 ID 无效（{_safe_param_repr(pad.layer_id)}）")
             continue
         p_ang = _pad_angle_deg(pad)
         if p_ang is None or not _finite_nums(
