@@ -448,6 +448,10 @@ def eval_netlist_source_consistency(a: Assertion, ctx: Context) -> Result:
       allow_schematic_only   允许只出现在原理图上的位号
       max_pin_diffs          允许的引脚级网络差异条数，默认 0
     """
+    max_pin = _to_int(a.params.get("max_pin_diffs", 0))
+    if max_pin is None or max_pin < 0:
+        return _error(a, "params.max_pin_diffs 必须为非负整数")
+
     ev, prod, res = _production(a, ctx)
     if prod is None:
         return res
@@ -470,10 +474,6 @@ def eval_netlist_source_consistency(a: Assertion, ctx: Context) -> Result:
 
     allow_pcb = {str(x) for x in (a.params.get("allow_pcb_only") or [])}
     allow_sch = {str(x) for x in (a.params.get("allow_schematic_only") or [])}
-    try:
-        max_pin = int(a.params.get("max_pin_diffs", 0))
-    except (TypeError, ValueError, OverflowError):
-        return _unverifiable(a, "生产数据里的网表差异计数字段格式异常，无法判定")
     if "pinDiffCount" not in diff or diff.get("pinDiffCount") is None:
         return _unverifiable(a, "生产数据里的网表差异缺少 pinDiffCount 字段，无法判定")
     pin_diff_count = _to_int(diff.get("pinDiffCount"))
@@ -824,6 +824,10 @@ def eval_manufacture_files_nonempty(a: Assertion, ctx: Context) -> Result:
                  gerber / pnp / pcbBom / schBom / schNetlist / pcbNetlist / pcbInfo
       min_bytes  最小字节数，默认 1
     """
+    min_bytes = _to_int(a.params.get("min_bytes", 1))
+    if min_bytes is None or min_bytes < 0:
+        return _error(a, "params.min_bytes 必须为非负整数")
+
     ev, prod, res = _production(a, ctx)
     if prod is None:
         return res
@@ -831,7 +835,6 @@ def eval_manufacture_files_nonempty(a: Assertion, ctx: Context) -> Result:
     required = [str(x) for x in (a.params.get("required") or [])]
     if not required:
         return _error(a, "params.required 为空")
-    min_bytes = int(a.params.get("min_bytes", 1))
 
     raw_files = prod.get("files")
     if raw_files is None:
@@ -902,13 +905,16 @@ def eval_bom_quantity_matches_components(a: Assertion, ctx: Context) -> Result:
       side       "pcb"（默认）或 "schematic"
       tolerance  容差，默认 0
     """
+    tol = _to_int(a.params.get("tolerance", 0))
+    if tol is None or tol < 0:
+        return _error(a, "params.tolerance 必须为非负整数")
+
     ev, prod, res = _production(a, ctx)
     if prod is None:
         return res
 
     bom_key = str(a.params.get("bom", "pcbBom"))
     side = str(a.params.get("side", "pcb"))
-    tol = int(a.params.get("tolerance", 0))
 
     info = _files(prod).get(bom_key)
     if not isinstance(info, dict):

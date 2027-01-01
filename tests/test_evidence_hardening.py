@@ -2503,6 +2503,43 @@ class EvidenceHardeningTest(unittest.TestCase):
                 res = evaluate(Assertion.from_dict({"id": "NR-BAD", "kind": "nets_all_routed", "params": params}), ctx)
                 self.assertEqual(res.verdict, Verdict.ERROR)
 
+    def test_production_netlist_files_and_bom_reject_bad_int_params(self):
+        from assertboard.assertion import Assertion, Verdict
+        from assertboard.evaluators import Context, evaluate
+        from assertboard.evidence.runtime import RuntimeEvidence
+
+        ev = RuntimeEvidence(
+            available=True,
+            source="archived",
+            cli_version="test",
+            production={
+                "diff": {"onlyInSchematic": [], "onlyInPcb": [], "pinDiffs": [], "pinDiffCount": 0},
+                "files": {"gerber": {"size": 100}, "pcbBom": {"quantitySum": 10}},
+                "pcb": {"summary": {"components": 10}},
+            },
+        )
+        ctx = Context(case_dir=".", netlist_path="", export_dir=".", runtime_evidence=ev)
+
+        for bad in (True, 1.5, -1, "bad"):
+            with self.subTest(kind="netlist_source_consistency", max_pin_diffs=bad):
+                res = evaluate(
+                    Assertion.from_dict({"id": "NL-BAD", "kind": "netlist_source_consistency", "params": {"max_pin_diffs": bad}}),
+                    ctx,
+                )
+                self.assertEqual(res.verdict, Verdict.ERROR)
+            with self.subTest(kind="manufacture_files_nonempty", min_bytes=bad):
+                res = evaluate(
+                    Assertion.from_dict({"id": "MF-BAD", "kind": "manufacture_files_nonempty", "params": {"required": ["gerber"], "min_bytes": bad}}),
+                    ctx,
+                )
+                self.assertEqual(res.verdict, Verdict.ERROR)
+            with self.subTest(kind="bom_quantity_matches_components", tolerance=bad):
+                res = evaluate(
+                    Assertion.from_dict({"id": "BM-BAD", "kind": "bom_quantity_matches_components", "params": {"tolerance": bad}}),
+                    ctx,
+                )
+                self.assertEqual(res.verdict, Verdict.ERROR)
+
 
 if __name__ == "__main__":
     unittest.main()
