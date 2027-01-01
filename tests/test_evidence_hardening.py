@@ -2004,6 +2004,50 @@ class EvidenceHardeningTest(unittest.TestCase):
         self.assertEqual(prof3, [])
         self.assertIn("溢出", err3)
 
+    def test_acid_trap_normalizes_large_vectors_and_sanitizes_huge_layer_id(self):
+        from assertboard.assertion import Assertion, Verdict
+        from assertboard.evaluators import Context, evaluate
+        from assertboard.evidence.pcb import PcbBoard, PcbTrack
+
+        def _eval_board(board, assertion_dict):
+            ctx = Context(case_dir=".", netlist_path="", export_dir=".", pcb_path="mem.epcb2")
+            ctx._pcb = board
+            ctx._pcb_loaded = True
+            return evaluate(Assertion.from_dict(assertion_dict), ctx)
+
+        ad = {
+            "id": "ACID-NORM",
+            "kind": "pcb_acid_trap_acute_angle",
+            "params": {"min_angle_deg": 85.0},
+        }
+        # Sub-case A: ~1e200-mil tracks would overflow unscaled n1*n2 and dot
+        board_large = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1},
+            tracks=[
+                PcbTrack(net="SIG", layer_id=1, width_mil=10.0, x1=0.0, y1=0.0, x2=1e200, y2=0.0, record_id="T1"),
+                PcbTrack(net="SIG", layer_id=1, width_mil=10.0, x1=0.0, y1=0.0, x2=1e200, y2=1e200, record_id="T2"),
+            ],
+        )
+        res_large = _eval_board(board_large, ad)
+        self.assertEqual(res_large.verdict, Verdict.FAIL)
+        self.assertTrue(res_large.violations)
+        self.assertEqual(res_large.violations[0].actual, "45.00°")
+
+        # Sub-case B: huge positive int layer_id must not trigger 4300-digit ValueError
+        huge_lid = 10**5000
+        board_huge_lid = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={huge_lid},  # type: ignore[arg-type]
+            tracks=[
+                PcbTrack(net="SIG", layer_id=huge_lid, width_mil=10.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0, record_id="T1"),  # type: ignore[arg-type]
+                PcbTrack(net="SIG", layer_id=huge_lid, width_mil=10.0, x1=0.0, y1=0.0, x2=100.0, y2=100.0, record_id="T2"),  # type: ignore[arg-type]
+            ],
+        )
+        res_huge_lid = _eval_board(board_huge_lid, ad)
+        self.assertEqual(res_huge_lid.verdict, Verdict.FAIL)
+        self.assertTrue(res_huge_lid.violations)
+
 
 if __name__ == "__main__":
     unittest.main()

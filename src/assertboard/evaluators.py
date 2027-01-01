@@ -7256,12 +7256,9 @@ def eval_pcb_acid_trap_acute_angle(a: Assertion, ctx: Context) -> Result:
                             continue
                         if n1 <= 1e-6 or n2 <= 1e-6:
                             continue
-                        denom = n1 * n2
-                        dot = v1[0] * v2[0] + v1[1] * v2[1]
-                        if not (math.isfinite(denom) and math.isfinite(dot)) or denom <= 0:
-                            unknown_junctions += 1
-                            continue
-                        cos_v = dot / denom
+                        ux1, uy1 = v1[0] / n1, v1[1] / n1
+                        ux2, uy2 = v2[0] / n2, v2[1] / n2
+                        cos_v = ux1 * ux2 + uy1 * uy2
                         if not math.isfinite(cos_v):
                             unknown_junctions += 1
                             continue
@@ -7277,7 +7274,7 @@ def eval_pcb_acid_trap_acute_angle(a: Assertion, ctx: Context) -> Result:
                                     net=net,
                                     expected=f"同网走线交汇夹角 >= {min_ang:g}°（无锐角酸陷阱）",
                                     actual=f"{ang_deg:.2f}°",
-                                    detail=f"铜层 {lid}，走线 {t1.record_id or '?'} 与 {t2.record_id or '?'} 交汇形成锐角",
+                                    detail=f"铜层 {_safe_param_repr(lid)}，走线 {_safe_text(t1.record_id or '?')} 与 {_safe_text(t2.record_id or '?')} 交汇形成锐角",
                                     pcb_x_mm=f"{mil_to_mm(p1[0]):.4f}",
                                     pcb_y_mm=f"{mil_to_mm(p1[1]):.4f}",
                                 )
