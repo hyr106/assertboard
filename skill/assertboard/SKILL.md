@@ -67,6 +67,8 @@ python -m assertboard handoff path/to/board.eprj3 --assertions path/to/approved-
 
 以该次输出目录的 `gate.json` 为准。只有 `passed`（退出 0）允许继续下游流程。`rejected`（1）回传报告中的违反项，`blocked`（2）回传执行或取证原因，`needs_review`（3）回传需确认项。缺少 `gate.json` 表示作业未完成。上游交付新版本时用新输出目录跑一次，历史报告绑定原项目哈希。若输入只是现成的含导出物案例，使用下文的 `run`。
 
+若交接返回 `format_review_files`，按 `format_review_id` 定位独立的格式复核项，结合 `format-validation.json` 回报文件、字段和行号。此时即使电气断言全部通过也需复核。若同时检出电气违反，优先报告违反位置，再列出格式复核项。
+
 ## 核心命令
 
 ```bash

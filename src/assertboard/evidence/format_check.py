@@ -219,6 +219,34 @@ def _validate_manifest(path: Path) -> dict:
     return entry
 
 
+def _known_metadata_error(problem: dict) -> bool:
+    """Only permit read-only evidence collection for observed editor metadata errors."""
+    if "value" not in problem:
+        return False
+    doc, kind, key = (problem.get(k) for k in ("docType", "type", "field"))
+    value = problem["value"]
+    if problem.get("code") == "SCHEMA_PATTERN":
+        return (doc in ("PCB", "FOOTPRINT") and kind == "LAYER"
+                and key == "inactiveColor" and value == "#a.492f")
+    if problem.get("code") != "SCHEMA_TYPE":
+        return False
+    if doc == "FOOTPRINT" and kind == "RULE":
+        return (key == "ruleState" and type(value) is int and value == 0
+                and problem.get("expected") == "string" and problem.get("id") in (
+                    '["RULE","SAFE","Plane_innerPlane"]', '["RULE","SAFE","Copper_copperRegion"]',
+                ))
+    if value is not None:
+        return False
+    return (doc, kind, key, problem.get("expected")) in (
+        ("PCB", "PRIMITIVE", "viewMode", "string"),
+        ("PCB", "PRIMITIVE", "transparency", "number"),
+        ("PCB", "PRIMITIVE", "color", "string"),
+        ("FOOTPRINT", "PREFERENCE", "preferenceConfig", "string"),
+        ("SCH_PAGE", "RECT", "text/groupId", "string"),
+        ("SCH_PAGE", "RECT", "text/locked", "boolean"),
+    )
+
+
 def _validate_document(path: Path, folder: Path) -> dict:
     entry = {"path": path.relative_to(folder).as_posix(), "validator": "lceda-pro format validate"}
     result = validate_file(str(path))
@@ -237,6 +265,10 @@ def _validate_document(path: Path, folder: Path) -> dict:
         and str(problem.get("value", "")).startswith("blob:")
     ]
     only_image_errors = bool(image_errors) and len(image_errors) == len(errors) == result.error_count
+    if (expected in result.doc_types and not result.ok and not only_image_errors
+            and 0 < len(errors) == result.error_count
+            and all(p in image_errors or _known_metadata_error(p) for p in errors)):
+        entry["can_collect_for_review"] = True
     if expected not in result.doc_types or (
         (not result.ok or result.error_count or errors) and not only_image_errors
     ):
@@ -292,7 +324,12 @@ def validate_project(project: Path) -> dict:
     for status, reason in reasons.items():
         problem_file = next((entry["path"] for entry in entries if entry["status"] == status), None)
         if problem_file:
-            return {"status": status, "reason": f"{reason}：{problem_file}", "files": entries}
+            report = {"status": status, "reason": f"{reason}：{problem_file}", "files": entries}
+            if status == "needs_review" and all(
+                e["status"] == "passed" or e.get("can_collect_for_review") for e in entries
+            ):
+                report["metadata_review_files"] = [e["path"] for e in entries if e.get("can_collect_for_review")]
+            return report
     if not documents:
         return {"status": "unavailable", "reason": "工程目录未包含可校验的源码", "files": entries}
     return {"status": "passed", "reason": "工程清单与源码通过格式预检", "files": entries,

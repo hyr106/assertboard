@@ -99,9 +99,17 @@ class TestDocNumbers(unittest.TestCase):
             {k: counts[k] for k in tree_counts},
             "README 测试树项数与 tests/ 实际 def test_ 计数不一致",
         )
-        quick = re.search(r"# 运行测试套件（(\d+) 项，零依赖）", readme)
-        self.assertIsNotNone(quick, "README quickstart 缺少测试套件项数注释")
-        self.assertEqual(int(quick.group(1)), computed["tests"])
+        # 快速入门指向自动生成的唯一计数，避免在命令注释中维护第二份数字。
+        self.assertIn(
+            "# 运行测试套件（零依赖，当前数量见现行基线）\n"
+            "PYTHONPATH=src python -m unittest discover -s tests -v", readme,
+        )
+        self.assertIn(
+            f"| {computed['kinds']} 类 | {computed['tests']} 项 | {len(computed['cases'])} 个 |",
+            readme.split("<!-- ASSERTBOARD:BASELINE:BEGIN -->", 1)[1].split(
+                "<!-- ASSERTBOARD:BASELINE:END -->", 1
+            )[0],
+        )
 
         # 批次 BV：SKILL.md 标题的断言类数与可运行案例数必须与基线一致
         with open(os.path.join(ROOT, "skill", "assertboard", "SKILL.md"), encoding="utf-8") as f:

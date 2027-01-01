@@ -2017,6 +2017,8 @@ def eval_pcb_reference_plane_gap(a: Assertion, ctx: Context) -> Result:
         uncertain.append(f"跨段连续缺口合并计算受限（{exc}）")
         merged_gaps = []
     for gap in merged_gaps:
+        if not gap.complete:
+            uncertain.append("参考铜缺口含复杂分支，搜索未穷尽，请按实际路径拆分走线 ID 复核")
         gap_mm = mil_to_mm(gap.length_mil)
         longest = max(longest, gap_mm)
         if gap_mm <= limit + 1e-9:
@@ -4749,6 +4751,8 @@ def eval_pcb_diff_pair_coupling_and_split(a: Assertion, ctx: Context) -> Result:
                     uncertain.append(f"{side_net} 跨分割缺口合并计算受限：{exc}")
                     merged_split_gaps = []
                 for gap in merged_split_gaps:
+                    if not gap.complete:
+                        uncertain.append(f"{side_net} 跨分割缺口含复杂分支，搜索未穷尽")
                     g_mm = mil_to_mm(gap.length_mil)
                     if g_mm > split_worst_mm:
                         split_worst_mm = g_mm

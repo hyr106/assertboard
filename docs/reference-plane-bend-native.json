@@ -1,0 +1,158 @@
+{
+  "editor": "4.1.148",
+  "base_commit": "379b19eaec928c03838566818abe99e763830cee",
+  "assertion": "pcb_reference_plane_gap",
+  "experiment": "在两份独立工程副本上重铺参考铜，注入组在拐点下方增加 NO_POURS。对同一网络的两条直线用 1 mm 实验上限运行 handoff。另在内存中等分每条走线，复用同一份实际填充核对分段前后的结果。",
+  "cases": [
+    {
+      "case": "i2c-pullup-min",
+      "keepout_bounds_mil": [
+        712,
+        535,
+        740,
+        565
+      ],
+      "params": {
+        "signal_net": "SDA",
+        "signal_layer_id": 1,
+        "reference_net": "GND",
+        "reference_layer_id": 2,
+        "track_ids": [
+          "2c1b2ccf52d5217b",
+          "0bfd246746c8b97a"
+        ],
+        "max_gap_mm": 1.0
+      },
+      "source_sha256": "426cff61645fba059134c8c1ef650741a95e06f6a080015ccf372f7fe795e9e7",
+      "policy_sha256": "47804060943858691301fe62ab67be6c9f3dd9144b5a289ee3055da035e6ebf6",
+      "control": {
+        "project_sha256": "1b2803383224d7166180f7d1753be949bfcba5cf9008f878e05bbdc589c93f0e",
+        "editor": {
+          "parents": [
+            "774b7f8cbc9cd4da"
+          ],
+          "saved": true
+        },
+        "format_errors": {
+          "pcb/PCB1.epcb2": 66
+        },
+        "gate": "needs_review",
+        "exit_code": 3,
+        "assertion_verdict": "PASS",
+        "violations": [],
+        "in_memory_replay": {
+          "segments": 64,
+          "segments_in_gap": 0,
+          "gap_mm": 0
+        }
+      },
+      "injected": {
+        "project_sha256": "55a833d92072230092bf333176c3660be9eb5d997ed13b45cc8e66da4d11093f",
+        "editor": {
+          "keepout": "ec58f84f99f76460",
+          "parents": [
+            "774b7f8cbc9cd4da"
+          ],
+          "saved": true
+        },
+        "format_errors": {
+          "pcb/PCB1.epcb2": 66
+        },
+        "gate": "rejected",
+        "exit_code": 1,
+        "assertion_verdict": "FAIL",
+        "violations": [
+          {
+            "net": "SDA",
+            "expected": "连续走线缺铜长度 <= 1 mm",
+            "actual": "1.07474 mm",
+            "detail": "跨段连续缺口 [2c1b2ccf52d5217b → 0bfd246746c8b97a]（铜层 1），参考 GND（铜层 2），分段累计 2c1b2ccf52d5217b(0.46707 mm) + 0bfd246746c8b97a(0.607674 mm)，坐标为连续缺口中点",
+            "pcb_x_mm": "18.3652",
+            "pcb_y_mm": "14.0016"
+          }
+        ],
+        "in_memory_replay": {
+          "segments": 64,
+          "segments_in_gap": 43,
+          "gap_mm": 1.0747448
+        }
+      }
+    },
+    {
+      "case": "prompt-badge-4layer",
+      "keepout_bounds_mil": [
+        2177,
+        -1215,
+        2206,
+        -1186
+      ],
+      "params": {
+        "signal_net": "USB_DP",
+        "signal_layer_id": 1,
+        "reference_net": "GND",
+        "reference_layer_id": 15,
+        "track_ids": [
+          "d3e74fc4b7673468",
+          "fa042276fee05308"
+        ],
+        "max_gap_mm": 1.0
+      },
+      "source_sha256": "f3da60a2263ecb8d3d2bcfd6e91969d39c775facb938a37ecbe66bf30aeb5626",
+      "policy_sha256": "0b5abe789f2f0c31a1d691c5f3e8c73095b20774ba6fb4c5a998ffab0b31448a",
+      "control": {
+        "project_sha256": "5dc67ee12042878e240d821842d04d812d86bfda5b28d5b766123b7e36b11c04",
+        "editor": {
+          "parents": [
+            "286c67ee9f25c559"
+          ],
+          "saved": true
+        },
+        "format_errors": {
+          "pcb/PCB1.epcb2": 70,
+          "sch/Schematic1/P1.esch2": 10
+        },
+        "gate": "needs_review",
+        "exit_code": 3,
+        "assertion_verdict": "PASS",
+        "violations": [],
+        "in_memory_replay": {
+          "segments": 64,
+          "segments_in_gap": 0,
+          "gap_mm": 0
+        }
+      },
+      "injected": {
+        "project_sha256": "4f20c5193d34f05bb97023d51a63003d55a911683a67c234796d3cebee4a4a64",
+        "editor": {
+          "keepout": "f3915161f4afe05e",
+          "parents": [
+            "286c67ee9f25c559"
+          ],
+          "saved": true
+        },
+        "format_errors": {
+          "pcb/PCB1.epcb2": 70,
+          "sch/Schematic1/P1.esch2": 10
+        },
+        "gate": "rejected",
+        "exit_code": 1,
+        "assertion_verdict": "FAIL",
+        "violations": [
+          {
+            "net": "USB_DP",
+            "expected": "连续走线缺铜长度 <= 1 mm",
+            "actual": "1.115 mm",
+            "detail": "跨段连续缺口 [d3e74fc4b7673468 → fa042276fee05308]（铜层 1），参考 GND（铜层 15），分段累计 d3e74fc4b7673468(0.603865 mm) + fa042276fee05308(0.511139 mm)，坐标为连续缺口中点",
+            "pcb_x_mm": "55.6531",
+            "pcb_y_mm": "-30.4212"
+          }
+        ],
+        "in_memory_replay": {
+          "segments": 64,
+          "segments_in_gap": 38,
+          "gap_mm": 1.1150044
+        }
+      }
+    }
+  ]
+}

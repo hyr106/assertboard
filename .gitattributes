@@ -4,3 +4,5 @@ cases/**/*.esch2 -text
 cases/**/*.epcb2 -text
 cases/**/*.epan2 -text
 cases/**/*.ecfg -text
+# The archived blind-review digests include the byte length of exported netlists.
+cases/**/export/*.net text eol=lf

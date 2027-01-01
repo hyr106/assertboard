@@ -38,6 +38,7 @@ class MergedReferenceGap:
     length_mil: float
     segments: tuple[GapSegment, ...]
     midpoint_mil: Point
+    complete: bool = True
 
     @property
     def is_cross_segment(self) -> bool:
@@ -288,6 +289,7 @@ def _chain_midpoint(chain: list[tuple[GapSegment, bool]]) -> Point:
 def merge_connected_gaps(track_gaps: list[tuple[PcbTrack, list[Interval]]]) -> list[MergedReferenceGap]:
     """Merge uncovered gaps that meet at shared straight-trace endpoints into continuous chains."""
     pieces: list[GapSegment] = []
+    seen: set[tuple] = set()
     if not isinstance(track_gaps, (list, tuple)):
         return []
     for item in track_gaps:
@@ -302,6 +304,7 @@ def merge_connected_gaps(track_gaps: list[tuple[PcbTrack, list[Interval]]]) -> l
             continue
         if not math.isfinite(length) or length <= EPS:
             continue
+        a, b = (track.x1, track.y1), (track.x2, track.y2)
         for interval in intervals:
             if not isinstance(interval, (list, tuple)) or len(interval) != 2:
                 continue
@@ -314,6 +317,13 @@ def merge_connected_gaps(track_gaps: list[tuple[PcbTrack, list[Interval]]]) -> l
             start, end = max(0.0, start), min(length, end)
             if end - start <= EPS:
                 continue
+            # Duplicate exports (including reversed records) are one physical path.
+            # Keep exact trace endpoints separate from the looser junction tolerance.
+            lo, hi = (start, end) if a <= b else (length - end, length - start)
+            key = (track.net, track.layer_id, min(a, b), max(a, b), round(lo / EPS), round(hi / EPS))
+            if key in seen:
+                continue
+            seen.add(key)
             pieces.append(GapSegment(
                 track=track,
                 start_mil=start,
@@ -329,20 +339,24 @@ def merge_connected_gaps(track_gaps: list[tuple[PcbTrack, list[Interval]]]) -> l
     # Adjacency by piece index and end index (0 = start end, 1 = end end):
     # adj[(i, end_i)] -> list of (j, end_j) where piece i's end_i touches piece j's end_j at a track endpoint.
     adj: dict[tuple[int, int], list[tuple[int, int]]] = {(i, e): [] for i in range(len(pieces)) for e in (0, 1)}
-    for i, a in enumerate(pieces):
-        ends_a = [(0, a.p_start) for _ in [0] if a.at_track_start] + [(1, a.p_end) for _ in [0] if a.at_track_end]
-        if not ends_a:
-            continue
-        for j in range(i + 1, len(pieces)):
-            b = pieces[j]
-            if a.track.record_id and a.track.record_id == b.track.record_id:
+    # Index only endpoints that actually reach a junction, including adjacent grid cells.
+    cells = {}
+    for i, piece in enumerate(pieces):
+        track = piece.track
+        for end, point, touches in ((0, piece.p_start, piece.at_track_start),
+                                    (1, piece.p_end, piece.at_track_end)):
+            if not touches:
                 continue
-            ends_b = [(0, b.p_start) for _ in [0] if b.at_track_start] + [(1, b.p_end) for _ in [0] if b.at_track_end]
-            for ea, pa in ends_a:
-                for eb, pb in ends_b:
-                    if math.dist(pa, pb) <= JUNCTION_TOL_MIL:
-                        adj[(i, ea)].append((j, eb))
-                        adj[(j, eb)].append((i, ea))
+            x, y = (math.floor(v / JUNCTION_TOL_MIL) for v in point)
+            for xx in range(x - 1, x + 2):
+                for yy in range(y - 1, y + 2):
+                    for j, other_end, other_point in cells.get((track.net, track.layer_id, xx, yy), ()):
+                        if i == j or (track.record_id and track.record_id == pieces[j].track.record_id):
+                            continue
+                        if math.dist(point, other_point) <= JUNCTION_TOL_MIL:
+                            adj[i, end].append((j, other_end))
+                            adj[j, other_end].append((i, end))
+            cells.setdefault((track.net, track.layer_id, x, y), []).append((i, end, point))
 
     visited_comp: set[int] = set()
     merged: list[MergedReferenceGap] = []
@@ -367,12 +381,31 @@ def merge_connected_gaps(track_gaps: list[tuple[PcbTrack, list[Interval]]]) -> l
             merged.append(MergedReferenceGap(seg.length_mil, (seg,), mid))
             continue
 
-        # Find the longest simple path through the connected component of gap pieces.
+        # An open chain or a ring has one continuation at most at each end.
+        # Walk it once, without truncating long traces or using the recursion stack.
+        if all(len(adj[u, e]) <= 1 for u in comp for e in (0, 1)):
+            u, entry = next(((u, e) for u in comp for e in (0, 1) if not adj[u, e]), (start_idx, 0))
+            chain = []
+            for _ in comp:
+                chain.append((pieces[u], entry == 1))
+                links = adj[u, 1 - entry]
+                if not links:
+                    break
+                u, entry = links[0]
+            merged.append(MergedReferenceGap(
+                math.fsum(seg.length_mil for seg, _ in chain),
+                tuple(seg for seg, _ in chain), _chain_midpoint(chain),
+            ))
+            continue
+
+        # On branches, a bounded search can prove a violation but cannot certify a pass.
         # Enter piece u at entry_end (0 or 1), exit at 1 - entry_end.
         best_len = -1.0
         best_chain: list[tuple[GapSegment, bool]] = []
         comp_sorted = sorted(comp)
         max_depth = min(len(comp_sorted), 16)
+        remaining = 50000
+        complete = True
 
         def dfs(
             u: int,
@@ -382,11 +415,17 @@ def merge_connected_gaps(track_gaps: list[tuple[PcbTrack, list[Interval]]]) -> l
             acc_len: float,
             depth_limit: int,
         ) -> None:
-            nonlocal best_len, best_chain
+            nonlocal best_len, best_chain, remaining, complete
+            if not remaining:
+                complete = False
+                return
+            remaining -= 1
             if acc_len > best_len + EPS:
                 best_len = acc_len
                 best_chain = list(chain)
             if len(used) >= depth_limit:
+                if any(v not in used for v, _ in adj[u, 1 - entry_end]):
+                    complete = False
                 return
             exit_end = 1 - entry_end
             for v, v_entry in adj[(u, exit_end)]:
@@ -408,6 +447,7 @@ def merge_connected_gaps(track_gaps: list[tuple[PcbTrack, list[Interval]]]) -> l
             length_mil=best_len,
             segments=tuple(seg for seg, _ in best_chain),
             midpoint_mil=_chain_midpoint(best_chain),
+            complete=complete,
         ))
     return merged
 

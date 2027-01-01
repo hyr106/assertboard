@@ -336,6 +336,41 @@ class TestHandoff(unittest.TestCase):
             if result is not None:
                 self.assertEqual(saved["files"][1]["problems"], result.problems)
 
+    def test_known_metadata_preserves_review_and_exposes_electrical_failures(self):
+        (self.project / "board.epcb2").write_text(
+            '{"type":"DOCHEAD"}||{"docType":"PCB","uuid":"board"}|\n', encoding="utf-8"
+        )
+        display = dict(severity="error", code="SCHEMA_TYPE", docType="PCB", type="PRIMITIVE",
+                       field="transparency", expected="number", value=None)
+        pcb = FormatValidation(False, 1, 1, ["PCB"], error_count=1, problems=[display])
+        page = FormatValidation(True, 1, 1, ["SCH_PAGE"])
+        for net, status in [("GND", "needs_review"), ("MISSING", "rejected")]:
+            self._write([{"id": "FORMAT-REVIEW", "kind": "net_exists", "source": "intent", "params": {"net": net}}])
+            self.validator.side_effect = [pcb, page]
+            output = self.root / net
+            with patch("assertboard.handoff.collect", side_effect=self._capture):
+                gate = run_handoff(self.project, self.assertions, output)
+            self.assertEqual((gate["status"], gate["stage"]), (status, "complete"))
+            self.assertEqual(gate["format_review_files"], ["board.epcb2"])
+            self.assertEqual(gate["format_review_id"], "FORMAT-REVIEW-1")
+            self.assertEqual(gate["summary"]["unverifiable"], 1)
+            self.assertEqual((output / "assertions.input.json").read_bytes(), self.assertions.read_bytes())
+            for report in ("report.json", "report.md", "report.html"):
+                self.assertIn("FORMAT-REVIEW-1", (output / report).read_text(encoding="utf-8"))
+
+    def test_incomplete_diagnostics_or_active_rules_still_stop_before_capture(self):
+        self._write([{"id": "T1", "kind": "net_exists", "source": "intent", "params": {"net": "GND"}}])
+        display = dict(severity="error", code="SCHEMA_TYPE", docType="PCB", type="PRIMITIVE",
+                       field="viewMode", expected="string", value=None)
+        rule = dict(display, type="RULE", field="ruleState", value=0, id='["RULE","SAFE","Plane_innerPlane"]')
+        for i, errors in enumerate(([display], [display, rule])):
+            pcb = FormatValidation(False, 1, 1, ["PCB"], error_count=2, problems=errors)
+            self.validator.side_effect = [pcb, FormatValidation(True, 1, 1, ["SCH_PAGE"])]
+            with patch("assertboard.handoff.collect") as capture:
+                gate = run_handoff(self.project, self.assertions, self.root / f"bad-{i}")
+            capture.assert_not_called()
+            self.assertEqual((gate["status"], gate["stage"]), ("needs_review", "format"))
+
     def test_failed_capture_preserves_evidence_without_evaluating(self):
         self._write([{"id": "T1", "kind": "manual_confirm", "source": "intent"}])
         output = self.root / "job"

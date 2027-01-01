@@ -252,7 +252,10 @@ def run_handoff(
         validation = validate_project(snapshot)
         _write_json(output / "format-validation.json", validation)
         gate["format_validation"] = "format-validation.json"
-        if validation["status"] != "passed":
+        review_files = validation.get("metadata_review_files")
+        if validation["status"] == "needs_review" and review_files:
+            gate["format_review_files"] = review_files
+        elif validation["status"] != "passed":
             if validation["status"] == "needs_review":
                 gate.update(status="needs_review", exit_code=3)
             raise ValueError(validation["reason"])
@@ -296,6 +299,22 @@ def run_handoff(
         }
         meta["project"]["sch_dir"] = next(iter(schematics)).relative_to(output).as_posix()
         meta["assertions"] = [vars(check) for check in checks]
+        if review_files:
+            # Keep the format hold visible in every report and in offline replays.
+            review_id = "FORMAT-REVIEW"
+            existing = {check.id for check in checks}
+            while review_id in existing:
+                review_id += "-1"
+            gate["format_review_id"] = review_id
+            meta["assertions"].append({
+                "id": review_id, "kind": "manual_confirm",
+                "description": "官方校验器报告工程元数据错误，需复核",
+                "source": "lceda-pro format validate · format-validation.json",
+                "params": {
+                    "reason": "官方格式校验未通过，涉及 " + "、".join(review_files),
+                    "method": "按 format-validation.json 的文件、行号和字段复核，再重新交接",
+                },
+            })
         _write_json(output / "assertions.json", meta)
         report = run_case(str(output), runtime_evidence=capture)
         _write_json(output / "report.json", report.to_dict())
@@ -378,6 +397,8 @@ def run_handoff(
             gate.update(reason="存在取证或断言求值错误")
         elif summary["fail"]:
             gate.update(status="rejected", exit_code=1, reason="存在断言违反")
+        elif review_files:
+            gate.update(status="needs_review", exit_code=3, reason=validation["reason"])
         elif summary["unverifiable"]:
             gate.update(status="needs_review", exit_code=3, reason="存在需人工确认的断言")
         else:

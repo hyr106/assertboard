@@ -30,6 +30,60 @@ class TestPcbReferencePlane(unittest.TestCase):
         ctx._pcb, ctx._pcb_loaded = self.board, True
         return evaluate(Assertion.from_dict({"id": "RP", "kind": KIND, "params": self.params}), ctx)
 
+    def test_long_chain_preserves_full_length_and_midpoint(self):
+        self.board.filled_pours["pour"][0]["path"].append(CUTOUT)
+        self.board.tracks = []
+        for i in range(40):
+            a, b = 40 + i / 2, 40 + (i + 1) / 2
+            if i % 2:
+                a, b = b, a
+            self.board.tracks.append(PcbTrack("USB_DP", 1, 6, a, 0, b, 0, record_id=str(i)))
+        self.board.tracks.reverse()
+        self.params.pop("track_ids")
+        result = self.result()
+        self.assertEqual(result.verdict, Verdict.FAIL)
+        self.assertEqual(result.violations[0].actual, "0.508 mm")
+        self.assertEqual(result.violations[0].pcb_x_mm, "1.27")
+        self.params["max_gap_mm"] = 0.508
+        self.assertEqual(self.result().verdict, Verdict.PASS)
+
+    def test_bounded_branch_search_cannot_clear_an_unresolved_gap(self):
+        self.board.filled_pours["pour"][0]["path"].append(CUTOUT)
+        self.board.tracks = [PcbTrack("USB_DP", 1, 6, i, 0, i + 1, 0, record_id=str(i))
+                             for i in range(40, 60)]
+        self.board.tracks.append(PcbTrack("USB_DP", 1, 6, 50, 0, 50, 1, record_id="spur"))
+        self.params.pop("track_ids")
+        self.params["max_gap_mm"] = 0.5
+        self.assertEqual(self.result().verdict, Verdict.UNVERIFIABLE)
+        self.params["max_gap_mm"] = 0.2
+        self.assertEqual(self.result().verdict, Verdict.FAIL)
+
+    def test_duplicate_traces_cannot_double_the_physical_gap(self):
+        from assertboard.evidence.reference_plane import merge_connected_gaps
+
+        self.board.filled_pours["pour"][0]["path"].append(CUTOUT)
+        self.board.tracks = [
+            PcbTrack("USB_DP", 1, 6, a, 0, b, 0, record_id=str(i))
+            for i, (a, b) in enumerate([(40, 50), (50, 40), (40, 50), (50, 60)])
+        ]
+        self.params.pop("track_ids")
+        self.params["max_gap_mm"] = 0.508
+        self.assertEqual(self.result().verdict, Verdict.PASS)
+        self.params["max_gap_mm"] = 0.507
+        self.assertEqual(self.result().violations[0].actual, "0.508 mm")
+        # A reversed partial interval duplicates only its corresponding physical gap.
+        t, reverse = self.board.tracks[:2]
+        gaps = merge_connected_gaps([(t, [(0, 3), (6, 10)]), (reverse, [(7, 10)])])
+        self.assertEqual(sorted(g.length_mil for g in gaps), [3, 4])
+
+    def test_junctions_do_not_join_different_layers_or_nets(self):
+        from assertboard.evidence.reference_plane import merge_connected_gaps
+
+        tracks = [self.trace, PcbTrack("USB_DP", 2, 6, 100, 0, 120, 0, record_id="back"),
+                  PcbTrack("USB_DM", 1, 6, 100, 0, 130, 0, record_id="other")]
+        gaps = merge_connected_gaps([(t, [(0, t.length_mil)]) for t in tracks])
+        self.assertEqual(sorted(g.length_mil for g in gaps), [20, 30, 100])
+
     def test_filled_outline_passes_then_hole_fails_with_location(self):
         self.assertEqual(self.result().verdict, Verdict.PASS)
         self.board.filled_pours["pour"][0]["path"].append(CUTOUT)
