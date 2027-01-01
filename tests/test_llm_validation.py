@@ -1714,6 +1714,18 @@ class TestProviderCompatibility(unittest.TestCase):
                         )
                     urlopen.assert_not_called()
 
+    def test_extract_json_rejects_duplicate_json_keys(self):
+        from assertboard.llm.generate import GenerationError, extract_json
+
+        for bad in (
+            '{"assertions":[],"assertions":[]}',
+            '说明文字 {"assertions":[{"id":"A1","kind":"net_exists","kind":"manual_confirm"}]} 结束',
+            '```json\n{"assertions":[{"id":"A1","params":{"net":"VCC","net":"GND"}}]}\n```',
+        ):
+            with self.subTest(bad=bad):
+                with self.assertRaisesRegex(GenerationError, "重复字段"):
+                    extract_json(bad)
+
 
 if __name__ == "__main__":
     unittest.main()

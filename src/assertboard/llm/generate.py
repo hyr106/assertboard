@@ -226,6 +226,19 @@ _FENCE = re.compile(
 )
 
 
+class _DuplicateJsonKeyError(ValueError):
+    """模型输出 JSON 含重复键时立即中止，避免回退 raw_decode 解析内层子对象。"""
+
+
+def _unique_json_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for k, v in pairs:
+        if k in out:
+            raise _DuplicateJsonKeyError(f"JSON 存在重复字段: {_utf8_safe(str(k))!r}")
+        out[k] = v
+    return out
+
+
 def extract_json(text: str) -> dict[str, Any]:
     """从模型输出中提取 JSON 对象。
 
@@ -253,17 +266,23 @@ def extract_json(text: str) -> dict[str, Any]:
         end = cand.rfind("}")
         if end > start:
             try:
-                data = json.loads(cand[start : end + 1])
+                data = json.loads(
+                    cand[start : end + 1], object_pairs_hook=_unique_json_fields
+                )
+            except _DuplicateJsonKeyError as exc:
+                raise GenerationError(f"模型输出 JSON 存在重复字段：{exc}") from exc
             except (ValueError, RecursionError):
                 data = None
             if isinstance(data, dict):
                 return data
         # 说明文字带大括号或多个对象时，逐个 { 用 raw_decode 尝试
-        decoder = json.JSONDecoder()
+        decoder = json.JSONDecoder(object_pairs_hook=_unique_json_fields)
         pos = start
         while pos != -1:
             try:
                 data, _ = decoder.raw_decode(cand, pos)
+            except _DuplicateJsonKeyError as exc:
+                raise GenerationError(f"模型输出 JSON 存在重复字段：{exc}") from exc
             except (ValueError, RecursionError):
                 pos = cand.find("{", pos + 1)
                 continue
