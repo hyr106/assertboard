@@ -142,6 +142,31 @@ class TestRuntimeDigest(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_float_or_none_handles_huge_int_overflow_and_inject_rewrite_bom(self):
+        from assertboard.evidence.runtime_digest import _float_or_none
+        from assertboard.inject import _rewrite_pcb
+
+        self.assertIsNone(_float_or_none(10**400))
+        self.assertIsNone(_float_or_none(True))
+        self.assertIsNone(_float_or_none(float("nan")))
+        self.assertEqual(_float_or_none(3.5), 3.5)
+
+        tmp = tempfile.mkdtemp(prefix="ab-bom-pcb-")
+        try:
+            pcb_path = os.path.join(tmp, "bom.epcb2")
+            with open(pcb_path, "w", encoding="utf-8-sig") as f:
+                f.write('{"type":"DOCHEAD","id":"b1"}||{"uuid":"U1","docType":"PCB"}|\n')
+            seen: list[str] = []
+
+            def _visitor(head, _body):
+                seen.append(str(head.get("type")))
+                return None
+
+            _rewrite_pcb(pcb_path, _visitor)
+            self.assertEqual(seen, ["DOCHEAD"])
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
 
 if __name__ == "__main__":
     unittest.main()

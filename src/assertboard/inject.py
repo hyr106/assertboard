@@ -96,7 +96,7 @@ def _rewrite_pcb(path: str, fn: Callable[[dict, dict], object]) -> None:
       "drop"  删除该行
       dict    用新 body 替换
     """
-    with open(path, encoding="utf-8") as f:
+    with open(path, encoding="utf-8-sig") as f:
         lines = f.read().split("\n")
 
     # 先建立 componentId -> 位号 映射（ATTR key=Designator 的 parentId）

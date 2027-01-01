@@ -58,7 +58,10 @@ def _int_or_none(value: object) -> int | None:
 def _float_or_none(value: object) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    fv = float(value)
+    try:
+        fv = float(value)
+    except (ValueError, OverflowError):
+        return None
     return fv if math.isfinite(fv) else None
 
 
