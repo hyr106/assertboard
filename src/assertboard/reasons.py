@@ -52,6 +52,23 @@ def _unresolved_snapshot_device(kind: str, text: str) -> bool:
     )
 
 
+def _snapshot_hint(kind: str, text: str) -> str:
+    """只匹配取证缺口明细，不能将汇总中的「快照未覆盖 0」当成缺料。"""
+    if kind not in ("lcsc_supply_status", "component_derating", "thermal_margin"):
+        return ""
+    hints = []
+    if "无法确认器件型号" in text:
+        hints.append("按立创编号核对网表 Manufacturer Part 与快照 mpn，确认型号一致后重新取证")
+    if kind == "lcsc_supply_status":
+        if "快照未覆盖:" in text or "缺少离线供应快照" in text:
+            hints.append("按网表立创编号补采缺少的供应记录并归档到指定快照")
+        if "缺单价编号:" in text:
+            hints.append("为缺价编号补齐 unit_price 或完整的 price_tiers，核对起订量后重算预算")
+        if "未声明预算币种" in text or "阶梯价币种与快照不一致" in text:
+            hints.append("核对供应快照 currency 与各型号和阶梯价币种，使用同一币种的报价复验")
+    return "；".join(hints)
+
+
 def classify_unverifiable(kind: str, note: str = "", evidence: str = "") -> str:
     """把 UNVERIFIABLE 的自由文本归入稳定原因码。"""
     k = _safe_text(kind).strip()
@@ -60,7 +77,7 @@ def classify_unverifiable(kind: str, note: str = "", evidence: str = "") -> str:
 
     if "分歧" in text or "disagree" in low:
         return "MODEL_DISAGREEMENT"
-    if _unresolved_snapshot_device(k, text):
+    if _unresolved_snapshot_device(k, text) or _snapshot_hint(k, text):
         return "EVIDENCE_MISSING"
     if k in ("component_derating", "thermal_margin") and "网表封装核对未通过" in text:
         return "EVIDENCE_MISSING"
@@ -102,6 +119,10 @@ def extract_remediation(note: str, code: str) -> str:
 def annotation_for(kind: str, note: str = "", evidence: str = "") -> tuple[str, str]:
     """返回 (原因码, 补齐建议)。"""
     code = classify_unverifiable(kind, note, evidence)
+    if code == "EVIDENCE_MISSING":
+        hint = _snapshot_hint(_safe_text(kind).strip(), f"{_safe_text(note)} {_safe_text(evidence)}")
+        if hint:
+            return code, hint
     if code == "EVIDENCE_MISSING" and "网表封装核对未通过" in _safe_text(note):
         return code, "核对网表的供应商封装、实际封装名和手册 package，确认对应封装的额定值与热参数后复验"
     if code == "EVIDENCE_MISSING" and _unresolved_snapshot_device(

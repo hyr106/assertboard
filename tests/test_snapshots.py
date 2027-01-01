@@ -295,6 +295,9 @@ class TestLcscSupplyStatus(unittest.TestCase):
                     self.assertEqual(result.verdict, Verdict.UNVERIFIABLE)
                     self.assertIn("r2", _txt(result))
                     self.assertIn("R-A", _txt(result))
+                    code, hint = annotation_for(result.kind, result.note, result.evidence)
+                    self.assertEqual(code, "EVIDENCE_MISSING")
+                    self.assertIn("Manufacturer Part", hint)
                     self.assertNotIn("BOM 成本 20.00", _txt(result))
         self._snapshot({"C1": dict(part, stock=9)})
         partial = _ctx([_comp("R1", "C1", mpn="R-A"), _comp("R2", "c1", mpn="R-B")], self.dir)
@@ -422,6 +425,9 @@ class TestLcscSupplyStatus(unittest.TestCase):
                     else:
                         self.assertEqual(result.verdict, Verdict.UNVERIFIABLE, _txt(result))
                         self.assertIn("币种", _txt(result))
+                        code, hint = annotation_for(result.kind, result.note, result.evidence)
+                        self.assertEqual(code, "EVIDENCE_MISSING")
+                        self.assertIn("currency", hint)
                 self.assertEqual(evaluate(_a("lcsc_supply_status", {"boards": 2}), ctx).verdict, Verdict.PASS)
                 short = evaluate(_a("lcsc_supply_status", {"boards": 3, "max_total_cost": 100}), ctx)
                 self.assertEqual(short.verdict, Verdict.FAIL)
@@ -447,6 +453,9 @@ class TestLcscSupplyStatus(unittest.TestCase):
         r2 = evaluate(_a("lcsc_supply_status", {}), ctx)
         self.assertEqual(r2.verdict, Verdict.UNVERIFIABLE)
         self.assertIn("C1(R1)", _txt(r2))
+        code, hint = annotation_for(r2.kind, r2.note, r2.evidence)
+        self.assertEqual(code, "EVIDENCE_MISSING")
+        self.assertIn("立创编号", hint)
 
     def test_unverifiable_when_price_missing_for_budget_check(self):
         self._snapshot({"C1": {"stock": 10, "lifecycle": "active"}})
@@ -454,6 +463,9 @@ class TestLcscSupplyStatus(unittest.TestCase):
         r = evaluate(_a("lcsc_supply_status", {"max_total_cost": 5}), ctx)
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
         self.assertIn("缺单价编号: C1", _txt(r))
+        code, hint = annotation_for(r.kind, r.note, r.evidence)
+        self.assertEqual(code, "EVIDENCE_MISSING")
+        self.assertIn("price_tiers", hint)
         # 不设预算上限时，价格缺失不影响库存/生命周期判定
         r2 = evaluate(_a("lcsc_supply_status", {}), ctx)
         self.assertEqual(r2.verdict, Verdict.PASS, r2.note)
@@ -2049,6 +2061,9 @@ class TestDatasheetUnitAndPackageSafety(unittest.TestCase):
                     else:
                         self.assertEqual(result.verdict, Verdict.UNVERIFIABLE)
                         self.assertIn("MOS-30", _txt(result))
+                        code, hint = annotation_for(result.kind, result.note, result.evidence)
+                        self.assertEqual(code, "EVIDENCE_MISSING")
+                        self.assertIn("Manufacturer Part", hint)
                         self.assertIn(mpn or "缺失", _txt(result))
 
     def test_build_part_entry_excludes_conflicts_and_records_provenance(self):
