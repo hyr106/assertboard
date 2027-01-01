@@ -4063,6 +4063,9 @@ def eval_pcb_via_stub_max(a: Assertion, ctx: Context) -> Result:
         via_r = via.diameter_mil / 2.0
         geometry_unknown = False
         for tr in net_tracks:
+            if not getattr(tr, "source_layer_known", True) or type(tr.layer_id) is not int or tr.layer_id <= 0:
+                geometry_unknown = True
+                break
             if tr.layer_id not in contacts:
                 continue
             if not _finite_nums(tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil) or tr.width_mil < 0:
@@ -4076,6 +4079,9 @@ def eval_pcb_via_stub_max(a: Assertion, ctx: Context) -> Result:
                 used_layers.add(tr.layer_id)
         if not geometry_unknown:
             for ar in net_arcs:
+                if not getattr(ar, "source_layer_known", True) or type(ar.layer_id) is not int or ar.layer_id <= 0:
+                    geometry_unknown = True
+                    break
                 if ar.layer_id not in contacts:
                     continue
                 if not _finite_nums(
@@ -4089,23 +4095,29 @@ def eval_pcb_via_stub_max(a: Assertion, ctx: Context) -> Result:
                     break
                 # 圆弧可能在中段经过过孔，仅比较两个端点会漏判连接层，进而错估残桩。
                 for sx1, sy1, sx2, sy2 in segs:
-                    if point_to_segment(via.x_mil, via.y_mil, sx1, sy1, sx2, sy2) <= via_r + ar.width_mil / 2.0 + 1e-2:
+                    d_arc = point_to_segment(via.x_mil, via.y_mil, sx1, sy1, sx2, sy2)
+                    if not math.isfinite(d_arc):
+                        geometry_unknown = True
+                        break
+                    if d_arc <= via_r + ar.width_mil / 2.0 + 1e-2:
                         used_layers.add(ar.layer_id)
                         break
+                if geometry_unknown:
+                    break
         if not geometry_unknown:
             for pad in net_pads:
+                p_ang = _pad_angle_deg(pad)
+                if type(pad.layer_id) is not int or pad.layer_id <= 0 or p_ang is None or not _finite_nums(
+                    pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil, pad.hole_mil, p_ang
+                ) or pad.width_mil < 0 or pad.height_mil < 0 or pad.hole_mil < 0:
+                    geometry_unknown = True
+                    break
                 if pad.layer_id == 12 or pad.hole_mil > 0:
                     pad_layers = contacts
                 elif pad.layer_id in contacts:
                     pad_layers = {pad.layer_id}
                 else:
                     continue
-                p_ang = _pad_angle_deg(pad)
-                if p_ang is None or not _finite_nums(
-                    pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil, pad.hole_mil, p_ang
-                ) or pad.width_mil < 0 or pad.height_mil < 0 or pad.hole_mil < 0:
-                    geometry_unknown = True
-                    break
                 # 焊盘按旋转矩形到孔心最近距离判定；外接圆会把长条焊盘附近本不相连的过孔误算为连接层。
                 d_pad = point_rect_distance(
                     via.x_mil, via.y_mil, pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil,
@@ -5155,6 +5167,9 @@ def eval_pcb_testpoint_coverage(a: Assertion, ctx: Context) -> Result:
     uncertain_geom: list[str] = []
     for pad in board.pads:
         if pad.net not in tp_by_net:
+            continue
+        if type(pad.layer_id) is not int or pad.layer_id <= 0:
+            uncertain_geom.append(f"焊盘 {pad.designator}.{pad.pin} 层 ID 无效（{pad.layer_id!r}），无法判定是否测试点")
             continue
         if not _side_ok(pad.layer_id):
             continue

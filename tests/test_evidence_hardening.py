@@ -1631,6 +1631,91 @@ class EvidenceHardeningTest(unittest.TestCase):
                 r = _eval_board(b, zone_assertion)
                 self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
 
+    def test_via_stub_max_and_testpoint_coverage_reject_invalid_layer(self):
+        from assertboard.assertion import Assertion, Verdict
+        from assertboard.evaluators import Context, evaluate
+        from assertboard.evidence.pcb import PcbArc, PcbBoard, PcbPad, PcbTrack, PcbVia
+
+        def _eval_board(board, assertion_dict):
+            ctx = Context(case_dir=".", netlist_path="", export_dir=".", pcb_path="mem.epcb2")
+            ctx._pcb = board
+            ctx._pcb_loaded = True
+            return evaluate(Assertion.from_dict(assertion_dict), ctx)
+
+        # 1) pcb_testpoint_coverage: bool/float/zero pad layer_id must not pass as TOP test point
+        for bad_lid in (True, 1.0, 0):
+            board_tp = PcbBoard(
+                path="mem.epcb2",
+                copper_layer_ids={1, 2},
+                pads=[
+                    PcbPad(
+                        designator="TP1",
+                        pin="1",
+                        net="SIG",
+                        x_mil=0.0,
+                        y_mil=0.0,
+                        width_mil=40.0,
+                        height_mil=40.0,
+                        layer_id=bad_lid,  # type: ignore[arg-type]
+                    )
+                ],
+            )
+            with self.subTest(kind="testpoint", lid=repr(bad_lid)):
+                r = _eval_board(
+                    board_tp,
+                    {
+                        "id": "TP-L",
+                        "kind": "pcb_testpoint_coverage",
+                        "params": {"required_nets": ["SIG"], "required_side": "TOP"},
+                    },
+                )
+                self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
+        # 2) pcb_via_stub_max: bool track/arc/pad layer_id or bool hole_mil -> UNVERIFIABLE
+        layers = [
+            {"layer_id": 1, "name": "TopLayer", "thickness_mm": 0.035},
+            {"layer_id": 15, "name": "Inner1", "thickness_mm": 0.035},
+            {"layer_id": 16, "name": "Inner2", "thickness_mm": 0.035},
+            {"layer_id": 2, "name": "BottomLayer", "thickness_mm": 0.035},
+        ]
+        via = PcbVia(net="HS", x_mil=0.0, y_mil=0.0, diameter_mil=20.0, hole_mil=10.0, via_type="NORMAL", record_id="V1")
+        for label, tracks, arcs, pads in (
+            (
+                "bool_track_layer",
+                [PcbTrack(net="HS", layer_id=True, width_mil=6.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0)],  # type: ignore[arg-type]
+                [],
+                [],
+            ),
+            (
+                "bool_arc_layer",
+                [],
+                [PcbArc(net="HS", layer_id=True, width_mil=6.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0, angle_deg=90.0)],  # type: ignore[arg-type]
+                [],
+            ),
+            (
+                "bool_pad_layer",
+                [],
+                [],
+                [PcbPad(designator="U1", pin="1", net="HS", x_mil=0.0, y_mil=0.0, width_mil=20.0, height_mil=20.0, layer_id=True)],  # type: ignore[arg-type]
+            ),
+        ):
+            board_vs = PcbBoard(
+                path="mem.epcb2",
+                copper_layer_ids={1, 2, 15, 16},
+                copper_layers=layers,
+                inner_copper_order=[15, 16],
+                vias=[via],
+                tracks=tracks,
+                arcs=arcs,
+                pads=pads,
+            )
+            with self.subTest(kind="via_stub_max", label=label):
+                r = _eval_board(
+                    board_vs,
+                    {"id": "VS-L", "kind": "pcb_via_stub_max", "params": {"net": "HS", "max_stub_mm": 0.5}},
+                )
+                self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
 
 if __name__ == "__main__":
     unittest.main()
