@@ -273,7 +273,7 @@ def render_diff_markdown(diff: dict[str, Any]) -> str:
         f"- 旧版本：`{_safe_str(old.get('case', ''))}` · {_safe_str(old.get('generated_at', ''))} · {_release_label(old)}",
         f"- 新版本：`{_safe_str(new.get('case', ''))}` · {_safe_str(new.get('generated_at', ''))} · {_release_label(new)}",
         f"- 门禁策略：`{_safe_str(gate.get('policy', ''))}`（{_safe_str(gate.get('rule', ''))}）→ "
-        f"**{'通过' if gate.get('passed') else '阻断'}**",
+        f"**{'通过' if gate.get('passed') is True else '阻断'}**",
         "",
         "## 增量汇总",
         "",
@@ -544,7 +544,7 @@ def junit_for_diff(diff: dict[str, Any], new_report: dict[str, Any] | None = Non
     new_unv_ids = {_safe_str(it.get("id")) for it in _bucket_items(buckets, "new_unverifiable")}
     raw_rows = _as_dict(new_report).get("results") or []
     rows = [r for r in raw_rows if isinstance(r, dict)] if isinstance(raw_rows, list) else []
-    if not rows and gate_info.get("passed") is False:
+    if not rows and gate_info.get("passed") is not True:
         # 调用方未附 new_report 但门禁阻断时，从 diff 桶合成阻断项明细，
         # 避免把真实的回归失败误报成「报告为空」的单条 GateBlocked。
         bucket_keys = ("new_fail",)
@@ -606,7 +606,7 @@ def junit_for_diff(diff: dict[str, Any], new_report: dict[str, Any] | None = Non
         else:
             cases_xml.append(head + "</testcase>")
     total_tests = len(rows)
-    if gate_info.get("passed") is False and not rows:
+    if gate_info.get("passed") is not True and not rows:
         total_tests = 1
         failures = 1
         cases_xml.append(

@@ -861,6 +861,41 @@ class HtmlAndSkillUxTest(unittest.TestCase):
         self.assertNotIn("inf", svg.lower())
         self.assertNotIn("nan", svg.lower())
 
+    def test_diff_markdown_and_junit_fail_closed_on_non_bool_passed(self):
+        from assertboard.diff import junit_for_diff, render_diff_markdown
+
+        for bad_passed in ("false", "true", 1, 0, None):
+            diff_obj = {
+                "old": {"case": "old"},
+                "new": {"case": "new"},
+                "summary": {},
+                "gate": {"policy": "new-fail", "passed": bad_passed, "rule": "test"},
+                "buckets": {"new_fail": []},
+            }
+            with self.subTest(passed=repr(bad_passed)):
+                md = render_diff_markdown(diff_obj)
+                self.assertIn("**阻断**", md)
+                self.assertNotIn("**通过**", md)
+                xml_txt = junit_for_diff(diff_obj)
+                self.assertIn('failures="1"', xml_txt)
+                self.assertIn("GateBlocked", xml_txt)
+
+        # Non-bool passed with non-empty new_fail bucket synthesizes NewRegression failure
+        diff_with_fail = {
+            "old": {"case": "old"},
+            "new": {"case": "new"},
+            "summary": {"new_fail": 1},
+            "gate": {"policy": "new-fail", "passed": "false", "rule": "test"},
+            "buckets": {
+                "new_fail": [
+                    {"id": "A-1", "kind": "net_exists", "description": "missing", "new_verdict": "FAIL"}
+                ]
+            },
+        }
+        xml_fail = junit_for_diff(diff_with_fail)
+        self.assertIn('failures="1"', xml_fail)
+        self.assertIn("NewRegression", xml_fail)
+
 
 if __name__ == "__main__":
     unittest.main()
