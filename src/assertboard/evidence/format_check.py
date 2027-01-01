@@ -53,12 +53,18 @@ def validate_file(path: str, lenient: bool = True) -> FormatValidation | None:
     返回 None 表示**未能执行**（CLI 不存在、超时、输出不可解析）。
     调用方必须把 None 当作「未做交叉验证」，不得当作「校验通过」。
     """
-    if not isinstance(path, (str, os.PathLike)) or not str(path).strip():
+    if not isinstance(path, (str, os.PathLike)):
+        return None
+    try:
+        raw_path = os.fspath(path)
+    except TypeError:
+        return None
+    if not isinstance(raw_path, str) or not raw_path.strip():
         return None
     if not cli_available():
         return None
 
-    cmd = [cli_path(), "format", "validate", "--file", str(path)]
+    cmd = [cli_path(), "format", "validate", "--file", raw_path]
     if lenient:
         cmd += ["--lenient", "true"]
 
@@ -100,10 +106,13 @@ def validate_file(path: str, lenient: bool = True) -> FormatValidation | None:
     pcb_records = 0
     for d in docs:
         if str(d.get("docType", "")) == "PCB":
-            try:
-                pcb_records = int(d.get("records", 0) or 0)
-            except (TypeError, ValueError):
+            raw_rec = d.get("records")
+            if raw_rec is None:
                 pcb_records = 0
+            elif type(raw_rec) is int and raw_rec >= 0:
+                pcb_records = raw_rec
+            else:
+                return None
 
     return FormatValidation(
         ok=value["ok"],

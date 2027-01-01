@@ -629,6 +629,31 @@ class TestProjectFormat(unittest.TestCase):
             self.assertEqual(report["files"][0]["path"], "board.eprj3")
             self.assertEqual(report["files"][0]["problems"][0]["code"], "MANIFEST_NOT_JSON")
 
+    def test_validate_file_rejects_bytes_pathlike_and_malformed_pcb_records(self):
+        class _BytesPath:
+            def __fspath__(self):
+                return b"PCB1.epcb2"
+
+        self.assertIsNone(format_check.validate_file(_BytesPath()))  # type: ignore[arg-type]
+
+        for bad_records in (True, 12.5, -1, "12"):
+            with self.subTest(bad_records=bad_records):
+                payload = {
+                    "ok": True,
+                    "value": {
+                        "ok": True,
+                        "input": {"records": 10},
+                        "docs": [{"docType": "PCB", "records": bad_records}],
+                        "summary": {"error": 0, "warning": 0, "info": 0},
+                        "problems": [],
+                    },
+                }
+                proc = type("_P", (), {"stdout": json.dumps(payload), "returncode": 0})()
+                with patch.object(format_check, "cli_available", return_value=True), patch.object(
+                    format_check, "cli_path", return_value="lceda-pro"
+                ), patch.object(format_check.subprocess, "run", return_value=proc):
+                    self.assertIsNone(format_check.validate_file("PCB1.epcb2"))
+
 
 if __name__ == "__main__":
     unittest.main()
