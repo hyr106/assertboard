@@ -2700,6 +2700,26 @@ class EvidenceHardeningTest(unittest.TestCase):
         self.assertFalse(find_path(topo, "A", "B", ["R"], min_hops="1", max_hops=2).found)
         self.assertEqual(reachable(topo, "A", ["R"], max_hops="2"), {"A"})
 
+    def test_nominal_si_normalizes_uppercase_ohms(self):
+        from decimal import Decimal
+        from assertboard.evidence.nominal import nominal_si
+
+        for raw, expected in (
+            ("10OHMS", "10"),
+            ("10kOHMS", "10000"),
+            ("10KOHMS", "10000"),
+            ("4R7OHMS", "4.7"),
+            ("100mOhMS", "0.1"),
+            ("10ohms", "10"),
+            ("10Ohms", "10"),
+            ("10kOHM", "10000"),
+        ):
+            with self.subTest(raw=raw):
+                self.assertEqual(nominal_si(raw, "ohm"), Decimal(expected))
+        # 量纲不兼容与无效单位仍返回 None。
+        self.assertIsNone(nominal_si("10OHMS", "F"))
+        self.assertIsNone(nominal_si("10OHMS", "H"))
+
 
 if __name__ == "__main__":
     unittest.main()

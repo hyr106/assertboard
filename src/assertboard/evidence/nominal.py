@@ -19,7 +19,7 @@ def nominal_si(value: str, unit: str) -> Decimal | None:
     if not isinstance(value, str) or not value.strip():
         return None
     value = value.strip().replace("µ", "u").replace("μ", "u").replace("Ω", "Ω").replace("K", "k")
-    value = re.sub(r"(?i:ohm)", "ohm", value)
+    value = re.sub(r"(?i:ohms?)", lambda m: m.group(0).lower(), value)
     if unit == "ohm":
         value = value.replace("r", "R")
     if unit == "ohm" and re.fullmatch(r"(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)R", value):
