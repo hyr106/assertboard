@@ -1014,6 +1014,56 @@ class HtmlAndSkillUxTest(unittest.TestCase):
             self.assertEqual(len(seen_netlist), 1)
             self.assertEqual(pathlib.Path(seen_netlist[0]).resolve(), real_net.resolve())
 
+    def test_cli_watch_doctor_crosscheck_reject_bool_and_huge_numeric_args(self):
+        import argparse
+        import contextlib
+        import io
+        from unittest import mock
+
+        from assertboard import cli, crosscheck
+
+        # 1) _cmd_watch rejects bool, huge int, inf, and negative idle_timeout
+        for bad in (True, 10**5000, float("inf"), -1.0):
+            with self.subTest(watch_idle_timeout=type(bad).__name__):
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    rc = cli._cmd_watch(
+                        argparse.Namespace(
+                            inbox=".", assertions="a.json", output="out",
+                            idle_timeout=bad, fail_on="new-fail",
+                        )
+                    )
+                self.assertEqual(rc, 2)
+
+        # 2) _cmd_doctor rejects bool, huge int, nan, and 0 timeout
+        for bad in (True, 10**5000, float("nan"), 0):
+            with self.subTest(doctor_timeout=type(bad).__name__):
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    rc = cli._cmd_doctor(
+                        argparse.Namespace(
+                            no_eda=True, cases_root=None, timeout=bad, json=False,
+                        )
+                    )
+                self.assertEqual(rc, 2)
+
+        # 3) _cmd_crosscheck rejects bool and float workers
+        with mock.patch.object(crosscheck, "parse_reviewers", return_value=[object()]):
+            for bad in (True, False, 1.5, -1):
+                with self.subTest(crosscheck_workers=repr(bad)):
+                    err = io.StringIO()
+                    with contextlib.redirect_stderr(err):
+                        rc = cli._cmd_crosscheck(
+                            argparse.Namespace(
+                                case="cases/breath-led",
+                                reviewer=["mock:a"],
+                                responses=None,
+                                ids=None,
+                                workers=bad,
+                            )
+                        )
+                    self.assertEqual(rc, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

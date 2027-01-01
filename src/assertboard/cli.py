@@ -58,6 +58,15 @@ def _safe_cli_text(value: object) -> str:
     return _clean_output_text(text)
 
 
+def _is_finite_real(value: object) -> bool:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
 def _unique_json_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
     out: dict[str, object] = {}
     for k, v in pairs:
@@ -749,7 +758,7 @@ def _cmd_watch(args: argparse.Namespace) -> int:
 
     from .handoff import watch_handoffs
 
-    if args.idle_timeout is not None and not (math.isfinite(args.idle_timeout) and args.idle_timeout >= 0):
+    if args.idle_timeout is not None and (not _is_finite_real(args.idle_timeout) or args.idle_timeout < 0):
         print("错误: --idle-timeout 必须是非负秒数", file=sys.stderr)
         return 2
     try:
@@ -980,11 +989,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
 
     from .doctor import render_doctor_text, run_doctor
 
-    if args.timeout is not None and (
-        isinstance(args.timeout, bool)
-        or not math.isfinite(args.timeout)
-        or args.timeout <= 0
-    ):
+    if args.timeout is not None and (not _is_finite_real(args.timeout) or args.timeout <= 0):
         print("错误: --timeout 必须是有限正数", file=sys.stderr)
         return 2
     diag = run_doctor(
@@ -1750,7 +1755,7 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 2
-    if args.workers < 0:
+    if type(args.workers) is not int or args.workers < 0:
         print("错误: --workers 必须是非负整数", file=sys.stderr)
         return 2
     workers = args.workers if args.workers > 0 else min(len(reviewers), 5)
