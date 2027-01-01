@@ -497,6 +497,35 @@ class TestLcscSupplyStatus(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
         self.assertIn("格式无效", _txt(r))
 
+        from assertboard.evidence.snapshot_digest import render_offline_snapshots_facts
+
+        mixed = _ctx([_comp("R1", "C1"), _comp("R2", "C2")], self.dir)
+        valid = {"stock": 12345, "lifecycle": "active", "unit_price": 10}
+        for bad in (None, dict(valid, stock=True), dict(valid, lifecycle="bad"),
+                    dict(valid, price_tiers=[{"qty": 0, "unit_price": 98765}])):
+            with self.subTest(bad=bad):
+                self._snapshot({" c1 ": bad, "C2": valid})
+                with self.assertRaises(sup.SnapshotError):
+                    sup.load_supply_snapshot(os.path.join(self.dir, "supply-snapshot.json"))
+                result = evaluate(_a("lcsc_supply_status", {}), mixed)
+                self.assertEqual(result.verdict, Verdict.UNVERIFIABLE)
+                self.assertIn("C1(R1)", _txt(result))
+                self.assertEqual(evaluate(_a("lcsc_supply_status", {}), _ctx(
+                    [_comp("R2", "C2")], self.dir)).verdict, Verdict.PASS)
+                budget = evaluate(_a("lcsc_supply_status", {"max_total_cost": 5}), mixed)
+                self.assertEqual(budget.verdict, Verdict.FAIL)
+                self.assertIn("至少 10", _txt(budget))
+                facts = render_offline_snapshots_facts(self.dir)[0]
+                self.assertIn("12345", facts)
+                self.assertNotIn("98765", facts)
+                self.assertIn("C1 的供应记录格式无效", facts)
+                self._snapshot({"C1": bad, "C2": dict(valid, stock=0, lifecycle="eol")})
+                short = evaluate(_a("lcsc_supply_status", {}), mixed)
+                self.assertEqual(short.verdict, Verdict.FAIL)
+                self.assertEqual([v.designator for v in short.violations], ["R2", "R2"])
+                self._snapshot({"C1": bad})
+                self.assertFalse(render_offline_snapshots_facts(self.dir)[1])
+
         ctx2 = _ctx([_comp("R1", "C1")], self.dir)
         ctx2.netlist_error = "网表不可用（x.net）: ValueError: bad"
         r2 = evaluate(_a("lcsc_supply_status", {}), ctx2)

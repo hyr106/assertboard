@@ -60,6 +60,8 @@ def _snapshot_hint(kind: str, text: str) -> str:
     if "无法确认器件型号" in text:
         hints.append("按立创编号核对网表 Manufacturer Part 与快照 mpn，确认型号一致后重新取证")
     if kind == "lcsc_supply_status":
+        if "供应记录格式无效:" in text:
+            hints.append("按立创编号核对供应快照中标明的错误字段，重新采集该型号后复验")
         if "快照未覆盖:" in text or "缺少离线供应快照" in text:
             hints.append("按网表立创编号补采缺少的供应记录并归档到指定快照")
         if "缺单价编号:" in text:

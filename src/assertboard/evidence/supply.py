@@ -104,8 +104,8 @@ def _validate_part(lcsc: str, part: Any) -> dict:
     return part
 
 
-def validate_supply_snapshot(data: Any) -> dict:
-    """校验快照结构；合法返回原对象（含归一化后的编号索引），非法抛 SnapshotError。"""
+def validate_supply_snapshot(data: Any, *, rejected: dict[str, str] | None = None) -> dict:
+    """默认严格校验。仅求值与摘要传入空字典，收集单条错误并排除相应记录。"""
     if not isinstance(data, dict):
         raise SnapshotError(f"快照顶层必须是 JSON 对象，实际为 {type(data).__name__}")
     if not supported_schema(data.get("schema")):
@@ -124,11 +124,18 @@ def validate_supply_snapshot(data: Any) -> dict:
         if upper in seen:
             raise SnapshotError(f"parts 存在大小写重复的编号: {seen[upper]} / {key}")
         seen[upper] = key
-        _validate_part(key, part)
+        try:
+            _validate_part(key, part)
+        except SnapshotError as exc:
+            if rejected is None:
+                raise
+            rejected[upper] = str(exc)
+    if rejected:
+        return {**data, "parts": {key: parts[key] for upper, key in seen.items() if upper not in rejected}}
     return data
 
 
-def load_supply_snapshot(path: str) -> dict:
+def load_supply_snapshot(path: str, *, rejected: dict[str, str] | None = None) -> dict:
     """读取并校验 supply-snapshot.json。"""
     try:
         with open(path, encoding="utf-8-sig") as f:
@@ -139,7 +146,7 @@ def load_supply_snapshot(path: str) -> dict:
         raise SnapshotError(f"快照文件不可读: {path}: {exc}") from None
     except (ValueError, RecursionError) as exc:
         raise SnapshotError(f"快照不是合法 JSON: {path}: {exc}") from None
-    return validate_supply_snapshot(data)
+    return validate_supply_snapshot(data, rejected=rejected)
 
 
 def part_lookup(snapshot: dict, lcsc: str) -> dict | None:

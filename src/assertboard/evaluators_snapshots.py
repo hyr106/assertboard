@@ -194,8 +194,9 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
             f"缺少离线供应快照 {snapshot_rel}（库存/价格/EOL 数据不在客户端 API 里，"
             "必须随案例归档快照）；证据缺失不判为有货",
         )
+    rejected: dict[str, str] = {}
     try:
-        snapshot = load_supply_snapshot(snapshot_path)
+        snapshot = load_supply_snapshot(snapshot_path, rejected=rejected)
     except SnapshotError as exc:
         return _unverifiable(a, f"供应快照 {snapshot_rel} 格式无效：{exc}")
 
@@ -245,6 +246,7 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
         )
 
     missing_in_snapshot: list[str] = []
+    invalid_records: list[str] = []
     missing_price: list[str] = []
     currency_conflicts: list[str] = []
     moq_adjustments: list[str] = []
@@ -253,6 +255,9 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
         des_list = by_lcsc[lcsc]
         part = part_lookup(snapshot, lcsc)
         if part is None:
+            if lcsc in rejected:
+                invalid_records.append(f"{lcsc}({','.join(des_list)}): {rejected[lcsc]}")
+                continue
             missing_in_snapshot.append(f"{lcsc}({','.join(des_list)})")
             continue
         confirmed = []
@@ -318,7 +323,7 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
             # Unknown quantities can change the applicable price tier for a known part.
             cost_note = "；采购证据不完整，无法确定 BOM 成本"
         else:
-            partial = bool(missing_price or missing_in_snapshot)
+            partial = bool(missing_price or missing_in_snapshot or invalid_records)
             budget = Decimal(str(max_total_cost))
             actual = ("至少 " if partial else "") + _decimal_text(total_cost)
             cost_note = f"；BOM 成本 {actual} {currency}"
@@ -354,6 +359,8 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
         gaps.append("缺编号位号: " + ", ".join(missing_lcsc[:10]))
     if missing_in_snapshot:
         gaps.append("快照未覆盖: " + ", ".join(missing_in_snapshot[:10]))
+    if invalid_records:
+        gaps.append("供应记录格式无效: " + "；".join(invalid_records[:10]))
     if max_total_cost is not None and missing_price:
         gaps.append("缺单价编号: " + ", ".join(missing_price[:10]))
     gap_note = ("；" + "；".join(gaps)) if gaps else ""

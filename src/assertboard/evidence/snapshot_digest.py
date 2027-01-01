@@ -59,11 +59,17 @@ def render_offline_snapshots_facts(case_dir: str) -> tuple[str, bool, bool, bool
     if os.path.isfile(p_supply):
         from .supply import SnapshotError, has_currency_conflict, load_supply_snapshot
 
+        rejected: dict[str, str] = {}
+        supply_rows = []
         try:
-            snap = load_supply_snapshot(p_supply)
+            snap = load_supply_snapshot(p_supply, rejected=rejected)
         except (SnapshotError, OSError) as exc:
             notes.append(f"- `{DEFAULT_SUPPLY_FILENAME}` 存在但无法解析（{type(exc).__name__}），库存/价格事实不可用。")
         else:
+            for lcsc, _ in _fact_rows(rejected, notes, "无效供应记录"):
+                notes.append(f"- 立创编号 {lcsc} 的供应记录格式无效，已省略该型号的库存与价格。")
+            supply_rows = list(_fact_rows(snap["parts"], notes, "供应快照"))
+        if supply_rows:
             has_supply = True
             currency = (snap.get("currency") or "").strip().upper()
             lines.append(f"### 供应库存与阶梯价格（来自 `{DEFAULT_SUPPLY_FILENAME}`，币种 {_clean_fact_text(currency) or '(未标注)'}）")
@@ -75,7 +81,7 @@ def render_offline_snapshots_facts(case_dir: str) -> tuple[str, bool, bool, bool
             lines.append("")
             lines.append("| 立创编号 | 型号 MPN | 库存 stock | 生命周期 | 当前单价 | MOQ | 阶梯价格（数量:单价） |")
             lines.append("|---|---|---|---|---|---|---|")
-            for lcsc, part in _fact_rows(snap["parts"], notes, "供应快照"):
+            for lcsc, part in supply_rows:
                 tiers = part.get("price_tiers") or []
                 tier_s = ", ".join(
                     f"{t.get('qty')}:{t.get('unit_price')}" for t in tiers if isinstance(t, dict)
