@@ -124,6 +124,14 @@ def validate_operating_point(data: Any) -> dict:
     }
 
 
+def _parse_measurement(token: str) -> float:
+    """区分原始零值和转换为浮点数时下溢的非零值。"""
+    value = float(token)
+    if value == 0 and re.search(r"[1-9]", token.lower().partition("e")[0]):
+        raise SpiceError(f"工作点非零数值下溢为零: {token[:80]}")
+    return value
+
+
 def parse_ngspice_text(text: str) -> dict:
     """解析 ngspice 批处理输出的 `Node Voltage` / `Source Current` 表格为快照结构。
 
@@ -164,7 +172,9 @@ def parse_ngspice_text(text: str) -> dict:
             continue
         name, num_text = m.group(1), m.group(2)
         try:
-            value = float(num_text)
+            value = _parse_measurement(num_text)
+        except SpiceError as exc:
+            raise SpiceError(f"工作点信号 {name}: {exc}") from None
         except (ValueError, OverflowError):
             raise SpiceError(f"无法解析数值: {line.strip()}") from None
         if not math.isfinite(value):
@@ -202,7 +212,9 @@ def load_operating_point(path: str) -> dict:
     stripped = text.lstrip()
     if stripped.startswith("{"):
         try:
-            data = json.loads(text, object_pairs_hook=unique_fields)
+            data = json.loads(text, object_pairs_hook=unique_fields, parse_float=_parse_measurement)
+        except SpiceError:
+            raise
         except (ValueError, RecursionError) as exc:
             raise SpiceError(f"快照不是合法 JSON: {path}: {exc}") from None
         return validate_operating_point(data)

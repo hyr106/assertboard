@@ -1300,6 +1300,22 @@ class TestSpiceOperatingPoint(unittest.TestCase):
 
     def test_spice_picoamp_limits_are_closed_without_hidden_tolerance(self):
         ctx = _ctx([], self.dir)
+        for suffix in ("log", "json"):
+            for token, expected in (
+                ("1e-400", Verdict.UNVERIFIABLE), ("-1E-400", Verdict.UNVERIFIABLE),
+                ("0.00e-400", Verdict.PASS), ("-0.0E+12", Verdict.PASS), ("1e-300", Verdict.FAIL),
+            ):
+                with self.subTest(suffix=suffix, token=token):
+                    name = f"zero.{suffix}"
+                    payload = ('{"nodes":{"vin":5},"currents":{"v1":' + token + '}}' if suffix == "json"
+                               else f"Node Voltage\nvin 5\nSource Current\nv1#branch {token}\n")
+                    Path(self.dir, name).write_text(payload, encoding="utf-8")
+                    result = evaluate(_a("spice_operating_point", {
+                        "snapshot": name, "checks": [{"kind": "current", "name": "v1", "min": 0, "max": 0}],
+                    }), ctx)
+                    self.assertEqual(result.verdict, expected, _txt(result))
+                    if expected == Verdict.UNVERIFIABLE:
+                        self.assertIn("下溢", _txt(result))
         for edge, limit, outside in (("max", 1e-12, 1.5e-12), ("min", -1e-12, -1.5e-12),
                                      ("max", 0, 5e-13), ("min", 0, -5e-13)):
             for actual, verdict in ((limit, Verdict.PASS), (outside, Verdict.FAIL)):
