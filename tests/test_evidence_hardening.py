@@ -2838,6 +2838,33 @@ class EvidenceHardeningTest(unittest.TestCase):
                 self.assertFalse(report["cases"]["root_ok"])
                 self.assertEqual(report["cases"]["items"], [])
 
+    def test_generate_assertions_rejects_broken_pathlike_and_bytes_case_dir(self):
+        from assertboard.evidence.netlist import parse_netlist
+        from assertboard.llm.generate import GenerationError, generate_assertions
+
+        class _BadReturn:
+            def __fspath__(self):
+                return 123
+
+        class _Raising:
+            def __fspath__(self):
+                raise TypeError("broken")
+
+        class _BytesPath:
+            def __fspath__(self):
+                return b"cases/demo"
+
+        nl = parse_netlist({"components": {}})
+        for bad in (_BadReturn(), _Raising(), _BytesPath(), "", "   ", 123):
+            with self.subTest(bad=repr(bad)):
+                with self.assertRaises(GenerationError):
+                    generate_assertions(
+                        "demo",
+                        nl,
+                        case_name="demo",
+                        case_dir=bad,  # type: ignore[arg-type]
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()

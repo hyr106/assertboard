@@ -951,9 +951,15 @@ def generate_assertions(
         raise GenerationError(f"case_name 必须是非空字符串，实际为 {type(case_name).__name__}")
     _check_utf8_text(case_name, "case_name")
     if case_dir is not None:
-        if not isinstance(case_dir, (str, os.PathLike)) or not os.fspath(case_dir).strip():
+        if not isinstance(case_dir, (str, os.PathLike)):
             raise GenerationError(f"case_dir 必须是非空路径或 None，实际为 {type(case_dir).__name__}")
-        case_dir = os.fspath(case_dir)
+        try:
+            case_dir_raw = os.fspath(case_dir)
+        except (TypeError, ValueError) as exc:
+            raise GenerationError(f"case_dir 路径对象无效: {_safe_str(exc)}") from exc
+        if not isinstance(case_dir_raw, str) or not case_dir_raw.strip():
+            raise GenerationError(f"case_dir 必须是非空文本路径或 None，实际为 {type(case_dir_raw).__name__}")
+        case_dir = case_dir_raw
     if not isinstance(engineering_evidence, str):
         raise GenerationError(f"engineering_evidence 必须是字符串，实际为 {type(engineering_evidence).__name__}")
     _check_utf8_text(engineering_evidence, "engineering_evidence")
