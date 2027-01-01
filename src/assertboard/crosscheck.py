@@ -98,6 +98,19 @@ def _safe_repr(value: Any) -> str:
         return repr(_safe_str(value))
 
 
+class _DuplicateJsonKeyError(ValueError):
+    """JSON 对象中存在重复键（需与普通解析失败区分，避免被容错正则掩盖）。"""
+
+
+def _unique_json_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for k, v in pairs:
+        if k in out:
+            raise _DuplicateJsonKeyError(f"JSON 存在重复字段: {_safe_repr(k)}")
+        out[k] = v
+    return out
+
+
 def _clean_json_strings(value: Any, _depth: int = 0) -> Any:
     """递归清洗 JSON 负载中的孤立代理（无代理字符串/键完全不变，哈希兼容）。"""
     if _depth > 32:
@@ -334,7 +347,7 @@ def reviewers_from_manifest(manifest_path: str) -> list[Reviewer]:
         raise CrosscheckError(f"manifest 路径必须是非空字符串或路径对象，实际 {_safe_str(manifest_path)!r}")
     try:
         with open(manifest_path, encoding="utf-8-sig") as f:
-            data = json.load(f)
+            data = json.load(f, object_pairs_hook=_unique_json_fields)
     except FileNotFoundError as exc:
         raise CrosscheckError(f"manifest 文件不存在: {_safe_str(manifest_path)}") from exc
     except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
@@ -897,7 +910,9 @@ def parse_review(text: str) -> dict[str, str]:
 
     data: Any
     try:
-        data = json.loads(raw)
+        data = json.loads(raw, object_pairs_hook=_unique_json_fields)
+    except _DuplicateJsonKeyError as exc:
+        raise ReviewParseError(f"响应存在重复字段: {_no_surrogates(str(exc))}") from None
     except (ValueError, RecursionError):
         # 少数模型会在 JSON 前后带一句话。取最外层大括号再试一次，
         # 仍失败才算不合法。ValueError 覆盖整数位数上限，RecursionError
@@ -907,11 +922,14 @@ def parse_review(text: str) -> dict[str, str]:
             raise ReviewParseError(f"响应不是 JSON：{_no_surrogates(raw[:200])}") from None
         data = None
         try:
-            data = json.loads(raw[start : end + 1])
+            data = json.loads(raw[start : end + 1], object_pairs_hook=_unique_json_fields)
+        except _DuplicateJsonKeyError as exc:
+            raise ReviewParseError(f"响应存在重复字段: {_no_surrogates(str(exc))}") from None
         except (ValueError, RecursionError):
-            decoder = json.JSONDecoder()
+            decoder = json.JSONDecoder(object_pairs_hook=_unique_json_fields)
             pos = start
             first_dict: dict[str, Any] | None = None
+            dup_err: _DuplicateJsonKeyError | None = None
             tries = 0
             # 上限 64 个 '{' 候选起点防止 "{"*N 病态输入触发 O(n^2) raw_decode 卡顿；
             # 成功解码一个 dict 后直接越过其内部区间，避免重复扫描嵌套大括号。
@@ -920,6 +938,10 @@ def parse_review(text: str) -> dict[str, str]:
                 next_pos = raw.find("{", pos + 1)
                 try:
                     candidate, end_idx = decoder.raw_decode(raw, pos)
+                except _DuplicateJsonKeyError as exc:
+                    dup_err = exc
+                    candidate = None
+                    end_idx = pos + 1
                 except (ValueError, RecursionError):
                     candidate = None
                     end_idx = pos + 1
@@ -939,6 +961,8 @@ def parse_review(text: str) -> dict[str, str]:
                     pos = raw.find("{", max(pos + 1, end_idx))
                 else:
                     pos = next_pos
+            if data is None and dup_err is not None:
+                raise ReviewParseError(f"响应存在重复字段: {_no_surrogates(str(dup_err))}") from None
             if data is None:
                 # 没扫到合格复核对象时退回第一个 dict，保留 verdict/reason 具体报错口径
                 data = first_dict
@@ -2152,7 +2176,7 @@ def _read_validated_prior_study(
         raise CrosscheckError(f"续跑文件路径必须是非空字符串或路径对象，实际 {_safe_repr(resume_from)}")
     try:
         with open(resume_from, encoding="utf-8-sig") as f:
-            prior_study = json.load(f)
+            prior_study = json.load(f, object_pairs_hook=_unique_json_fields)
     except FileNotFoundError as exc:
         raise CrosscheckError(f"续跑文件不存在: {_safe_str(resume_from)}") from exc
     except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:

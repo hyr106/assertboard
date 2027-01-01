@@ -3092,6 +3092,47 @@ class TestResumeFromCheckpoint(unittest.TestCase):
             self.assertEqual(len(rec["assertion_specs_sha256"]["B1-3"]), 16)
             self.assertEqual(rec["assertion_file"], "assertions.json")
 
+    def test_parse_review_rejects_duplicate_json_keys(self):
+        for bad in (
+            '{"verdict":"FAIL","verdict":"PASS","reason":"ok"}',
+            '说明：{"verdict":"FAIL","verdict":"PASS","reason":"ok"}。',
+            '参考 {"x":1} 结论 {"verdict":"FAIL","verdict":"PASS","reason":"ok"}',
+        ):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ReviewParseError) as ctx:
+                    parse_review(bad)
+                self.assertIn("重复字段", str(ctx.exception))
+
+        parsed = parse_review('参考 {"x":1} 结论 {"verdict":"PASS","reason":"证据充分"}')
+        self.assertEqual(parsed["verdict"], "PASS")
+        self.assertEqual(parsed["reason"], "证据充分")
+
+    def test_manifest_and_resume_reject_duplicate_json_keys(self):
+        import tempfile
+        from assertboard.crosscheck import _read_validated_prior_study, reviewers_from_manifest
+
+        with tempfile.TemporaryDirectory() as tmp:
+            mf = os.path.join(tmp, "manifest.json")
+            with open(mf, "w", encoding="utf-8") as f:
+                f.write('{"reviewers":["deepseek/deepseek-chat"],"reviewers":["zeoapi/gpt-6.2-astra"]}')
+            with self.assertRaises(CrosscheckError) as ctx:
+                reviewers_from_manifest(mf)
+            self.assertIn("重复字段", str(ctx.exception))
+
+            prior = os.path.join(tmp, "prior.json")
+            with open(prior, "w", encoding="utf-8") as f:
+                f.write('{"mode":"live","mode":"dry_run","case":"breath-led"}')
+            with self.assertRaises(CrosscheckError) as ctx2:
+                _read_validated_prior_study(
+                    prior,
+                    case_name="breath-led",
+                    blind=True,
+                    prompt_version="v2",
+                    prompt_sha="abc",
+                    digest_sha256="def",
+                )
+            self.assertIn("重复字段", str(ctx2.exception))
+
 
 if __name__ == "__main__":
     unittest.main()
