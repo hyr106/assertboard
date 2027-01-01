@@ -47,8 +47,17 @@ ARCHIVE = os.path.join(REPO_ROOT, "cases", PROJECT_NAME, "runtime", "evidence.js
 PROJECT_SUFFIXES = (".eprj3", ".esch2", ".epcb2", ".epan2", ".ecfg")
 
 
+def _unique_json_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    out: dict[str, object] = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"JSON 存在重复字段: {k!r}")
+        out[k] = v
+    return out
+
+
 def _run(cmd: list[str], cwd: str | None = None) -> str:
-    proc = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8")
+    proc = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", timeout=120)
     if proc.returncode != 0:
         raise SystemExit(
             f"命令失败（{proc.returncode}）：{' '.join(cmd)}\n{proc.stdout}\n{proc.stderr}"
@@ -108,12 +117,19 @@ def verify(project_dir: str) -> int:
     if not os.path.isfile(ARCHIVE):
         print(f"找不到归档证据：{ARCHIVE}", file=sys.stderr)
         return 2
-    with open(ARCHIVE, encoding="utf-8") as f:
-        ev = json.load(f)
+    try:
+        with open(ARCHIVE, encoding="utf-8-sig") as f:
+            ev = json.load(f, object_pairs_hook=_unique_json_fields)
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
+        print(f"归档证据不可读或 JSON 异常：{ARCHIVE} ({exc})", file=sys.stderr)
+        return 2
 
-    want = ev.get("project_files") or {}
-    if not want:
-        print("归档证据里没有 project_files，无法核对", file=sys.stderr)
+    if not isinstance(ev, dict):
+        print("归档证据顶层必须是 JSON 对象", file=sys.stderr)
+        return 2
+    want = ev.get("project_files")
+    if not isinstance(want, dict) or not want:
+        print("归档证据里没有有效的 project_files 对象，无法核对", file=sys.stderr)
         return 2
 
     got = project_files_sha256(project_dir)

@@ -544,6 +544,57 @@ class HtmlAndSkillUxTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 pcompat.build_stage4_compat_plan(troot)
 
+    def test_fetch_official_and_gen_case4_reject_duplicate_keys_and_bad_shapes(self):
+        import contextlib
+        import importlib.util
+        import io
+        from unittest import mock
+
+        root = Path(__file__).resolve().parents[1]
+
+        def _load(name: str, rel: str):
+            spec = importlib.util.spec_from_file_location(name, root / rel)
+            assert spec and spec.loader
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod
+
+        fmod = _load("ab_fetch_r64", "tools/fetch_official_4layer.py")
+        gmod = _load("ab_genc4_r64", "tools/gen_case4_coverage.py")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            # 1) fetch_official_4layer.verify 拒绝 JSON 重复键与非 dict project_files
+            arch = troot / "evidence.json"
+            arch.write_text('{"project_files":{},"project_files":{"a":"1"}}', encoding="utf-8")
+            with mock.patch.object(fmod, "ARCHIVE", str(arch)), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(fmod.verify(str(troot)), 2)
+
+            arch.write_text('{"project_files":["x"]}', encoding="utf-8-sig")
+            with mock.patch.object(fmod, "ARCHIVE", str(arch)), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(fmod.verify(str(troot)), 2)
+
+            # 2) gen_case4_coverage.main 拒绝 result.json 重复键与非 list assertions
+            cdir = troot / "cases" / "demo"
+            sdir = troot / "study"
+            cdir.mkdir(parents=True)
+            sdir.mkdir(parents=True)
+            (cdir / "assertions.json").write_text('{"assertions":[]}', encoding="utf-8-sig")
+            (sdir / "result.json").write_text('{"results":[],"results":[]}', encoding="utf-8")
+            with mock.patch.object(gmod, "ROOT", str(troot)), mock.patch(
+                "sys.argv", ["gen_case4_coverage.py", "--case", "demo", "--study-dir", "study"]
+            ):
+                with self.assertRaises(ValueError):
+                    gmod.main()
+
+            (cdir / "assertions.json").write_text('{"assertions":{}}', encoding="utf-8")
+            (sdir / "result.json").write_text('{"results":[]}', encoding="utf-8")
+            with mock.patch.object(gmod, "ROOT", str(troot)), mock.patch(
+                "sys.argv", ["gen_case4_coverage.py", "--case", "demo", "--study-dir", "study"]
+            ):
+                with self.assertRaises(ValueError):
+                    gmod.main()
+
 
 if __name__ == "__main__":
     unittest.main()

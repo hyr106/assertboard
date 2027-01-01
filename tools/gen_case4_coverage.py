@@ -63,10 +63,23 @@ def main() -> int:
         )
         return 2
 
-    with io.open(os.path.join(case_dir, "assertions.json"), encoding="utf-8") as f:
-        assertions = json.load(f)["assertions"]
-    with io.open(os.path.join(study_dir, "result.json"), encoding="utf-8") as f:
-        study = json.load(f)
+    def _unique_json_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+        out: dict[str, object] = {}
+        for k, v in pairs:
+            if k in out:
+                raise ValueError(f"JSON 存在重复字段: {k!r}")
+            out[k] = v
+        return out
+
+    with io.open(os.path.join(case_dir, "assertions.json"), encoding="utf-8-sig") as f:
+        adoc = json.load(f, object_pairs_hook=_unique_json_fields)
+    with io.open(os.path.join(study_dir, "result.json"), encoding="utf-8-sig") as f:
+        study = json.load(f, object_pairs_hook=_unique_json_fields)
+    if not isinstance(adoc, dict) or not isinstance(adoc.get("assertions"), list):
+        raise ValueError("assertions.json 缺少有效的 assertions 列表")
+    if not isinstance(study, dict) or not isinstance(study.get("results"), list):
+        raise ValueError("result.json 缺少有效的 results 列表")
+    assertions = adoc["assertions"]
 
     kind_of = {a["id"]: a["kind"] for a in assertions}
     kinds: dict[str, list[str]] = {}
