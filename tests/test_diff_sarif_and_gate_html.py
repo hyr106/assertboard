@@ -233,6 +233,34 @@ class DiffSarifAndGateHtmlTest(unittest.TestCase):
         self.assertEqual(s["added"], 0)
         self.assertTrue(diff["gate"]["passed"])
 
+    def test_intent_coverage_rejects_bytes_pathlike_and_strips_ids(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from assertboard.intent_coverage import evaluate_intent_coverage
+
+        class _BytesPath:
+            def __fspath__(self):
+                return b"intent_dir"
+
+        with self.assertRaises(ValueError):
+            evaluate_intent_coverage(_BytesPath())  # type: ignore[arg-type]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            (tdir / "intent.md").write_text("## 1. 供电需求\n需要 3V3。\n", encoding="utf-8")
+            (tdir / "assertions.json").write_text(
+                json.dumps(
+                    {"assertions": [{"id": " A-01 ", "kind": "net_exists", "source": "intent.md 供电需求"}]},
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError):
+                evaluate_intent_coverage(str(tdir), _BytesPath())  # type: ignore[arg-type]
+            rep = evaluate_intent_coverage(str(tdir))
+        self.assertEqual(rep["sections"][0]["assertion_ids"], ["A-01"])
+
 
 if __name__ == "__main__":
     unittest.main()

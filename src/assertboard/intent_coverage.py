@@ -141,10 +141,21 @@ def _unique_json_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
+def _require_path_str(path: object, label: str) -> str:
+    if not isinstance(path, (str, os.PathLike)):
+        raise ValueError(f"{label}路径必须是非空字符串或路径对象，实际为 {type(path).__name__}")
+    try:
+        raw = os.fspath(path)
+    except TypeError as exc:
+        raise ValueError(f"{label}路径无效（{type(path).__name__}）") from exc
+    if not isinstance(raw, str) or not raw.strip():
+        raise ValueError(f"{label}路径必须是非空文本路径")
+    return raw
+
+
 def load_assertions(path: str) -> list[dict[str, Any]]:
     """加载并校验断言集；空集、重复/空 ID、非对象条目直接报错。"""
-    if not isinstance(path, (str, os.PathLike)) or not str(path).strip():
-        raise ValueError(f"断言集路径必须是非空字符串或路径对象，实际为 {type(path).__name__}")
+    path = _require_path_str(path, "断言集")
     try:
         with open(path, encoding="utf-8-sig") as f:
             data = json.load(f, object_pairs_hook=_unique_json_fields)
@@ -181,15 +192,9 @@ def load_assertions(path: str) -> list[dict[str, Any]]:
 
 
 def evaluate_intent_coverage(case_dir: str, assertions_path: str | None = None) -> dict[str, Any]:
-    if not isinstance(case_dir, (str, os.PathLike)) or not str(case_dir).strip():
-        raise ValueError(f"案例目录路径必须是非空字符串或路径对象，实际为 {type(case_dir).__name__}")
-    case_dir = os.fspath(case_dir)
-    if assertions_path is not None and (
-        not isinstance(assertions_path, (str, os.PathLike)) or not str(assertions_path).strip()
-    ):
-        raise ValueError(f"断言集路径必须是非空字符串或路径对象，实际为 {type(assertions_path).__name__}")
+    case_dir = _require_path_str(case_dir, "案例目录")
     if assertions_path is not None:
-        assertions_path = os.fspath(assertions_path)
+        assertions_path = _require_path_str(assertions_path, "断言集")
     intent_path = os.path.join(case_dir, "intent.md")
     if not os.path.isfile(intent_path):
         raise FileNotFoundError(f"案例缺少 intent.md: {intent_path}")
@@ -225,7 +230,7 @@ def evaluate_intent_coverage(case_dir: str, assertions_path: str | None = None) 
     unknown_kinds: dict[str, int] = {}
     kind_counts: dict[str, int] = {}
     for a in assertions:
-        aid = str(a.get("id", ""))
+        aid = _safe_str(a.get("id", "")).strip()
         kind = _safe_str(a.get("kind", ""))
         source = _safe_str(a.get("source")) if isinstance(a.get("source"), str) else ""
         source_norm = re.sub(r"\s+", "", source)
@@ -338,8 +343,8 @@ def render_intent_coverage_markdown(report: dict[str, Any]) -> str:
     lines = [
         f"# 意图→断言覆盖率评测：{_md_cell(report['case'])}",
         "",
-        f"- 断言集：`{report['assertions_file']}`",
-        f"- 意图文件：`{report['intent_file']}`",
+        f"- 断言集：`{_md_cell(report['assertions_file'])}`",
+        f"- 意图文件：`{_md_cell(report['intent_file'])}`",
         f"- 断言数：{s['assertion_count']}；使用 kind：{s['distinct_kinds']} 种；未知 kind：{s['unknown_kinds'] or '无'}",
         f"- **意图章节覆盖率：{s['covered_sections']}/{s['intent_sections']}（{s['section_coverage_rate'] * 100:.1f}%）**",
         (
