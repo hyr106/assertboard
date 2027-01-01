@@ -827,6 +827,46 @@ class EvidenceHardeningTest(unittest.TestCase):
             self.assertEqual(entry["status"], "needs_review")
             self.assertNotIn("advisory", entry)
 
+    def test_xlsx_reader_rejects_doctype_entity_and_load_archived_skips_dir(self):
+        from pathlib import Path
+
+        from assertboard.evidence import runtime as rt
+        from assertboard.evidence.xlsx_reader import read_xlsx_rows
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fake_arch = root / "evidence.json"
+            fake_arch.mkdir()
+            ev = rt.load_archived(str(fake_arch), str(root))
+            self.assertFalse(ev.available)
+            self.assertIn("没有归档证据", ev.reason)
+
+            for name, shared_xml, sheet_xml in (
+                (
+                    "doctype_sheet.xlsx",
+                    '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"/>',
+                    '<!DOCTYPE foo [<!ENTITY x "y">]><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData/></worksheet>',
+                ),
+                (
+                    "doctype_shared.xlsx",
+                    '<!DOCTYPE sst [<!ENTITY a "b">]><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"/>',
+                    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData/></worksheet>',
+                ),
+                (
+                    "utf16_doctype.xlsx",
+                    '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"/>',
+                    '<!DOCTYPE worksheet><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData/></worksheet>',
+                ),
+            ):
+                xp = root / name
+                with zipfile.ZipFile(xp, "w") as zf:
+                    zf.writestr("xl/sharedStrings.xml", shared_xml.encode("utf-8"))
+                    data = sheet_xml.encode("utf-16") if "utf16" in name else sheet_xml.encode("utf-8")
+                    zf.writestr("xl/worksheets/sheet1.xml", data)
+                with self.subTest(name=name), self.assertRaises(ValueError) as cm:
+                    read_xlsx_rows(str(xp))
+                self.assertIn("DOCTYPE/ENTITY", str(cm.exception))
+
 
 if __name__ == "__main__":
     unittest.main()

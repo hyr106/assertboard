@@ -85,13 +85,23 @@ def _read_xml_member(zf: zipfile.ZipFile, name: str) -> bytes:
     return b"".join(chunks)
 
 
+def _parse_xml_bytes(raw: bytes, label: str) -> ET.Element:
+    folded = raw.replace(b"\x00", b"").lower()
+    if b"<!doctype" in folded or b"<!entity" in folded:
+        raise ValueError(f"xlsx 内部 XML 不允许包含 DOCTYPE/ENTITY 声明: {label}")
+    try:
+        return ET.fromstring(raw)
+    except RecursionError as exc:
+        raise ValueError(f"xlsx 内部 XML 嵌套过深: {label}") from exc
+
+
 def _read_shared_strings(zf: zipfile.ZipFile) -> list[str]:
     """读取 xl/sharedStrings.xml，返回按索引排列的字符串列表。"""
     try:
         raw = _read_xml_member(zf, "xl/sharedStrings.xml")
     except KeyError:
         return []
-    root = ET.fromstring(raw)
+    root = _parse_xml_bytes(raw, "xl/sharedStrings.xml")
     out: list[str] = []
     for si in root.findall(f"{_NS}si"):
         # <si> 可能含多个 <r><t>（富文本），需拼接
@@ -133,7 +143,7 @@ def read_xlsx_rows(path: str) -> list[list[str]]:
         raise ValueError(f"xlsx 文件不可读或结构不合法: {path_s}: {_safe_label(exc)}") from exc
 
     try:
-        root = ET.fromstring(sheet_xml)
+        root = _parse_xml_bytes(sheet_xml, path_s)
     except ET.ParseError as exc:
         raise ValueError(f"xlsx 工作表不是合法 XML: {path_s}: {_safe_label(exc)}") from exc
     sheet_data = root.find(f"{_NS}sheetData")

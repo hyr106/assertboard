@@ -1472,7 +1472,7 @@ def load_archived(path: str, project_dir: str) -> RuntimeEvidence:
         return unavailable(f"归档证据路径对象无效：{exc}")
     if not isinstance(path_s, str) or not path_s.strip():
         return unavailable("归档证据路径必须是非空字符串")
-    if not os.path.exists(path_s):
+    if not os.path.isfile(path_s):
         return unavailable(f"没有归档证据：{path_s}")
     try:
         with open(path_s, encoding="utf-8-sig") as f:
