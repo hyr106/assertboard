@@ -1666,6 +1666,17 @@ class TestSupplySnapshotProducer(unittest.TestCase):
         good = {"ladder": 100, "currencyPrice": 0.01}
         conflict = {"ladder": "100", "currencyPrice": "0.10"}
         ctx = _ctx([_comp("R1", "C25804", mpn=part["mpn"])], self.dir)
+        for code in ("CNY", None, False, " usd "):
+            with self.subTest(page_currency=code):
+                parsed = sf.parse_lcsc_product_html(self._html({"currency": code}))
+                snapshot = sf.build_supply_snapshot([parsed])
+                _write_json(os.path.join(self.dir, "supply-snapshot.json"), snapshot)
+                self.assertEqual(evaluate(_a("lcsc_supply_status", {}), ctx).verdict, Verdict.PASS)
+                result = evaluate(_a("lcsc_supply_status", {"max_total_cost": 5}), ctx)
+                expected = Verdict.PASS if code == " usd " else Verdict.UNVERIFIABLE
+                self.assertEqual(result.verdict, expected, _txt(result))
+                self.assertEqual("price_tiers" in parsed["part"], expected == Verdict.PASS)
+                self.assertEqual("unit_price" in parsed["part"], expected == Verdict.PASS)
         for rows in (
             [good, conflict], [conflict, good], [good, None],
             [{"ladder": 1}, good], [good, {"ladder": 0, "currencyPrice": 1}],
@@ -1711,6 +1722,10 @@ class TestSupplySnapshotProducer(unittest.TestCase):
         with self.assertRaises(sup.SnapshotError):
             sf.normalize_lcsc_code("R1")
         usd = sf.parse_lcsc_product_html(self._html())
+        for code in ("CNY", None, False):
+            with self.subTest(item_currency=code), self.assertRaisesRegex(sup.SnapshotError, "币种"):
+                sf.build_supply_snapshot([dict(usd, currencyType=code)])
+        self.assertEqual(sf.build_supply_snapshot([dict(usd, currencyType=" usd ")])["currency"], "USD")
         # 推荐商品先出现时，不能把它当成主商品，更不能用它满足错误的请求编号。
         page = json.loads(self._html().split('application/json">')[1].split("</script>")[0])
         main = page["props"]["pageProps"]["webData"]

@@ -229,7 +229,10 @@ def parse_lcsc_product_html(
 
     currency = _require_currency(chosen.get("currencyType"), f"{lcsc} 商品页 currencyType")
 
-    tiers = _price_tiers(chosen.get("productPriceList"), currency)
+    # 主商品自身的币种声明冲突时，各档价格都无法可靠归属，库存仍可独立取证。
+    tiers = [] if currency_row_conflicts(chosen, currency) else _price_tiers(
+        chosen.get("productPriceList"), currency
+    )
 
     part: dict[str, Any] = {
         "mpn": str(chosen.get("productModel") or "").strip(),
@@ -328,6 +331,8 @@ def build_supply_snapshot(
     updates: dict[str, dict] = {}
     for it in parsed_items:
         c = _require_currency(it.get("currency"), str(it.get("lcsc") or "商品页"))
+        if currency_row_conflicts(it, c):
+            raise SnapshotError(f"{it.get('lcsc')} 条目币种 currencyType 与 currency 冲突或无效")
         if c != currency:
             raise SnapshotError(
                 f"{it.get('lcsc')} 币种 {c} 与快照币种 {currency} 不一致，不能混入同一快照"
