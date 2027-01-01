@@ -1256,10 +1256,14 @@ def _cmd_generate(args: argparse.Namespace) -> int:
         design_root = os.path.join(case_root, "project")
     if design_root != case_root:
         project_meta["project_dir"] = _rel(design_root)
-    pcb_files = glob.glob(os.path.join(design_root, "pcb", "*.epcb2"))
+    pcb_files = [
+        p for p in glob.glob(os.path.join(design_root, "pcb", "*.epcb2")) if os.path.isfile(p)
+    ]
     if len(pcb_files) == 1:
         project_meta["pcb"] = _rel(pcb_files[0])
-    sch_pages = glob.glob(os.path.join(design_root, "sch", "*", "*.esch2"))
+    sch_pages = [
+        p for p in glob.glob(os.path.join(design_root, "sch", "*", "*.esch2")) if os.path.isfile(p)
+    ]
     sch_dirs = {os.path.dirname(page) for page in sch_pages}
     if len(sch_dirs) == 1:
         project_meta["sch_dir"] = _rel(sch_dirs.pop())

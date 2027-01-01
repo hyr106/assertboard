@@ -917,6 +917,38 @@ class EvidenceHardeningTest(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):
                 engine.build_context(str(root), str(af))
 
+    def test_find_export_and_find_case_pcb_skip_matching_directories(self):
+        from pathlib import Path
+        from unittest import mock
+
+        from assertboard import html_report
+        from assertboard.evaluators import Context
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            exp = root / "export"
+            exp.mkdir()
+            (exp / "a-bom.xlsx").mkdir()
+            ctx = Context(case_dir=str(root), netlist_path="", export_dir=str(exp))
+            self.assertEqual(ctx._find_export("*-bom.xlsx"), "")
+
+            real_bom = exp / "b-bom.xlsx"
+            real_bom.write_bytes(b"")
+            self.assertEqual(Path(ctx._find_export("*-bom.xlsx")), real_bom)
+
+            pcb_dir = root / "pcb"
+            pcb_dir.mkdir()
+            (pcb_dir / "a.epcb2").mkdir()
+            with mock.patch.object(html_report, "load_pcb") as mock_pcb:
+                self.assertIsNone(html_report._find_case_pcb(str(root)))
+            mock_pcb.assert_not_called()
+
+            real_pcb = pcb_dir / "b.epcb2"
+            real_pcb.write_text("", encoding="utf-8")
+            with mock.patch.object(html_report, "load_pcb", return_value="sentinel") as mock_pcb:
+                self.assertEqual(html_report._find_case_pcb(str(root)), "sentinel")
+            mock_pcb.assert_called_once_with(str(real_pcb))
+
 
 if __name__ == "__main__":
     unittest.main()

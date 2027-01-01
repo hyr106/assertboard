@@ -240,7 +240,9 @@ class Context:
         """
         import glob
 
-        hits = sorted(glob.glob(os.path.join(self.export_dir, pattern)))
+        hits = sorted(
+            h for h in glob.glob(os.path.join(self.export_dir, pattern)) if os.path.isfile(h)
+        )
         return hits[0] if hits else ""
 
     def bom(self):

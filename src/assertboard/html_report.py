@@ -74,7 +74,9 @@ def _event_attr(handler: str, *args: object) -> str:
 def _find_case_pcb(case_dir: str | None) -> PcbBoard | None:
     if not case_dir or not os.path.isdir(case_dir):
         return None
-    pcbs = sorted(glob.glob(os.path.join(case_dir, "pcb", "*.epcb2")))
+    pcbs = sorted(
+        h for h in glob.glob(os.path.join(case_dir, "pcb", "*.epcb2")) if os.path.isfile(h)
+    )
     if not pcbs:
         return None
     try:
