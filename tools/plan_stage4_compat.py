@@ -46,8 +46,20 @@ def _write_text_atomic(path: Path, text: str) -> None:
         raise
 
 
+def _unique_json_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"JSON 存在重复字段: {k!r}")
+        out[k] = v
+    return out
+
+
 def _load_case_assertions(root: Path, case_name: str) -> list[dict[str, Any]]:
-    data = json.loads((root / "cases" / case_name / "assertions.json").read_text(encoding="utf-8-sig"))
+    data = json.loads(
+        (root / "cases" / case_name / "assertions.json").read_text(encoding="utf-8-sig"),
+        object_pairs_hook=_unique_json_fields,
+    )
     return [a for a in data.get("assertions", []) if isinstance(a, dict) and a.get("id") and a.get("kind")]
 
 
@@ -71,7 +83,10 @@ def _pick_case_and_id(
 def build_stage4_compat_plan(root: str | Path = REPO) -> dict[str, Any]:
     root_p = Path(root)
     cov_path = root_p / "docs" / "crosscheck-coverage" / "summary.json"
-    cov = json.loads(cov_path.read_text(encoding="utf-8-sig"))
+    cov = json.loads(
+        cov_path.read_text(encoding="utf-8-sig"),
+        object_pairs_hook=_unique_json_fields,
+    )
     blind_cases = set((cov.get("blind_capable_cases") or {}).keys())
 
     sub5 = [k for k in (cov.get("kinds") or []) if int(k.get("vendor_count", 0)) < 5]

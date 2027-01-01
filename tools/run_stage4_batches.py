@@ -263,7 +263,7 @@ def _round_attempt_breakdown(study: dict[str, Any]) -> dict[str, int]:
                     _es = _safe_str(_e)
                     if _es.strip():
                         errs.append(_es)
-            if not rv.get("ok") and errs and all(is_non_retryable_request_error(e) for e in errs):
+            if rv.get("ok") is not True and errs and all(is_non_retryable_request_error(e) for e in errs):
                 non_retryable += att
     return {"called": called, "non_retryable": non_retryable}
 

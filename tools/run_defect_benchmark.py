@@ -33,9 +33,25 @@ BENCHMARK_CASES = list(current_defect_totals())
 DEFAULT_OUT = ROOT / "docs" / "defect-injection-unified"
 
 
+def _unique_json_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    out: dict[str, object] = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"JSON 存在重复字段: {k!r}")
+        out[k] = v
+    return out
+
+
 def _assertion_kinds(case_dir: Path) -> dict[str, str]:
-    data = json.loads((case_dir / "assertions.json").read_text(encoding="utf-8"))
-    return {a["id"]: a["kind"] for a in data.get("assertions", []) if a.get("id") and a.get("kind")}
+    data = json.loads(
+        (case_dir / "assertions.json").read_text(encoding="utf-8-sig"),
+        object_pairs_hook=_unique_json_fields,
+    )
+    return {
+        a["id"]: a["kind"]
+        for a in data.get("assertions", [])
+        if isinstance(a, dict) and a.get("id") and a.get("kind")
+    }
 
 
 def build_summary() -> dict:

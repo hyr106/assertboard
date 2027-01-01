@@ -496,6 +496,54 @@ class HtmlAndSkillUxTest(unittest.TestCase):
             })
             self.assertIn("已跳过", doc_skip)
 
+    def test_stage4_and_benchmark_tools_strict_bool_and_duplicate_keys(self):
+        import importlib.util
+
+        root = Path(__file__).resolve().parents[1]
+
+        def _load(name: str, rel: str):
+            spec = importlib.util.spec_from_file_location(name, root / rel)
+            assert spec and spec.loader
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod
+
+        s4 = _load("ab_s4_r63", "tools/run_stage4_batches.py")
+        pcompat = _load("ab_pcompat_r63", "tools/plan_stage4_compat.py")
+        rbench = _load("ab_rbench_r63", "tools/run_defect_benchmark.py")
+
+        # 1) ok="false" 不得被视作真值而跳过永久性错误计数
+        bd = s4._round_attempt_breakdown({
+            "items": [{"reviews": [{"ok": "false", "error": "HTTP 401 Unauthorized", "attempts": 1}]}]
+        })
+        self.assertEqual(bd, {"called": 1, "non_retryable": 1})
+
+        # 2) plan_stage4_compat 与 run_defect_benchmark 拒绝 JSON 重复键，并支持 UTF-8 BOM 及跳过非 dict 项
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            cdir = troot / "cases" / "demo"
+            cdir.mkdir(parents=True)
+            (cdir / "assertions.json").write_text(
+                '{"assertions":[{"id":"A1","kind":"net_exists","kind":"manual_confirm"}]}',
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError):
+                pcompat._load_case_assertions(troot, "demo")
+            with self.assertRaises(ValueError):
+                rbench._assertion_kinds(cdir)
+
+            (cdir / "assertions.json").write_text(
+                '{"assertions":["bad",{"id":"A1","kind":"net_exists"}]}',
+                encoding="utf-8-sig",
+            )
+            self.assertEqual(rbench._assertion_kinds(cdir), {"A1": "net_exists"})
+
+            cov_p = troot / "docs" / "crosscheck-coverage" / "summary.json"
+            cov_p.parent.mkdir(parents=True)
+            cov_p.write_text('{"kinds":[],"kinds":[]}', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                pcompat.build_stage4_compat_plan(troot)
+
 
 if __name__ == "__main__":
     unittest.main()
