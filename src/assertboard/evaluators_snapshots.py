@@ -113,10 +113,18 @@ def _package_tokens(text: str) -> set[str]:
     return tokens
 
 
-def _snapshot_package_problem(comp: Component, snapshot: dict, lcsc: str) -> str:
-    """当快照条目声明了 package 时，核对网表位号封装是否与之相符；不一致返回原因（防错封装额定值）。"""
+def _snapshot_identity_problem(comp: Component, snapshot: dict, lcsc: str) -> str:
+    """读取额定值前，逐项核对手册声明的制造商型号和封装。"""
     parts = snapshot.get("parts") if isinstance(snapshot, dict) else {}
     entry = parts.get(str(lcsc or "").strip().upper()) if isinstance(parts, dict) else None
+    mpn = (entry or {}).get("mpn")
+    if mpn:
+        actual = (comp.manufacturer_part or "").strip()
+        if mpn != actual:
+            return (
+                f"快照 {lcsc} 的 MPN 为 {mpn}，位号 {comp.designator} 的网表 Manufacturer Part "
+                f"为 {actual or '缺失'}，无法确认器件型号，请核对立创编号和手册"
+            )
     snap_pkg = str((entry or {}).get("package") or "").strip()
     if not snap_pkg:
         return ""
@@ -387,9 +395,9 @@ def eval_component_derating(a: Assertion, ctx: Context) -> Result:
             if not lcsc:
                 unverified.append(f"{des}.{stress}: 位号 {des} 没有立创编号，无法从手册快照取额定值")
                 continue
-            pkg_problem = _snapshot_package_problem(comp, snapshot, lcsc)
-            if pkg_problem:
-                unverified.append(f"{des}.{stress}: {pkg_problem}")
+            identity_problem = _snapshot_identity_problem(comp, snapshot, lcsc)
+            if identity_problem:
+                unverified.append(f"{des}.{stress}: {identity_problem}")
                 continue
             key = str(check.get("rated_key") or "").strip().lower()
             field = lookup_field(snapshot, lcsc, key)
@@ -499,9 +507,9 @@ def eval_thermal_margin(a: Assertion, ctx: Context) -> Result:
             snapshot = load_datasheet_snapshot(snapshot_path)
         except DatasheetError as exc:
             return _unverifiable(a, f"数据手册快照 {snapshot_rel} 格式无效：{exc}")
-        pkg_problem = _snapshot_package_problem(comp, snapshot, lcsc)
-        if pkg_problem:
-            return _unverifiable(a, pkg_problem)
+        identity_problem = _snapshot_identity_problem(comp, snapshot, lcsc)
+        if identity_problem:
+            return _unverifiable(a, identity_problem)
         if r_theta is None:
             key = str(params.get("r_theta_key") or "r_theta_ja").strip().lower()
             field = lookup_field(snapshot, lcsc, key)

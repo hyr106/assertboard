@@ -41,7 +41,7 @@ from assertboard.llm.prompt import KIND_SPECS, PARAM_TYPES, check_param_types  #
 from assertboard.reasons import annotation_for  # noqa: E402
 
 
-def _comp(des: str, lcsc: str = "") -> Component:
+def _comp(des: str, lcsc: str = "", *, mpn: str = "") -> Component:
     return Component(
         unique_id=f"u_{des}",
         designator=des,
@@ -51,7 +51,7 @@ def _comp(des: str, lcsc: str = "") -> Component:
         footprint_name="0603",
         device_name=des,
         manufacturer="",
-        manufacturer_part="",
+        manufacturer_part=mpn,
         part_class="",
         pins={},
     )
@@ -1752,6 +1752,28 @@ class TestDatasheetUnitAndPackageSafety(unittest.TestCase):
             ctx,
         )
         self.assertEqual(r2.verdict, Verdict.PASS, r2.note)
+
+        # 未声明封装时也应核对制造商型号，不能只认立创编号。
+        fields = {"pd_max": 2, "r_theta_ja": 50, "tj_max": 150}
+        _write_json(
+            os.path.join(self.dir, "datasheet-snapshot.json"),
+            _datasheet_snapshot({"C1": {"mpn": "MOS-30", "fields": fields}}),
+        )
+        checks = [
+            _a("component_derating", {"checks": [{"designator": "Q1", "applied": 1, "rated_key": "pd_max"}]}),
+            _a("thermal_margin", {"designator": "Q1", "power_w": 0.5, "ambient_c": 25}),
+        ]
+        for mpn in ("MOS-60", "", " MOS-30 "):
+            board = _ctx([_comp("Q1", "C1", mpn=mpn)], self.dir)
+            for check in checks:
+                with self.subTest(mpn=mpn, kind=check.kind):
+                    result = evaluate(check, board)
+                    if mpn.strip() == "MOS-30":
+                        self.assertEqual(result.verdict, Verdict.PASS, _txt(result))
+                    else:
+                        self.assertEqual(result.verdict, Verdict.UNVERIFIABLE)
+                        self.assertIn("MOS-30", _txt(result))
+                        self.assertIn(mpn or "缺失", _txt(result))
 
     def test_build_part_entry_excludes_conflicts_and_records_provenance(self):
         pdf = self._pdf_file(["Pd(max): 0.5 W", "Pd(max): 0.6 W", "VDS(max): 30 V"])
