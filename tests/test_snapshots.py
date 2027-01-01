@@ -1788,6 +1788,12 @@ class TestDatasheetUnitAndPackageSafety(unittest.TestCase):
         e1_equiv = {"fields": {"pd_max": {"value": 100, "unit": "mW"}}}
         merged_eq = ds.merge_datasheet_snapshot(merged, "C1", e1_equiv)
         self.assertEqual(merged_eq["parts"]["C1"]["fields"]["pd_max"]["line"], "manual review")
+        for label in ("  A  ", "   ", None):
+            compatible = ds.merge_datasheet_snapshot(merged_eq, "C1", dict(e1_equiv, mpn=label))
+            self.assertEqual(compatible["parts"]["C1"]["mpn"], "A")
+        for invalid in (False, 123, ["A"]):
+            with self.assertRaisesRegex(ds.DatasheetError, "mpn"):
+                ds.merge_datasheet_snapshot(merged_eq, "C1", dict(e1_equiv, mpn=invalid))
         # 同名不同值默认拒绝；overwrite_fields=True 才覆盖
         e1_diff = {"fields": {"pd_max": {"value": 0.2, "unit": "W"}}}
         with self.assertRaises(ds.DatasheetError):
@@ -1817,10 +1823,21 @@ class TestDatasheetUnitAndPackageSafety(unittest.TestCase):
         p1 = self._pdf_file(["Power Dissipation 500 mW", "VDS(max): 30 V"], "mos.pdf")
         p2 = self._pdf_file(["Drain-Source Voltage 60 V"], "mos2.pdf")
         snap_path = os.path.join(self.dir, "out-ds.json")
-        rc = cli_main(["datasheet", p1, "--lcsc", "C100", "--snapshot", snap_path, "--package", "SOT-23"])
+        rc = cli_main(["datasheet", p1, "--lcsc", "C100", "--snapshot", snap_path,
+                       "--package", "SOT-23", "--mpn", "MOS-30"])
         self.assertEqual(rc, 0)
         snap = ds.load_datasheet_snapshot(snap_path)
         self.assertAlmostEqual(snap["parts"]["C100"]["fields"]["pd_max"]["value"], 0.5, places=9)
+        # 即使字段相同或允许覆盖数值，也不能将另一型号的额定值混入已有条目。
+        original = Path(snap_path).read_bytes()
+        for pdf, flags in ((p1, []), (p2, ["--overwrite-fields"])):
+            with self.subTest(pdf=pdf), contextlib.redirect_stderr(io.StringIO()) as err:
+                rc_mix = cli_main(["datasheet", pdf, "--lcsc", "c100", "--snapshot", snap_path,
+                                   "--merge", "--mpn", "MOS-60", *flags])
+                self.assertEqual(rc_mix, 2)
+                self.assertIn("MOS-30", err.getvalue())
+                self.assertIn("MOS-60", err.getvalue())
+                self.assertEqual(Path(snap_path).read_bytes(), original)
         # 目标已存在且未加 --merge：拒绝覆盖
         with contextlib.redirect_stderr(io.StringIO()):
             rc_dup = cli_main(["datasheet", p2, "--lcsc", "C200", "--snapshot", snap_path])

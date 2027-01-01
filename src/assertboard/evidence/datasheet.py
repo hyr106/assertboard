@@ -1550,8 +1550,11 @@ def validate_datasheet_snapshot(data: Any) -> dict:
         pkg_val = entry.get("package", "")
         if pkg_val is not None and not isinstance(pkg_val, str):
             raise DatasheetError(f"parts[{lcsc}].package 必须是字符串")
+        mpn = entry.get("mpn")
+        if mpn is not None and not isinstance(mpn, str):
+            raise DatasheetError(f"parts[{lcsc}].mpn 必须是字符串")
         normalized[upper] = {
-            "mpn": str(entry.get("mpn") or ""),
+            "mpn": (mpn or "").strip(),
             "pdf": str(entry.get("pdf") or ""),
             "pdf_sha256": str(entry.get("pdf_sha256") or ""),
             "package": pkg_val or "",
@@ -1663,7 +1666,7 @@ def build_datasheet_part_entry(
         raise DatasheetError(f"PDF 未抽取出可写入快照的额定/热参数字段{extra}，拒绝生成空快照")
     pkg_label = package if package is not None else str(parsed.get("package") or "")
     entry = {
-        "mpn": str(mpn or ""),
+        "mpn": mpn,
         "pdf": str(pdf_path),
         "pdf_sha256": _sha256_file(pdf_path),
         "package": str(pkg_label or ""),
@@ -1685,7 +1688,7 @@ def merge_datasheet_snapshot(
     """把单个型号的手册条目合并进 `datasheet-snapshot.json`（纯内存操作，调用方原子落盘）。
 
     - 合并前对 `base_snapshot` 与 `entry` 做完整校验；失败抛 `DatasheetError`，调用方原文件不受影响；
-    - 同编号已存在且封装与本次非空封装不一致 → 拒绝；
+    - 同编号已存在且非空型号或封装不一致 → 拒绝；
     - 同名字段换算后数值不同或自定义字段单位不同：默认拒绝并提示 `--overwrite-fields`。
     """
     code = str(lcsc or "").strip().upper()
@@ -1712,6 +1715,11 @@ def merge_datasheet_snapshot(
         return validate_datasheet_snapshot(result)
 
     old_entry = parts[code]
+    old_mpn, new_mpn = old_entry["mpn"], new_entry["mpn"]
+    if old_mpn and new_mpn and old_mpn != new_mpn:
+        raise DatasheetError(
+            f"{code} 在既有快照中的型号 {old_mpn} 与本次型号 {new_mpn} 不一致，拒绝合并，请核对立创编号和 MPN"
+        )
     old_pkg = str(old_entry.get("package") or "").strip()
     new_pkg = str(new_entry.get("package") or "").strip()
     if old_pkg and new_pkg and normalize_package_name(old_pkg) != normalize_package_name(new_pkg):
