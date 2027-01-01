@@ -74,6 +74,8 @@ python -m assertboard gate tmp/power-report.json --fail-on new-fail-or-unverifia
   默认只允许 `["active"]`，可显式写 `allowed_lifecycle: ["active", "nrnd"]` 说明口径；
 - 预算按快照顶层 `currency` 计价。若币种缺失、为空，或所用型号、阶梯价格另标不同币种，
   预算转人工确认，不自动换汇。已证实的缺货或停产仍会报告。币种比较忽略首尾空白和大小写。
+  直接导入的 JSON 如保留商品页字段 `currencyType`，快照顶层、型号和各档的该字段也须与顶层 `currency` 一致。
+  合并时若原快照顶层两项冲突，会拒绝合并，以免刷新时丢掉冲突证据。
 - 价格：`unit_price` 或 `price_tiers`。按采购量取「档位数量 ≤ 采购量」中最大的一档；
   采购量小于最小档位时按最小档位单价计价。未设 `max_total_cost` 时价格缺失不影响判定；
   成本按十进制累加，比较前不按分取整。单价 0.0014 元买 3 颗时报告 0.0042 元，预算 0.004 元判超支，预算 0.0042 元通过。

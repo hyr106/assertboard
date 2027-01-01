@@ -294,7 +294,7 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
         if max_total_cost is None:
             continue
         # 手工快照也可能给型号或价格档位另标币种，不能把异币价格直接相加。
-        if has_currency_conflict(part, currency):
+        if has_currency_conflict(part, currency, snapshot):
             currency_conflicts.append(lcsc)
             continue
         price = unit_price_at(part, need)

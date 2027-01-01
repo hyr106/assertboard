@@ -154,13 +154,19 @@ def part_lookup(snapshot: dict, lcsc: str) -> dict | None:
     return None
 
 
-def has_currency_conflict(part: dict, currency: str) -> bool:
-    """核对已校验快照中型号及价格档位另行声明的币种。"""
+def currency_row_conflicts(row: dict, currency: str) -> bool:
+    """商品页和离线记录的显式币种必须全部与计价币种一致。"""
     return any(
-        "currency" in row and (
-            not isinstance(row["currency"], str) or row["currency"].strip().upper() != currency
-        )
-        for row in (part, *(part.get("price_tiers") or []))
+        key in row and (not isinstance(row[key], str) or row[key].strip().upper() != currency)
+        for key in ("currency", "currencyType")
+    )
+
+
+def has_currency_conflict(part: dict, currency: str, snapshot: dict | None = None) -> bool:
+    """核对快照、型号及价格档位，保留独立的库存和生命周期证据。"""
+    return any(
+        currency_row_conflicts(row, currency)
+        for row in (snapshot or {}, part, *(part.get("price_tiers") or []))
     )
 
 

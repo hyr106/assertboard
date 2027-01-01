@@ -80,7 +80,7 @@ def render_offline_snapshots_facts(case_dir: str) -> tuple[str, bool, bool, bool
                 tier_s = ", ".join(
                     f"{t.get('qty')}:{t.get('unit_price')}" for t in tiers if isinstance(t, dict)
                 ) or "（无阶梯表，用当前单价）"
-                if has_currency_conflict(part, currency):
+                if has_currency_conflict(part, currency, snap):
                     tier_s += "（币种冲突或无效，不能合计）"
                 lines.append(
                     f"| {lcsc} | {_clean_fact_text(part.get('mpn'), 60) or '(未标注)'} | {part.get('stock')} | "

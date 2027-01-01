@@ -24,7 +24,7 @@ from html.parser import HTMLParser
 from typing import Any
 
 from ._snapshot_json import unique_fields
-from .supply import SnapshotError, load_supply_snapshot, validate_supply_snapshot
+from .supply import SnapshotError, currency_row_conflicts, load_supply_snapshot, validate_supply_snapshot
 
 LCSC_CODE_RE = re.compile(r"^C\d{1,12}$")
 MAX_HTML_BYTES = 16 * 1024 * 1024
@@ -188,11 +188,8 @@ def _price_tiers(rows: Any, currency: str) -> list[dict]:
         if not isinstance(row, dict):
             return []
         # 未标注的档位继承页面币种，显式声明不能在导出时被页面币种覆盖。
-        for key in ("currencyType", "currency"):
-            if key in row:
-                code = row[key]
-                if not isinstance(code, str) or code.strip().upper() != currency:
-                    return []
+        if currency_row_conflicts(row, currency):
+            return []
         qty = _to_nonneg_int(row.get("ladder"))
         if not qty:
             return []
@@ -320,6 +317,8 @@ def build_supply_snapshot(
     if merge_path:
         base = load_supply_snapshot(merge_path)
         currency = _require_currency(base.get("currency"), "原供应快照")
+        if currency_row_conflicts(base, currency):
+            raise SnapshotError("原供应快照 currencyType 与 currency 冲突或无效，拒绝合并")
         parts = dict(base["parts"])
     else:
         currency = _require_currency(parsed_items[0].get("currency"), "商品页")

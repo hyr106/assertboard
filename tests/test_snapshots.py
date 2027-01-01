@@ -433,6 +433,25 @@ class TestLcscSupplyStatus(unittest.TestCase):
                 self.assertEqual(short.verdict, Verdict.FAIL)
                 self.assertEqual([v.designator for v in short.violations], ["R1,R2"])
 
+        for level, code in (("snapshot", "USD"), ("part", "EUR"), ("tier", None),
+                            ("tier", "USD"), ("part", " cny ")):
+            with self.subTest(level=level, currency_type=code):
+                tier = {"qty": 1, "unit_price": 1, "currency": "CNY"}
+                part = {"stock": 2, "lifecycle": "active", "price_tiers": [tier]}
+                data = _supply_snapshot({"C1": part})
+                data["currency"] = "CNY"
+                {"snapshot": data, "part": part, "tier": tier}[level]["currencyType"] = code
+                path = os.path.join(self.dir, "supply-snapshot.json")
+                _write_json(path, data)
+                conflict = code != " cny "
+                self.assertEqual(evaluate(_a("lcsc_supply_status", {}), ctx).verdict, Verdict.PASS)
+                result = evaluate(_a("lcsc_supply_status", {"max_total_cost": 3}), ctx)
+                self.assertEqual(result.verdict, Verdict.UNVERIFIABLE if conflict else Verdict.PASS, _txt(result))
+                self.assertEqual("币种冲突或无效" in render_offline_snapshots_facts(self.dir)[0], conflict)
+                if level == "snapshot":
+                    with self.assertRaises(sup.SnapshotError):
+                        sf.build_supply_snapshot([], merge_path=path)
+
     def test_fail_on_missing_lcsc_and_exempt_ignored_designators(self):
         self._snapshot({"C1": {"stock": 10, "lifecycle": "active", "unit_price": 1}})
         ctx = _ctx([_comp("R1", "C1"), _comp("TP1", "")], self.dir)
