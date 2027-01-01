@@ -1668,6 +1668,26 @@ class TestSupplySnapshotProducer(unittest.TestCase):
             with mock.patch.object(sf.json, "loads", side_effect=RecursionError):
                 with self.assertRaisesRegex(sup.SnapshotError, "__NEXT_DATA__"):
                     sf.parse_lcsc_product_html(page)
+            empty = self._write_html("empty-stock.html", self._html({"stockNumber": 0}))
+            changed = self._write_html("other.html", self._html({"productModel": "OTHER"}))
+            missing = self._write_html("missing.html", self._html({"productModel": None}))
+            for paths in ([empty, p1], [p1, empty], [changed], [missing]):
+                with self.subTest(paths=paths), contextlib.redirect_stderr(io.StringIO()) as err:
+                    Path(out).write_bytes(original)
+                    args = [arg for path in paths for arg in ("--html", path)]
+                    self.assertEqual(cli_main(["supply", *args, "--merge", "--json", out]), 2)
+                    self.assertIn("C25804", err.getvalue())
+                    self.assertEqual(Path(out).read_bytes(), original)
+            # 同批完全一致的记录可去重，同一型号可在后续批次刷新库存。
+            base = json.loads(original)
+            base["parts"][" c25804 "] = base["parts"].pop("C25804")
+            _write_json(out, base)
+            with contextlib.redirect_stderr(io.StringIO()):
+                rc = cli_main(["supply", "--html", empty, "--html", empty, "--merge", "--json", out])
+            self.assertEqual(rc, 0)
+            refreshed = sup.load_supply_snapshot(out)["parts"]
+            self.assertEqual(list(refreshed), ["C25804"])
+            self.assertEqual(refreshed["C25804"]["stock"], 0)
             u_open.assert_not_called()
 
         # 正常合并同币种两份不同型号，并保留原有型号

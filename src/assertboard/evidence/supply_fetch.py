@@ -302,8 +302,8 @@ def build_supply_snapshot(
 ) -> dict:
     """把若干 `parse_lcsc_product_html` 结果合并为一份经过严格校验的快照。
 
-    若提供 `merge_path`（已存在的快照文件），在其基础上按立创编号覆盖/新增，
-    其余型号保留；合并后货币必须一致。
+    同一批次仅合并内容一致的重复条目。提供 `merge_path` 时允许按编号刷新同型号数据，
+    其余型号保留，合并后货币必须一致。
     """
     if not parsed_items and not merge_path:
         raise SnapshotError("没有任何已解析的商品条目，拒绝生成空快照")
@@ -316,13 +316,31 @@ def build_supply_snapshot(
         currency = _require_currency(parsed_items[0].get("currency"), "商品页")
         parts = {}
 
+    existing = {key.strip().upper(): key for key in parts}
+    updates: dict[str, dict] = {}
     for it in parsed_items:
         c = _require_currency(it.get("currency"), str(it.get("lcsc") or "商品页"))
         if c != currency:
             raise SnapshotError(
                 f"{it.get('lcsc')} 币种 {c} 与快照币种 {currency} 不一致，不能混入同一快照"
             )
-        parts[it["lcsc"]] = dict(it["part"])
+        code = normalize_lcsc_code(it.get("lcsc"))
+        incoming = it.get("part")
+        validate_supply_snapshot({"parts": {code: incoming}})
+        if code in updates and updates[code] != incoming:
+            raise SnapshotError(f"{code} 同批商品页数据冲突，请核对库存、型号与价格后只保留一份")
+        updates[code] = dict(incoming)
+
+    for code, incoming in updates.items():
+        if code in existing:
+            previous = parts.pop(existing[code])
+            old_mpn = (previous.get("mpn") or "").strip()
+            new_mpn = (incoming.get("mpn") or "").strip()
+            if old_mpn and old_mpn != new_mpn:
+                raise SnapshotError(
+                    f"{code} 原快照型号 {old_mpn}，商品页型号 {new_mpn or '缺失'}，无法确认同一器件，拒绝合并"
+                )
+        parts[code] = incoming
 
     ts = captured_at or datetime.now().astimezone().isoformat(timespec="seconds")
     sources = sorted({str(it.get("source_url") or "") for it in parsed_items if it.get("source_url")})
