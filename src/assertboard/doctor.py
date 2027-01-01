@@ -273,10 +273,15 @@ def run_doctor(
     if root_type_invalid:
         cases_root = ""
     elif isinstance(cases_root, os.PathLike):
-        cases_root = os.fspath(cases_root)
-        if not isinstance(cases_root, str):
+        try:
+            cases_root = os.fspath(cases_root)
+        except (TypeError, ValueError):
             root_type_invalid = True
             cases_root = ""
+        else:
+            if not isinstance(cases_root, str):
+                root_type_invalid = True
+                cases_root = ""
     if cases_root is None:
         default_cases = Path(__file__).resolve().parents[2] / "cases"
         if default_cases.is_dir():
@@ -286,9 +291,14 @@ def run_doctor(
     if root_type_invalid:
         root_ok = False
         root_error = "指定的案例根目录必须是路径字符串"
-    elif explicit_root and (not cases_root.strip() or not Path(cases_root).is_dir()):
-        root_ok = False
-        root_error = f"指定的案例根目录不存在或不是目录: {_safe_text(cases_root or '(空路径)')}"
+    elif explicit_root:
+        try:
+            root_exists = bool(cases_root.strip()) and Path(cases_root).is_dir()
+        except (TypeError, ValueError, OSError):
+            root_exists = False
+        if not root_exists:
+            root_ok = False
+            root_error = f"指定的案例根目录不存在或不是目录: {_safe_text(cases_root or '(空路径)')}"
     cases = _probe_cases(cases_root)
     bad_cases = [c["case"] for c in cases if not c["valid_json"]]
 

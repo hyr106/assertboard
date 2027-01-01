@@ -2820,6 +2820,24 @@ class EvidenceHardeningTest(unittest.TestCase):
         self.assertTrue(sch.by_designator("U3").mirror)
         self.assertFalse(sch.by_designator("U4").mirror)
 
+    def test_run_doctor_handles_broken_pathlike_and_nul_root(self):
+        from assertboard.doctor import run_doctor
+
+        class _BadReturn:
+            def __fspath__(self):
+                return 123
+
+        class _Raising:
+            def __fspath__(self):
+                raise TypeError("broken")
+
+        for bad in (_BadReturn(), _Raising(), "bad\x00path"):
+            with self.subTest(bad=repr(bad)):
+                report = run_doctor(check_eda=False, cases_root=bad)  # type: ignore[arg-type]
+                self.assertFalse(report["ok"])
+                self.assertFalse(report["cases"]["root_ok"])
+                self.assertEqual(report["cases"]["items"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
