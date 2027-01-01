@@ -891,22 +891,32 @@ def _primitive_to_primitive_distance_mil(p1: tuple, p2: tuple) -> float:
     ] + [
         _point_to_primitive_distance(qx, qy, p1) for qx, qy in _primitive_endpoints(p2)
     ]
-    d_center = math.hypot(cx2 - cx1, cy2 - cy1)
+    dx = cx2 - cx1
+    dy = cy2 - cy1
+    if not (math.isfinite(dx) and math.isfinite(dy)):
+        raise ValueError("基元间距离非有限")
+    d_center = math.hypot(dx, dy)
+    if not math.isfinite(d_center):
+        raise ValueError("基元间距离非有限")
     if d_center > 1e-12:
-        ux, uy = (cx2 - cx1) / d_center, (cy2 - cy1) / d_center
+        ux, uy = dx / d_center, dy / d_center
         for s1 in (1.0, -1.0):
             for s2 in (1.0, -1.0):
                 q1x, q1y = cx1 + s1 * r1 * ux, cy1 + s1 * r1 * uy
                 q2x, q2y = cx2 + s2 * r2 * ux, cy2 + s2 * r2 * uy
+                if not all(math.isfinite(v) for v in (q1x, q1y, q2x, q2y)):
+                    raise ValueError("基元间距离非有限")
                 ok1 = p1[0] == "C" or _angle_on_arc(math.atan2(q1y - cy1, q1x - cx1), p1[4], p1[5])
                 ok2 = p2[0] == "C" or _angle_on_arc(math.atan2(q2y - cy2, q2x - cx2), p2[4], p2[5])
                 if ok1 and ok2:
-                    cands.append(math.hypot(q1x - q2x, q1y - q2y))
+                    ddx, ddy = q1x - q2x, q1y - q2y
+                    if not (math.isfinite(ddx) and math.isfinite(ddy)):
+                        raise ValueError("基元间距离非有限")
+                    cands.append(math.hypot(ddx, ddy))
     # 同心圆/弧角度区间若相交必有一方端点落在另一方区间内，已由端点到基元距离覆盖
-    best = min(cands) if cands else math.inf
-    if not math.isfinite(best):
+    if not cands or not all(math.isfinite(d) for d in cands):
         raise ValueError("基元间距离非有限")
-    return best
+    return min(cands)
 
 
 def pour_paths_pair_distance_mil(paths1: list, paths2: list) -> float:

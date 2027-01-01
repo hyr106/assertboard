@@ -1032,6 +1032,29 @@ class EvidenceHardeningTest(unittest.TestCase):
         self.assertEqual(r_mh.verdict, Verdict.UNVERIFIABLE)
         self.assertIn("板框坐标", r_mh.note)
 
+    def test_primitive_to_primitive_distance_rejects_huge_center_diff_and_nan_candidate(self):
+        import math
+
+        from assertboard.evidence import reference_plane as rp
+
+        c1 = ("C", -1e308, 0.0, 10.0)
+        c2 = ("C", 1e308, 0.0, 10.0)
+        with self.assertRaises(ValueError):
+            rp._primitive_to_primitive_distance_mil(c1, c2)
+
+        # Even if a valid finite candidate exists, a NaN distance candidate must raise instead of being swallowed by min()
+        a1 = ("A", 0.0, 0.0, 10.0, 0.0, math.pi)
+        a2 = ("A", 100.0, 0.0, 10.0, 0.0, math.pi)
+        from unittest import mock
+
+        with mock.patch.object(
+            rp,
+            "_point_to_primitive_distance",
+            side_effect=[50.0, math.nan, 50.0, 50.0],
+        ):
+            with self.assertRaises(ValueError):
+                rp._primitive_to_primitive_distance_mil(a1, a2)
+
 
 if __name__ == "__main__":
     unittest.main()
