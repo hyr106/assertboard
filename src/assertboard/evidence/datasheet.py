@@ -1007,6 +1007,15 @@ def _compact_key(key: str) -> str:
     return re.sub(r"[^a-z0-9\u4e00-\u9fff]", "", text)
 
 
+def known_field_key(key: str) -> str:
+    """Identify a canonical quantity or exact alias without guessing custom fields."""
+    key = key.strip().lower()
+    if key in _FIELD_ALIASES:
+        return key
+    hit = _ALIAS_INDEX.get(_compact_key(key))
+    return hit[0] if hit else ""
+
+
 def _default_unit(canon: str) -> str:
     return _FIELD_ALIASES[canon][1] if canon in _FIELD_ALIASES else ""
 

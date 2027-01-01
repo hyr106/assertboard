@@ -950,6 +950,33 @@ class TestThermalMargin(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_wrong_thermal_quantity_cannot_clear_the_gate(self):
+        ctx = _ctx([_comp("U1", "C1")], self.dir)
+        fields = {"r_theta_ja": 90, "tj_max": 125, "r_theta_jc": {"value": 3, "unit": "K/W"},
+                  "RθJC": 3, "ta_max": {"value": 150, "unit": "°C"}, "pd_max": 2, "shared": 80}
+        _write_json(os.path.join(self.dir, "datasheet-snapshot.json"), _datasheet_snapshot({"C1": {"fields": fields}}))
+        base = {"designator": "U1", "ambient_c": 25, "power_w": 1}
+        self.assertEqual(evaluate(_a("thermal_margin", base), ctx).verdict, Verdict.FAIL)
+        for mapping in ({"r_theta_key": "r_theta_jc"}, {"r_theta_key": "RθJC"},
+                        {"tj_max_key": "ta_max"}, {"r_theta_key": "pd_max"},
+                        {"r_theta_key": "shared", "tj_max_key": " SHARED "}):
+            with self.subTest(mapping=mapping):
+                params = {**base, **mapping}
+                r = evaluate(_a("thermal_margin", params), ctx)
+                self.assertEqual(r.verdict, Verdict.ERROR, _txt(r))
+                self.assertIn(next(iter(mapping)), _txt(r))
+                self.assertTrue(check_param_types("thermal_margin", params))
+
+    def test_custom_thermal_keys_and_inline_overrides_remain_valid(self):
+        ctx = _ctx([_comp("U1", "C1")], self.dir)
+        fields = {"board_ja": {"value": 60, "unit": "K/W"}, "junction_limit": 125}
+        _write_json(os.path.join(self.dir, "datasheet-snapshot.json"), _datasheet_snapshot({"C1": {"fields": fields}}))
+        params = {"designator": "U1", "ambient_c": 25, "power_w": 1,
+                  "r_theta_key": "board_ja", "tj_max_key": "junction_limit"}
+        self.assertEqual(evaluate(_a("thermal_margin", params), ctx).verdict, Verdict.PASS)
+        params.update(r_theta_ja=90, r_theta_key="r_theta_jc")
+        self.assertEqual(evaluate(_a("thermal_margin", params), ctx).verdict, Verdict.FAIL)
+
     def test_pass_and_fail_inline(self):
         ctx = _ctx([_comp("U1", "C1")], self.dir)
         # Tj = 40 + 0.5 × 62.5 = 71.25 ≤ 150 × 0.8 = 120 → PASS
