@@ -280,6 +280,8 @@ def arc_points(
     """
     if not _finite(x1, y1, x2, y2, angle_deg):
         return []
+    if abs(angle_deg) > 720.0:
+        return []
     phi = math.radians(angle_deg)
     if abs(phi) <= 1e-12:
         return [(x1, y1), (x2, y2)]

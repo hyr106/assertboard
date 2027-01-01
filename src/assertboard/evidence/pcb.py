@@ -129,7 +129,14 @@ class PcbPad:
     def radius_mil(self) -> float:
         """外接圆半径，用于"点是否落在焊盘上"的宽松判定。"""
         try:
-            return math.hypot(self.width_mil / 2.0, self.height_mil / 2.0)
+            if (
+                not (math.isfinite(self.width_mil) and math.isfinite(self.height_mil))
+                or self.width_mil < 0
+                or self.height_mil < 0
+            ):
+                return math.nan
+            res = math.hypot(self.width_mil / 2.0, self.height_mil / 2.0)
+            return res if math.isfinite(res) else math.nan
         except (TypeError, ValueError, OverflowError):
             return math.nan
 
@@ -152,7 +159,12 @@ class PcbTrack:
     @property
     def length_mil(self) -> float:
         try:
-            return math.hypot(self.x2 - self.x1, self.y2 - self.y1)
+            if not self.source_geometry_known or not all(
+                math.isfinite(v) for v in (self.x1, self.y1, self.x2, self.y2)
+            ):
+                return math.nan
+            res = math.hypot(self.x2 - self.x1, self.y2 - self.y1)
+            return res if math.isfinite(res) else math.nan
         except (TypeError, ValueError, OverflowError):
             return math.nan
 

@@ -254,6 +254,20 @@ class TestPcbReadErrors(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "PCB 文件不可读或不是合法 UTF-8"):
                 load_pcb(p)
 
+    def test_pad_radius_track_length_and_arc_points_overflow_guards(self):
+        import math
+        from assertboard.evidence.geometry import arc_points, arc_rect_distance
+        from assertboard.evidence.pcb import PcbPad, PcbTrack
+
+        self.assertTrue(math.isnan(PcbPad("R1", "1", "GND", 0.0, 0.0, -10.0, 10.0, 1).radius_mil))
+        self.assertTrue(math.isnan(PcbPad("R1", "1", "GND", 0.0, 0.0, math.inf, 10.0, 1).radius_mil))
+        self.assertTrue(math.isnan(PcbTrack("GND", 1, 6.0, -1e308, 0.0, 1e308, 0.0).length_mil))
+        self.assertTrue(
+            math.isnan(PcbTrack("GND", 1, 6.0, 0.0, 0.0, 10.0, 0.0, source_geometry_known=False).length_mil)
+        )
+        self.assertEqual(arc_points(0.0, 0.0, 10.0, 0.0, 1e20), [])
+        self.assertTrue(math.isnan(arc_rect_distance(0.0, 0.0, 10.0, 0.0, 1e20, "DOT", 5.0, 5.0, 2.0, 2.0)))
+
 
 if __name__ == "__main__":
     unittest.main()
