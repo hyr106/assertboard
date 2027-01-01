@@ -1735,6 +1735,7 @@ def merge_datasheet_snapshot(
             f"{code} 在既有快照中的封装为 {old_pkg}，与本次抽取封装 {new_pkg} 不一致，拒绝混入同一料号"
         )
     old_fields = old_entry["fields"]
+    retained = set(old_fields)
     for k, fv in new_entry["fields"].items():
         if k not in old_fields:
             old_fields[k] = fv
@@ -1759,10 +1760,22 @@ def merge_datasheet_snapshot(
                 f"确认更新请显式加 --overwrite-fields"
             )
         old_fields[k] = fv
+        retained.remove(k)
 
+    # 每个料号只有一组 PDF 出处。未改值的字段还保留原文行，不能改挂到另一版手册。
+    if not retained:
+        for key in ("pdf", "pdf_sha256"):
+            old_entry[key] = new_entry[key]
+    elif len(retained) < len(old_fields):
+        old_hash = old_entry["pdf_sha256"].strip().lower()
+        new_hash = new_entry["pdf_sha256"].strip().lower()
+        if old_hash != new_hash or (not old_hash and old_entry["pdf"] != new_entry["pdf"]):
+            raise DatasheetError(
+                f"{code} 合并后将混用不同或无法核实的 PDF 来源，旧字段仍有 {', '.join(sorted(retained))}。"
+                "请用同一份手册补录，或将新版另存为独立快照后复核"
+            )
     if new_pkg:
         old_entry["package"] = new_pkg
-    for key in ("mpn", "pdf", "pdf_sha256"):
-        if new_entry.get(key):
-            old_entry[key] = new_entry[key]
+    if new_mpn:
+        old_entry["mpn"] = new_mpn
     return validate_datasheet_snapshot(result)

@@ -2222,6 +2222,32 @@ class TestDatasheetUnitAndPackageSafety(unittest.TestCase):
         self.assertAlmostEqual(snap["parts"]["C100"]["fields"]["pd_max"]["value"], 0.5, places=9)
         # 即使字段相同或允许覆盖数值，也不能将另一型号的额定值混入已有条目。
         original = Path(snap_path).read_bytes()
+        # 同一型号的新版 PDF 不能成为旧字段的出处，即使显式允许覆盖冲突值。
+        supplement = self._pdf_file(["Rated Current 2 A"], "supplement.pdf")
+        for pdf, flags in ((supplement, []), (p2, ["--overwrite-fields"])):
+            with self.subTest(revision=pdf), contextlib.redirect_stderr(io.StringIO()) as err:
+                Path(snap_path).write_bytes(original)
+                rc_mix = cli_main(["datasheet", pdf, "--lcsc", "C100", "--snapshot", snap_path,
+                                   "--merge", "--mpn", "MOS-30", *flags])
+                self.assertEqual(rc_mix, 2)
+                self.assertIn("PDF 来源", err.getvalue())
+                self.assertEqual(Path(snap_path).read_bytes(), original)
+        Path(snap_path).write_bytes(original)
+        entry = snap["parts"]["C100"]
+        extra = {"pdf": "copy.pdf", "pdf_sha256": entry["pdf_sha256"].upper(),
+                 "fields": {"rated_current": {"value": 2, "unit": "A"}}}
+        extended = ds.merge_datasheet_snapshot(snap, "C100", extra)
+        self.assertEqual(ds.lookup_field(extended, "C100", "rated_current")["value"], 2)
+        self.assertEqual(extended["parts"]["C100"]["pdf"], entry["pdf"])
+        with self.assertRaisesRegex(ds.DatasheetError, "PDF 来源"):
+            ds.merge_datasheet_snapshot(snap, "C100", dict(extra, pdf_sha256=""))
+        revision = {"pdf": "new.pdf", "pdf_sha256": "b" * 64, "fields": entry["fields"]}
+        same = ds.merge_datasheet_snapshot(snap, "C100", revision)
+        self.assertEqual(same["parts"]["C100"], entry)
+        revision["fields"] = {key: dict(field, value=field["value"] * 2)
+                              for key, field in entry["fields"].items()}
+        replaced = ds.merge_datasheet_snapshot(snap, "C100", revision, overwrite_fields=True)
+        self.assertEqual(replaced["parts"]["C100"]["pdf_sha256"], "b" * 64)
         for pdf, flags in ((p1, []), (p2, ["--overwrite-fields"])):
             with self.subTest(pdf=pdf), contextlib.redirect_stderr(io.StringIO()) as err:
                 rc_mix = cli_main(["datasheet", pdf, "--lcsc", "c100", "--snapshot", snap_path,
