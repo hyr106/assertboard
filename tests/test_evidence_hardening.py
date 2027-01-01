@@ -2621,6 +2621,44 @@ class EvidenceHardeningTest(unittest.TestCase):
                 )
                 self.assertEqual(res.verdict, Verdict.ERROR)
 
+    def test_production_component_count_netlist_files_bom_reject_bad_str_and_list_params(self):
+        from assertboard.assertion import Assertion, Verdict
+        from assertboard.evaluators import Context, evaluate
+        from assertboard.evidence.runtime import RuntimeEvidence
+
+        ev = RuntimeEvidence(
+            available=True,
+            source="archived",
+            cli_version="test",
+            production={
+                "sch": {"summary": {"components": 10}},
+                "pcb": {"summary": {"components": 10}},
+                "diff": {"onlyInSchematic": [], "onlyInPcb": [], "pinDiffs": [], "pinDiffCount": 0},
+                "files": {"gerber": {"size": 100}, "pcbBom": {"quantitySum": 10}},
+            },
+        )
+        ctx = Context(case_dir=".", netlist_path="", export_dir=".", runtime_evidence=ev)
+
+        cases = (
+            ("runtime_component_count", {"side": "other", "count": 10}),
+            ("runtime_component_count", {"side": "pcb", "count": -1}),
+            ("runtime_component_count", {"side": "pcb", "count": 10, "tolerance": -1}),
+            ("netlist_source_consistency", {"allow_pcb_only": "U6"}),
+            ("netlist_source_consistency", {"allow_schematic_only": [123]}),
+            ("manufacture_files_nonempty", {"required": "gerber"}),
+            ("manufacture_files_nonempty", {"required": [""]}),
+            ("manufacture_files_nonempty", {"required": [123]}),
+            ("bom_quantity_matches_components", {"bom": "otherBom"}),
+            ("bom_quantity_matches_components", {"side": "other"}),
+        )
+        for kind, params in cases:
+            with self.subTest(kind=kind, params=params):
+                res = evaluate(
+                    Assertion.from_dict({"id": "PR-BAD", "kind": kind, "params": params}),
+                    ctx,
+                )
+                self.assertEqual(res.verdict, Verdict.ERROR)
+
 
 if __name__ == "__main__":
     unittest.main()

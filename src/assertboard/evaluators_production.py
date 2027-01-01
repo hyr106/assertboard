@@ -388,20 +388,23 @@ def eval_runtime_component_count(a: Assertion, ctx: Context) -> Result:
       count      期望数量
       tolerance  容差，默认 0
     """
+    side = a.params.get("side", "schematic")
+    if not isinstance(side, str) or side not in ("schematic", "pcb"):
+        return _error(a, "params.side 必须为 'schematic' 或 'pcb'")
+    want = _to_int(a.params.get("count"))
+    tol = _to_int(a.params.get("tolerance", 0))
+    if want is None or want < 0 or tol is None or tol < 0:
+        return _error(a, "params.count / tolerance 必须为非负整数")
+
     ev, prod, res = _production(a, ctx)
     if prod is None:
         return res
 
-    side = str(a.params.get("side", "schematic"))
     summary = _summary(prod, side)
     if not summary:
         return _unverifiable(a, f"生产数据里没有 {side} 侧网表摘要，无法判定")
 
     actual = summary.get("components")
-    want = _to_int(a.params.get("count"))
-    tol = _to_int(a.params.get("tolerance", 0))
-    if want is None or tol is None:
-        return _error(a, "params.count / tolerance 必须为整数")
 
     where = "原理图网表" if side == "schematic" else "PCB 网表"
     ev_text = (
@@ -451,6 +454,18 @@ def eval_netlist_source_consistency(a: Assertion, ctx: Context) -> Result:
     max_pin = _to_int(a.params.get("max_pin_diffs", 0))
     if max_pin is None or max_pin < 0:
         return _error(a, "params.max_pin_diffs 必须为非负整数")
+    raw_allow_pcb = a.params.get("allow_pcb_only")
+    raw_allow_sch = a.params.get("allow_schematic_only")
+    if raw_allow_pcb is not None and (
+        not isinstance(raw_allow_pcb, list) or any(not isinstance(x, str) for x in raw_allow_pcb)
+    ):
+        return _error(a, "params.allow_pcb_only 必须为字符串列表")
+    if raw_allow_sch is not None and (
+        not isinstance(raw_allow_sch, list) or any(not isinstance(x, str) for x in raw_allow_sch)
+    ):
+        return _error(a, "params.allow_schematic_only 必须为字符串列表")
+    allow_pcb = set(raw_allow_pcb or [])
+    allow_sch = set(raw_allow_sch or [])
 
     ev, prod, res = _production(a, ctx)
     if prod is None:
@@ -472,8 +487,6 @@ def eval_netlist_source_consistency(a: Assertion, ctx: Context) -> Result:
     ):
         return _unverifiable(a, "生产数据里的网表差异字段缺失或格式异常，无法判定")
 
-    allow_pcb = {str(x) for x in (a.params.get("allow_pcb_only") or [])}
-    allow_sch = {str(x) for x in (a.params.get("allow_schematic_only") or [])}
     if "pinDiffCount" not in diff or diff.get("pinDiffCount") is None:
         return _unverifiable(a, "生产数据里的网表差异缺少 pinDiffCount 字段，无法判定")
     pin_diff_count = _to_int(diff.get("pinDiffCount"))
@@ -843,6 +856,14 @@ def eval_manufacture_files_nonempty(a: Assertion, ctx: Context) -> Result:
                  gerber / pnp / pcbBom / schBom / schNetlist / pcbNetlist / pcbInfo
       min_bytes  最小字节数，默认 1
     """
+    raw_req = a.params.get("required")
+    if (
+        not isinstance(raw_req, list)
+        or not raw_req
+        or any(not isinstance(x, str) or not x.strip() for x in raw_req)
+    ):
+        return _error(a, "params.required 必须为非空字符串列表")
+    required = [x.strip() for x in raw_req]
     min_bytes = _to_int(a.params.get("min_bytes", 1))
     if min_bytes is None or min_bytes < 0:
         return _error(a, "params.min_bytes 必须为非负整数")
@@ -850,10 +871,6 @@ def eval_manufacture_files_nonempty(a: Assertion, ctx: Context) -> Result:
     ev, prod, res = _production(a, ctx)
     if prod is None:
         return res
-
-    required = [str(x) for x in (a.params.get("required") or [])]
-    if not required:
-        return _error(a, "params.required 为空")
 
     raw_files = prod.get("files")
     if raw_files is None:
@@ -924,6 +941,12 @@ def eval_bom_quantity_matches_components(a: Assertion, ctx: Context) -> Result:
       side       "pcb"（默认）或 "schematic"
       tolerance  容差，默认 0
     """
+    bom_key = a.params.get("bom", "pcbBom")
+    if not isinstance(bom_key, str) or bom_key not in ("pcbBom", "schBom"):
+        return _error(a, "params.bom 必须为 'pcbBom' 或 'schBom'")
+    side = a.params.get("side", "pcb")
+    if not isinstance(side, str) or side not in ("pcb", "schematic"):
+        return _error(a, "params.side 必须为 'pcb' 或 'schematic'")
     tol = _to_int(a.params.get("tolerance", 0))
     if tol is None or tol < 0:
         return _error(a, "params.tolerance 必须为非负整数")
@@ -931,9 +954,6 @@ def eval_bom_quantity_matches_components(a: Assertion, ctx: Context) -> Result:
     ev, prod, res = _production(a, ctx)
     if prod is None:
         return res
-
-    bom_key = str(a.params.get("bom", "pcbBom"))
-    side = str(a.params.get("side", "pcb"))
 
     info = _files(prod).get(bom_key)
     if not isinstance(info, dict):
