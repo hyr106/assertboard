@@ -1566,6 +1566,71 @@ class EvidenceHardeningTest(unittest.TestCase):
                 r_ts = _eval_board(board_ts, ts_assertion)
                 self.assertEqual(r_ts.verdict, Verdict.UNVERIFIABLE)
 
+    def test_keepout_zone_clear_rejects_invalid_or_bool_layer(self):
+        from assertboard.assertion import Assertion, Verdict
+        from assertboard.evaluators import Context, evaluate
+        from assertboard.evidence.pcb import (
+            PcbArc,
+            PcbBoard,
+            PcbComponent,
+            PcbKeepout,
+            PcbPour,
+            PcbTrack,
+        )
+
+        def _eval_board(board, assertion_dict):
+            ctx = Context(case_dir=".", netlist_path="", export_dir=".", pcb_path="mem.epcb2")
+            ctx._pcb = board
+            ctx._pcb_loaded = True
+            return evaluate(Assertion.from_dict(assertion_dict), ctx)
+
+        zone_assertion = {
+            "id": "KO-L",
+            "kind": "pcb_keepout_zone_clear",
+            "params": {
+                "zones": [
+                    {
+                        "name": "Z1",
+                        "x_min_mm": 0.0,
+                        "y_min_mm": 0.0,
+                        "x_max_mm": 10.0,
+                        "y_max_mm": 10.0,
+                        "layer_ids": [1],
+                    }
+                ]
+            },
+        }
+        # 1) Invalid keepout zone layer_id (bool / negative)
+        for bad_lid in (True, -1):
+            b_ko = PcbBoard(
+                path="mem.epcb2",
+                copper_layer_ids={1, 2},
+                keepouts=[
+                    PcbKeepout(
+                        record_id="KO1",
+                        name="K1",
+                        layer_id=bad_lid,  # type: ignore[arg-type]
+                        prohibit_types={"TRACK"},
+                        polygons=[[(0.0, 0.0), (100.0, 0.0), (100.0, 100.0), (0.0, 100.0)]],
+                    )
+                ],
+            )
+            with self.subTest(kind="keepout", lid=repr(bad_lid)):
+                r = _eval_board(b_ko, {"id": "KO-Z", "kind": "pcb_keepout_zone_clear", "params": {}})
+                self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
+        # 2) Invalid component, track, arc, and pour layer_id inside explicit zone
+        for label, kwargs in (
+            ("bool_comp", {"components": {"U1": PcbComponent(designator="U1", x_mil=500.0, y_mil=500.0, angle=0.0, layer_id=True)}}),
+            ("zero_track", {"tracks": [PcbTrack(net="SIG", layer_id=0, width_mil=6.0, x1=0.0, y1=500.0, x2=100.0, y2=500.0)]}),
+            ("bool_arc", {"arcs": [PcbArc(net="SIG", layer_id=True, width_mil=6.0, x1=0.0, y1=500.0, x2=100.0, y2=500.0, angle_deg=90.0)]}),
+            ("float_pour", {"pours": [PcbPour(net="GND", layer_id=1.0, record_id="P1", polygons=[[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0)]])]}),
+        ):
+            b = PcbBoard(path="mem.epcb2", copper_layer_ids={1, 2}, **kwargs)  # type: ignore[arg-type]
+            with self.subTest(kind="zone_item", label=label):
+                r = _eval_board(b, zone_assertion)
+                self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
 
 if __name__ == "__main__":
     unittest.main()

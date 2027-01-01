@@ -5435,6 +5435,7 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
     # 汇总待检查禁布区：(label, layer_ids_set, prohibit_set, polygons, has_arc)
     active_layers = set(board.copper_layer_ids) or {1, 2}
     zones_to_check: list[tuple[str, set[int], set[str], list[list[tuple[float, float]]], bool]] = []
+    uncertain: list[str] = []
 
     if "zones" in a.params:
         for idx, z in enumerate(a.params["zones"], 1):
@@ -5454,16 +5455,20 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
             label = ko.name or ko.record_id or "keepout"
             if zone_names_filter is not None and ko.name not in zone_names_filter and ko.record_id not in zone_names_filter:
                 continue
+            if type(ko.layer_id) is not int or ko.layer_id < 0:
+                uncertain.append(f"禁布区 {label} 层 ID 无效（{ko.layer_id!r}），无法核对禁布区")
+                continue
             z_layers = set(active_layers) if ko.layer_id == 12 else ({ko.layer_id} if ko.layer_id > 0 else set(active_layers))
             z_prohibit = set(override_prohibit) if override_prohibit is not None else (set(ko.prohibit_types) or {"COMPONENT", "VIA", "TRACK", "COPPER"})
             zones_to_check.append((label, z_layers, z_prohibit, ko.polygons, ko.has_arc))
 
     if not zones_to_check:
+        if uncertain:
+            return _unverifiable(a, "；".join(uncertain[:6]))
         return _unverifiable(a, "PCB 中未找到匹配的禁布区（PROHIBIT REGION）且未提供显式 zones")
 
     via_layers = load_via_layers(board)
     violations: list[Violation] = []
-    uncertain: list[str] = []
 
     for label, z_layers, z_prohibit, polys, has_arc in zones_to_check:
         if has_arc:
@@ -5491,6 +5496,9 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
             if "COMPONENT" in z_prohibit:
                 for des, comp in board.components.items():
                     if des in exempt_des:
+                        continue
+                    if type(comp.layer_id) is not int or comp.layer_id <= 0:
+                        uncertain.append(f"器件 {des} 层 ID 无效（{comp.layer_id!r}），无法核对禁布区")
                         continue
                     if comp.layer_id not in z_layers:
                         continue
@@ -5599,8 +5607,11 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
                 for tr in board.tracks:
                     if tr.net in exempt_nets:
                         continue
-                    if not (tr.source_layer_known and tr.source_geometry_known) or not _finite_nums(
-                        tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil
+                    if (
+                        not (tr.source_layer_known and tr.source_geometry_known)
+                        or type(tr.layer_id) is not int
+                        or tr.layer_id <= 0
+                        or not _finite_nums(tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil)
                     ):
                         uncertain.append(f"走线 {tr.record_id or '?'} 缺少有效几何，无法核对禁布区")
                         continue
@@ -5638,9 +5649,13 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
                 for arc in board.arcs:
                     if arc.net in exempt_nets:
                         continue
-                    if not (arc.source_layer_known and arc.source_geometry_known) or not _finite_nums(
-                        arc.x1, arc.y1, arc.x2, arc.y2, arc.width_mil
-                    ) or arc.width_mil < 0:
+                    if (
+                        not (arc.source_layer_known and arc.source_geometry_known)
+                        or type(arc.layer_id) is not int
+                        or arc.layer_id <= 0
+                        or not _finite_nums(arc.x1, arc.y1, arc.x2, arc.y2, arc.width_mil)
+                        or arc.width_mil < 0
+                    ):
                         uncertain.append(f"圆弧走线 {arc.record_id or '?'} 缺少有效几何，无法核对禁布区")
                         continue
                     if arc.layer_id not in z_layers:
@@ -5690,6 +5705,11 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
             if z_prohibit & {"COPPER", "FILL", "PLANE"}:
                 for pour in board.pours:
                     if pour.net in exempt_nets:
+                        continue
+                    if type(pour.layer_id) is not int or pour.layer_id <= 0:
+                        uncertain.append(
+                            f"覆铜 {pour.name or pour.record_id or '?'} 层 ID 无效（{pour.layer_id!r}），无法核对禁布区"
+                        )
                         continue
                     if pour.layer_id not in z_layers:
                         continue
