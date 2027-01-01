@@ -1456,7 +1456,7 @@ def eval_pcb_stub_trace_max_length(a: Assertion, ctx: Context) -> Result:
             continue
         pads = [p for p in board.pads if p.net == net]
         if any(
-            not _finite_nums(p.x_mil, p.y_mil, p.width_mil, p.height_mil, p.hole_mil)
+            not _finite_nums(p.x_mil, p.y_mil, p.width_mil, p.height_mil, p.hole_mil, p.radius_mil)
             or p.width_mil < 0 or p.height_mil < 0 or p.hole_mil < 0
             for p in pads
         ):
@@ -1489,28 +1489,65 @@ def eval_pcb_stub_trace_max_length(a: Assertion, ctx: Context) -> Result:
 
         def _is_terminated(
             x: float, y: float, lid: int, *, pads: list = pads, via_contacts: list = via_contacts
-        ) -> bool:
+        ) -> tuple[bool, bool]:
+            overflow = False
             for p in pads:
-                if (p.layer_id == 12 or p.hole_mil > 0 or p.layer_id == lid) and math.hypot(p.x_mil - x, p.y_mil - y) <= p.radius_mil + snap_mil:
-                    return True
+                if not (p.layer_id == 12 or p.hole_mil > 0 or p.layer_id == lid):
+                    continue
+                dx = p.x_mil - x
+                dy = p.y_mil - y
+                lim = p.radius_mil + snap_mil
+                if not _finite_nums(dx, dy, lim):
+                    overflow = True
+                    continue
+                d = math.hypot(dx, dy)
+                if not _finite_nums(d):
+                    overflow = True
+                    continue
+                if d <= lim:
+                    return True, False
             for v, contacts in via_contacts:
-                if lid in contacts and math.hypot(v.x_mil - x, v.y_mil - y) <= v.diameter_mil / 2.0 + snap_mil:
-                    return True
-            return False
+                if lid not in contacts:
+                    continue
+                dx = v.x_mil - x
+                dy = v.y_mil - y
+                lim = v.diameter_mil / 2.0 + snap_mil
+                if not _finite_nums(dx, dy, lim):
+                    overflow = True
+                    continue
+                d = math.hypot(dx, dy)
+                if not _finite_nums(d):
+                    overflow = True
+                    continue
+                if d <= lim:
+                    return True, False
+            return False, overflow
 
         # 统计每个走线端点的连接度：若一段走线一端悬空（既不接焊盘/过孔，也不连其他走线），即为未端接残桩
         for i, tr in enumerate(trs):
             for ex, ey in ((tr.x1, tr.y1), (tr.x2, tr.y2)):
-                if _is_terminated(ex, ey, tr.layer_id):
+                is_term, term_overflow = _is_terminated(ex, ey, tr.layer_id)
+                if is_term:
                     continue
                 connected_other = False
+                seg_overflow = False
                 for j, o in enumerate(trs):
                     if i == j or o.layer_id != tr.layer_id:
                         continue
-                    if point_to_segment(ex, ey, o.x1, o.y1, o.x2, o.y2) <= max(tr.width_mil, o.width_mil) / 2.0 + snap_mil:
+                    d = point_to_segment(ex, ey, o.x1, o.y1, o.x2, o.y2)
+                    tol = max(tr.width_mil, o.width_mil) / 2.0 + snap_mil
+                    if not _finite_nums(d, tol):
+                        seg_overflow = True
+                        continue
+                    if d <= tol:
                         connected_other = True
                         break
                 if not connected_other:
+                    if term_overflow or seg_overflow:
+                        uncertain_geom.append(
+                            f"网络 {net} 走线 {tr.record_id or '?'} 端点距离溢出，无法确认是否悬空残桩"
+                        )
+                        continue
                     stub_mm = mil_to_mm(tr.length_mil)
                     if not math.isfinite(stub_mm):
                         uncertain_geom.append(f"网络 {net} 走线 {tr.record_id or '?'} 残桩长度无法计算")

@@ -374,6 +374,29 @@ class TestAdvancedPcbAndOrphanKinds111To120(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.FAIL)
         self.assertEqual(len(r.violations), 2)
 
+    def test_stub_trace_max_length_guards_pad_radius_and_endpoint_overflow(self):
+        from unittest.mock import patch
+
+        params = {"nets": ["HS"], "max_stub_mm": 1.0}
+        # 1) 焊盘外接圆半径为 inf/nan 时，必须降级 UNVERIFIABLE 而非误判
+        b_rad = PcbBoard(
+            path="stub_rad.epcb2",
+            pads=[PcbPad("U1", "1", "HS", 0.0, 0.0, 10.0, 10.0, 1)],
+            tracks=[PcbTrack("HS", 1, 6.0, 0.0, 0.0, 200.0, 0.0, record_id="t1")],
+        )
+        with patch.object(PcbPad, "radius_mil", float("inf")):
+            r_rad = evaluate(_a("pcb_stub_trace_max_length", params), _ctx([], b_rad))
+        self.assertEqual(r_rad.verdict, Verdict.UNVERIFIABLE, r_rad.evidence)
+
+        # 2) 走线端点到同网焊盘差值溢出为 inf 时，不得误报为悬空残桩 FAIL
+        b_ov = PcbBoard(
+            path="stub_ov.epcb2",
+            pads=[PcbPad("U1", "1", "HS", 1e308, 0.0, 10.0, 10.0, 1)],
+            tracks=[PcbTrack("HS", 1, 6.0, -1e308, 0.0, -1e308, 200.0, record_id="t_ov")],
+        )
+        r_ov = evaluate(_a("pcb_stub_trace_max_length", params), _ctx([], b_ov))
+        self.assertEqual(r_ov.verdict, Verdict.UNVERIFIABLE, r_ov.evidence)
+
 
 class TestRegistry140Kinds(unittest.TestCase):
     def test_exact_140_kinds_and_all_examples_valid(self):
