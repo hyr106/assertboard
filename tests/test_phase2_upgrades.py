@@ -257,6 +257,20 @@ class TestHtmlReport(unittest.TestCase):
                     self.assertIn("手册记录不可用", card)
                     self.assertIn("vds_max=42.0V", card)
                     self.assertIn("-0.25 A", card)
+            manual.write_text(json.dumps({"parts": {"C103": {
+                "pdf_sha256": "b" * 64, "fields": {
+                    "pd_max": {"value": 500, "unit": "mW", "line": "P < 1 W & <script>"},
+                    "vds_max": {"value": 98765, "unit": "mA"},
+                    "tj_max": 150,
+                    "load_limit": {"value": 11, "unit": "mA"}
+                }}}}), encoding="utf-8")
+            card = _render_snapshot_section(_load_case_snapshots(tmp))
+            for marker in ("pd_max=0.5W", "500.0mW", "vds_max：不可换算", "tj_max=150.0°C",
+                           "load_limit=11.0mA", "P &lt; 1 W &amp; &lt;script&gt;", "b" * 64):
+                with self.subTest(marker=marker):
+                    self.assertIn(marker, card)
+            self.assertNotIn("vds_max=98765", card)
+            self.assertNotIn("<script>", card)
             manual.write_text('{"parts":{"C1":{"fields":{"x":3,"x":98765}}}}', encoding="utf-8")
             card = _render_snapshot_section(_load_case_snapshots(tmp))
             self.assertIn("数据手册额定快照不可用", card)

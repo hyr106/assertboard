@@ -152,6 +152,31 @@ def _load_case_snapshots(case_dir: str | None) -> dict[str, dict[str, Any]]:
     return out
 
 
+def _datasheet_field_html(key: str, field: Any) -> str:
+    """展示求值单位，归档单位及原文留给读者展开复核。"""
+    from .evidence.datasheet import default_unit_for_key, field_value_as
+
+    if not isinstance(field, dict):
+        field = {"value": field}
+    raw_unit = _plain(field.get("unit")).strip()
+    unit = default_unit_for_key(key) or raw_unit
+    value, error = field_value_as(field, unit)
+    label = f"{key}：不可换算" if error else f"{key}={value}{unit}"
+    notes = []
+    if error or raw_unit != unit:
+        notes.append(f"归档值：{field.get('value')}{raw_unit or '（未标单位）'}")
+    if error:
+        notes.append(error)
+    if field.get("line"):
+        notes.append(f"原文：{field['line']}")
+    if not notes:
+        return f"<div>{_esc(label)}</div>"
+    return (
+        f'<details><summary>{_esc(label)}</summary>'
+        f'<div class="sub">{_esc("；".join(notes))}</div></details>'
+    )
+
+
 def _render_snapshot_section(snapshots: dict[str, dict[str, Any]]) -> str:
     """渲染离线快照证据摘要卡片（供应 / 数据手册额定 / SPICE 工作点）。"""
     if not snapshots:
@@ -228,24 +253,21 @@ def _render_snapshot_section(snapshots: dict[str, dict[str, Any]]) -> str:
                 )
                 continue
             fields = info.get("fields") if isinstance(info.get("fields"), dict) else {}
-            kv_items = []
-            for fk, fv in sorted(fields.items()):
-                if isinstance(fv, dict):
-                    val = fv.get("value")
-                    unit = fv.get("unit") or ""
-                    kv_items.append(f"{fk}={val}{unit}")
-                else:
-                    kv_items.append(f"{fk}={fv}")
-            sha = _plain(info.get("pdf_sha256"))[:12]
+            values = "".join(_datasheet_field_html(k, v) for k, v in sorted(fields.items()))
+            sha = _plain(info.get("pdf_sha256"))
+            digest = (
+                f'<details><summary><code>{_esc(sha[:12])}…</code></summary>'
+                f'<code style="overflow-wrap:anywhere">{_esc(sha)}</code></details>'
+                if sha else "—"
+            )
             rows.append(
                 f"<tr><td><code>{_esc(lcsc)}</code></td>"
                 f"<td>{_esc(info.get('mpn') or '—')}</td>"
                 f"<td>{_esc(info.get('package') or '—')}</td>"
-                f"<td>{_esc('；'.join(kv_items) or '—')}</td>"
-                f"<td><code>{_esc(sha or '—')}</code></td></tr>"
+                f"<td>{values or '—'}</td><td>{digest}</td></tr>"
             )
         table = (
-            '<table class="mini-table"><thead><tr><th>立创编号</th><th>MPN</th><th>封装</th><th>已抽取额定/热参数</th><th>PDF SHA</th></tr></thead>'
+            '<table class="mini-table"><thead><tr><th>立创编号</th><th>MPN</th><th>封装</th><th>额定值与热参数（展开复核）</th><th>PDF SHA256</th></tr></thead>'
             f"<tbody>{''.join(rows)}</tbody></table>"
             if rows
             else '<p class="sub">未包含器件明细。</p>'
