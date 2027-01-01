@@ -3345,10 +3345,11 @@ def eval_pcb_copper_edge_clearance(a: Assertion, ctx: Context) -> Result:
                     and via.diameter_mil > 0):
                 uncertain.append(f"过孔 {via.record_id or '?'} 缺少有效坐标或外径")
                 continue
-            edge_dist_mil = min(point_to_segment(via.x_mil, via.y_mil, e[0][0], e[0][1], e[1][0], e[1][1]) for e in edges)
-            if not math.isfinite(edge_dist_mil):
+            edge_dists = [point_to_segment(via.x_mil, via.y_mil, e[0][0], e[0][1], e[1][0], e[1][1]) for e in edges]
+            if not all(math.isfinite(d) for d in edge_dists):
                 uncertain.append(f"过孔 {via.record_id or '?'} 到板框距离无法计算")
                 continue
+            edge_dist_mil = min(edge_dists)
             inside = _point_in_polygon(via.x_mil, via.y_mil, poly)
             clr_mil = (edge_dist_mil - via.diameter_mil / 2.0) if inside else (-edge_dist_mil - via.diameter_mil / 2.0)
             if not math.isfinite(clr_mil):
@@ -3407,10 +3408,14 @@ def eval_pcb_copper_edge_clearance(a: Assertion, ctx: Context) -> Result:
             if not _finite_nums(r_arc, bulge, mid_x, mid_y):
                 uncertain.append(f"弧线 {arc.record_id or '?'} 弓高或中点无法计算")
                 continue
-            edge_dist_mil = min(
+            edge_dists = [
                 segment_to_segment(arc.x1, arc.y1, arc.x2, arc.y2, e[0][0], e[0][1], e[1][0], e[1][1])
                 for e in edges
-            ) - bulge
+            ]
+            if not all(math.isfinite(d) for d in edge_dists):
+                uncertain.append(f"弧线 {arc.record_id or '?'} 到板框距离无法计算")
+                continue
+            edge_dist_mil = min(edge_dists) - bulge
             if not math.isfinite(edge_dist_mil):
                 uncertain.append(f"弧线 {arc.record_id or '?'} 到板框距离无法计算")
                 continue
@@ -3437,13 +3442,14 @@ def eval_pcb_copper_edge_clearance(a: Assertion, ctx: Context) -> Result:
                 ) and track.width_mil > 0):
                 uncertain.append(f"走线 {track.record_id or '?'} 缺少有效铜层或几何")
                 continue
-            edge_dist_mil = min(
+            edge_dists = [
                 segment_to_segment(track.x1, track.y1, track.x2, track.y2, e[0][0], e[0][1], e[1][0], e[1][1])
                 for e in edges
-            )
-            if not math.isfinite(edge_dist_mil):
+            ]
+            if not all(math.isfinite(d) for d in edge_dists):
                 uncertain.append(f"走线 {track.record_id or '?'} 到板框距离无法计算")
                 continue
+            edge_dist_mil = min(edge_dists)
             mid_x, mid_y = track.x1 / 2.0 + track.x2 / 2.0, track.y1 / 2.0 + track.y2 / 2.0
             inside = _point_in_polygon(mid_x, mid_y, poly) and _point_in_polygon(track.x1, track.y1, poly) and _point_in_polygon(track.x2, track.y2, poly)
             clr_mil = (edge_dist_mil - track.width_mil / 2.0) if inside else (-edge_dist_mil - track.width_mil / 2.0)

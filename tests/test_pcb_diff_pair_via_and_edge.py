@@ -270,6 +270,42 @@ class TestCopperEdgeClearance(unittest.TestCase):
         self.assertTrue(has_arc_cmd)
         self.assertEqual(pts_arc, [(10.0, 20.0), (30.0, 40.0), (50.0, 60.0)])
 
+    def test_copper_edge_clearance_guards_nan_on_non_first_edge(self):
+        from unittest.mock import patch
+
+        outline = [(0.0, 0.0), (1000.0, 0.0), (1000.0, 1000.0), (0.0, 1000.0), (0.0, 0.0)]
+        # 1) 过孔：非首边返回 NaN 时不得被 min() 静默吞掉误判 PASS
+        b_via = PcbBoard(
+            path="v_nan.epcb2",
+            outline_points=outline,
+            vias=[PcbVia("SIG", 500.0, 500.0, 12.0, 24.0, record_id="v1")],
+        )
+        with patch("assertboard.evaluators.point_to_segment", side_effect=[400.0, float("nan"), 400.0, 400.0]):
+            r_via = _eval_board(b_via, "pcb_copper_edge_clearance", {"min_clearance_mm": 0.3, "include": ["vias"]})
+        self.assertEqual(r_via.verdict, Verdict.UNVERIFIABLE, r_via.note)
+
+        # 2) 走线：非首边返回 NaN 时不得被 min() 静默吞掉误判 PASS
+        b_tr = PcbBoard(
+            path="t_nan.epcb2",
+            outline_points=outline,
+            tracks=[PcbTrack("SIG", 1, 10.0, 400.0, 500.0, 600.0, 500.0, record_id="t1")],
+        )
+        with patch("assertboard.evaluators.segment_to_segment", side_effect=[400.0, float("nan"), 400.0, 400.0]):
+            r_tr = _eval_board(b_tr, "pcb_copper_edge_clearance", {"min_clearance_mm": 0.3, "include": ["tracks"]})
+        self.assertEqual(r_tr.verdict, Verdict.UNVERIFIABLE, r_tr.note)
+
+        # 3) 弧线：非首边返回 NaN 时不得被 min() 静默吞掉误判 PASS
+        from assertboard.evidence.pcb import PcbArc
+
+        b_arc = PcbBoard(
+            path="a_nan.epcb2",
+            outline_points=outline,
+            arcs=[PcbArc("SIG", 1, 10.0, 400.0, 500.0, 600.0, 500.0, 90.0, "DOT", record_id="a1")],
+        )
+        with patch("assertboard.evaluators.segment_to_segment", side_effect=[400.0, float("nan"), 400.0, 400.0]):
+            r_arc = _eval_board(b_arc, "pcb_copper_edge_clearance", {"min_clearance_mm": 0.3, "include": ["tracks"]})
+        self.assertEqual(r_arc.verdict, Verdict.UNVERIFIABLE, r_arc.note)
+
 
 if __name__ == "__main__":
     unittest.main()
