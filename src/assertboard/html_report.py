@@ -109,7 +109,7 @@ def _layer_label(board: PcbBoard, layer_id: int) -> str:
 
 
 def _load_case_snapshots(case_dir: str | None) -> dict[str, dict[str, Any]]:
-    """只读加载案例快照，手册和工作点沿用引擎校验。"""
+    """只读加载案例快照，沿用引擎的校验与异常记录隔离规则。"""
     out: dict[str, dict[str, Any]] = {}
     if not case_dir or not os.path.isdir(case_dir):
         return out
@@ -129,19 +129,26 @@ def _load_case_snapshots(case_dir: str | None) -> dict[str, dict[str, Any]]:
             out["datasheet"] = load_datasheet_snapshot(datasheet_path, isolate_bad_sources=True)
         except DatasheetError:
             out["invalid_datasheet"] = {}
-    for key, fname in (
-        ("supply", "supply-snapshot.json"),
-    ):
-        path = os.path.join(case_dir, fname)
-        if not os.path.isfile(path):
-            continue
+    supply_path = os.path.join(case_dir, "supply-snapshot.json")
+    if os.path.isfile(supply_path):
+        from .evidence.supply import SnapshotError, load_supply_snapshot
+
+        rejected: dict[str, str] = {}
+        bad_prices: dict[str, str] = {}
         try:
-            with open(path, encoding="utf-8-sig") as f:
-                data = json.load(f)
-        except (OSError, UnicodeDecodeError, ValueError, RecursionError):
-            continue
-        if isinstance(data, dict):
-            out[key] = data
+            out["supply"] = load_supply_snapshot(supply_path, rejected=rejected, bad_prices=bad_prices)
+        except SnapshotError:
+            out["invalid_supply"] = {}
+        else:
+            out["rejected_parts"] = rejected
+            out["bad_prices"] = bad_prices
+            out["tier_details"] = {
+                code: "；".join(
+                    f"{tier['qty']} 件起 {tier['unit_price']}"
+                    for tier in sorted(part["price_tiers"], key=lambda t: t["qty"])
+                )
+                for code, part in out["supply"]["parts"].items() if part.get("price_tiers")
+            }
     return out
 
 
@@ -152,7 +159,15 @@ def _render_snapshot_section(snapshots: dict[str, dict[str, Any]]) -> str:
     blocks: list[str] = []
 
     supply = snapshots.get("supply")
-    if isinstance(supply, dict):
+    if "invalid_supply" in snapshots:
+        blocks.append(
+            '<div class="snapshot-sub"><h3>LCSC 供应快照不可用</h3>'
+            '<p class="sub">请核对 supply-snapshot.json 的文件格式、重复字段和立创编号后重新生成报告。</p></div>'
+        )
+    elif isinstance(supply, dict):
+        from .evidence.supply import has_currency_conflict
+
+        currency = (supply.get("currency") or "").strip().upper()
         parts = supply.get("parts") if isinstance(supply.get("parts"), dict) else {}
         rows = []
         for lcsc, info in sorted(parts.items()):
@@ -162,17 +177,28 @@ def _render_snapshot_section(snapshots: dict[str, dict[str, Any]]) -> str:
             stock_txt = f"{stock:,}" if isinstance(stock, int) and not isinstance(stock, bool) else _plain(stock or "—")
             price = info.get("unit_price")
             price_txt = f"{price}" if price is not None else "—"
+            if lcsc.strip().upper() in snapshots.get("bad_prices", {}):
+                price_txt = "报价格式无效"
+            elif not currency:
+                price_txt = "未声明币种"
+            elif has_currency_conflict(info, currency, supply):
+                price_txt = "币种冲突或无效"
+            elif lcsc in snapshots.get("tier_details", {}):
+                price_txt = snapshots["tier_details"][lcsc]
             rows.append(
                 f"<tr><td><code>{_esc(lcsc)}</code></td>"
                 f"<td>{_esc(info.get('mpn') or '—')}</td>"
                 f"<td>{_esc(info.get('lifecycle') or '—')}</td>"
                 f"<td>{_esc(stock_txt)}</td>"
+                f"<td>{_esc(info.get('moq') or '—')}</td>"
                 f"<td>{_esc(price_txt)}</td></tr>"
             )
+        for lcsc in sorted(snapshots.get("rejected_parts", {})):
+            rows.append(f'<tr><td><code>{_esc(lcsc)}</code></td><td colspan="5">供应记录不可用，请复核该编号。</td></tr>')
         meta_bits = [b for b in (_plain(supply.get("currency")), _plain(supply.get("captured_at"))) if b]
         meta_txt = " · ".join(meta_bits)
         table = (
-            '<table class="mini-table"><thead><tr><th>立创编号</th><th>MPN</th><th>生命周期</th><th>库存</th><th>基础单价</th></tr></thead>'
+            '<table class="mini-table"><thead><tr><th>立创编号</th><th>MPN</th><th>生命周期</th><th>库存</th><th>MOQ</th><th>单价 / 阶梯价</th></tr></thead>'
             f"<tbody>{''.join(rows)}</tbody></table>"
             if rows
             else '<p class="sub">未包含器件明细。</p>'

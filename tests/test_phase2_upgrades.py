@@ -261,6 +261,28 @@ class TestHtmlReport(unittest.TestCase):
             card = _render_snapshot_section(_load_case_snapshots(tmp))
             self.assertIn("数据手册额定快照不可用", card)
             self.assertNotIn("98765", card)
+            supply = Path(tmp, "supply-snapshot.json")
+            good = {"stock": 12000, "lifecycle": "active", "moq": 100,
+                    "price_tiers": [{"qty": 100, "unit_price": 0.012}]}
+            for bad, message in (
+                (dict(good, stock=False, unit_price=98765), "供应记录不可用"),
+                (dict(good, unit_price=98765, price_tiers=[]), "报价格式无效"),
+                (dict(good, unit_price=98765, currency="EUR"), "币种冲突"),
+            ):
+                with self.subTest(message=message):
+                    supply.write_text(json.dumps({"currency": "USD", "parts": {
+                        " c1 ": bad, "C2": good}}), encoding="utf-8")
+                    card = _render_snapshot_section(_load_case_snapshots(tmp))
+                    self.assertIn(message, card)
+                    self.assertNotIn("98765", card)
+                    self.assertIn("12,000", card)
+                    self.assertIn("100 件起 0.012", card)
+                    self.assertIn("MOQ", card)
+                    self.assertIn("-0.25 A", card)
+            supply.write_text('{"parts":{"C1":{"stock":10,"stock":98765}}}', encoding="utf-8")
+            card = _render_snapshot_section(_load_case_snapshots(tmp))
+            self.assertIn("LCSC 供应快照不可用", card)
+            self.assertNotIn("98765", card)
         self.assertIn("C6186", doc)
         self.assertIn("AMS1117-3.3", doc)
         self.assertIn("3v3", doc)
