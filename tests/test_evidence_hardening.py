@@ -632,6 +632,110 @@ class EvidenceHardeningTest(unittest.TestCase):
                 repair._refresh_runtime_evidence(str(case_dir))
             self.assertEqual(seen_dirs, [str(case_dir)])
 
+    def test_track_rule_summary_numeric_order_runtime_digest_and_archive_path_guards(self):
+        import hashlib
+        import json
+        from pathlib import Path
+        from unittest import mock
+
+        from assertboard.evidence import format_check, runtime_digest
+        from assertboard.evidence.pcb import PcbBoard, PcbTrack
+        from assertboard.evidence.track_rules import track_rule_summary
+
+        board = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1, 2, 10},
+            rules={
+                "TRACK:Default": {
+                    "ruleState": "DEFAULT",
+                    "ruleContext": {
+                        "track": {
+                            "isOpen": True,
+                            "content": [{"layerId": 1, "stroMin": 6}],
+                        }
+                    },
+                }
+            },
+            tracks=[
+                PcbTrack(
+                    net="SIG",
+                    layer_id=1,
+                    width_mil=6.0,
+                    x1=0.0,
+                    y1=0.0,
+                    x2=100.0,
+                    y2=0.0,
+                )
+            ],
+        )
+        summary = track_rule_summary(board)
+        self.assertLess(summary.index("铜层 1 "), summary.index("铜层 2 "))
+        self.assertLess(summary.index("铜层 2 "), summary.index("铜层 10 "))
+
+        class _BytesPath:
+            def __fspath__(self):
+                return b"archive.json"
+
+        class _BrokenPath:
+            def __fspath__(self):
+                raise TypeError("broken path")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pcb = root / "board.epcb2"
+            pcb.write_bytes(b"pcb-data")
+            pcb_sha = hashlib.sha256(b"pcb-data").hexdigest()
+            arch = root / "format-validation.json"
+            arch.write_text(
+                json.dumps(
+                    {
+                        "schema": 1,
+                        "pcb_sha256": pcb_sha,
+                        "lenient": True,
+                        "result": {
+                            "ok": True,
+                            "records": 1,
+                            "docs": 1,
+                            "pcb_records": 1,
+                            "error_count": 0,
+                            "warning_count": 0,
+                            "doc_types": [123],
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            self.assertIsNone(format_check.load_validation_archive(_BytesPath(), str(pcb)))  # type: ignore[arg-type]
+            self.assertIsNone(format_check.load_validation_archive(_BrokenPath(), str(pcb)))  # type: ignore[arg-type]
+            self.assertIsNone(format_check.load_validation_archive("   ", str(pcb)))
+            self.assertIsNone(format_check.load_validation_archive(str(root), str(pcb)))
+            self.assertIsNone(format_check.load_validation_archive(str(arch), str(root)))
+            self.assertIsNone(format_check.load_validation_archive(str(arch), str(pcb)))
+
+            # runtime_digest must tolerate non-string / huge-int source and non-string pcb_sha256
+            rt_dir = root / "runtime"
+            rt_dir.mkdir()
+            (rt_dir / "evidence.json").write_text('{"available": true, "source": ["bad"]}', encoding="utf-8")
+            (rt_dir / "format-validation.json").write_text(
+                '{"pcb_sha256": ["not-a-str"], "result": {"records": 1, "docs": 1}}',
+                encoding="utf-8",
+            )
+            md, _hd, _he, has_any = runtime_digest.render_runtime_facts(str(root))
+            self.assertTrue(has_any)
+            self.assertIn("官方 `format validate` 归档结果", md)
+
+            with mock.patch.object(
+                runtime_digest.json,
+                "load",
+                side_effect=[
+                    {"available": True, "source": 10**5000},
+                    {"pcb_sha256": 10**5000, "result": {"records": 1, "docs": 1}},
+                ],
+            ):
+                md_huge, _hd2, _he2, has_any2 = runtime_digest.render_runtime_facts(str(root))
+            self.assertTrue(has_any2)
+            self.assertIn("运行时取证元信息", md_huge)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -47,19 +47,26 @@ class FormatValidation:
         }
 
 
+def _coerce_path(value: object) -> str | None:
+    if not isinstance(value, (str, os.PathLike)):
+        return None
+    try:
+        raw = os.fspath(value)
+    except TypeError:
+        return None
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    return raw
+
+
 def validate_file(path: str, lenient: bool = True) -> FormatValidation | None:
     """调用官方 format validate 校验一个 eprj3 源文件。
 
     返回 None 表示**未能执行**（CLI 不存在、超时、输出不可解析）。
     调用方必须把 None 当作「未做交叉验证」，不得当作「校验通过」。
     """
-    if not isinstance(path, (str, os.PathLike)):
-        return None
-    try:
-        raw_path = os.fspath(path)
-    except TypeError:
-        return None
-    if not isinstance(raw_path, str) or not raw_path.strip():
+    raw_path = _coerce_path(path)
+    if raw_path is None:
         return None
     if not cli_available():
         return None
@@ -178,8 +185,14 @@ def load_validation_archive(archive_path: str, pcb_path: str) -> FormatValidatio
     文件缺失、JSON 损坏、sha256 不一致、字段类型不符均返回 None——
     调用方必须降级为 UNVERIFIABLE，不得把过期/不可信的归档当作交叉验证。
     """
+    archive_s = _coerce_path(archive_path)
+    pcb_s = _coerce_path(pcb_path)
+    if archive_s is None or pcb_s is None:
+        return None
+    if not os.path.isfile(archive_s) or not os.path.isfile(pcb_s):
+        return None
     try:
-        with open(archive_path, encoding="utf-8-sig") as f:
+        with open(archive_s, encoding="utf-8-sig") as f:
             data = json.load(f, object_pairs_hook=_unique_json_fields)
     except (OSError, UnicodeDecodeError, ValueError, RecursionError):
         return None
@@ -189,16 +202,17 @@ def load_validation_archive(archive_path: str, pcb_path: str) -> FormatValidatio
         or data.get("schema") != 1
     ):
         return None
-    if not pcb_path or not os.path.isfile(pcb_path):
+    if not isinstance(data.get("pcb_sha256"), str):
         return None
     try:
-        if data.get("pcb_sha256") != _sha256_file(pcb_path):
+        if data.get("pcb_sha256") != _sha256_file(pcb_s):
             return None
     except OSError:
         return None
     res = data.get("result")
     if not isinstance(res, dict):
         return None
+    doc_types_raw = res.get("doc_types", [])
     if not (
         isinstance(res.get("ok"), bool)
         and type(res.get("records")) is int and res["records"] >= 0
@@ -206,7 +220,8 @@ def load_validation_archive(archive_path: str, pcb_path: str) -> FormatValidatio
         and type(res.get("pcb_records", 0)) is int and res.get("pcb_records", 0) >= 0
         and type(res.get("error_count", 0)) is int and res.get("error_count", 0) >= 0
         and type(res.get("warning_count", 0)) is int and res.get("warning_count", 0) >= 0
-        and isinstance(res.get("doc_types", []), list)
+        and isinstance(doc_types_raw, list)
+        and all(isinstance(t, str) for t in doc_types_raw)
         and isinstance(data.get("lenient", True), bool)
     ):
         return None
@@ -214,7 +229,7 @@ def load_validation_archive(archive_path: str, pcb_path: str) -> FormatValidatio
         ok=res["ok"],
         records=res["records"],
         docs=res["docs"],
-        doc_types=[str(t) for t in (res.get("doc_types") or [])],
+        doc_types=list(doc_types_raw),
         pcb_records=res.get("pcb_records", 0),
         error_count=res.get("error_count", 0),
         warning_count=res.get("warning_count", 0),

@@ -33,7 +33,13 @@ _MAX_LIST_ITEMS = 120
 
 
 def _clean(value: object, limit: int = 120) -> str:
-    s = str(value if value is not None else "").strip().replace("\r", " ").replace("\n", " ")
+    if value is None:
+        return ""
+    try:
+        raw = value if isinstance(value, str) else str(value)
+    except Exception:
+        return ""
+    s = raw.strip().replace("\r", " ").replace("\n", " ")
     if not s or any(tok in s for tok in _FORBIDDEN_SUBSTRINGS) or _ABS_PATH_RE.search(s):
         return ""
     return s[:limit]
@@ -161,7 +167,8 @@ def render_runtime_facts(case_dir: str) -> tuple[str, bool, bool, bool]:
     has_any = False
 
     if ev:
-        src_label = "归档采集（archived）" if str(ev.get("source")) == "archived" else _clean(ev.get("source"), 30)
+        src_raw = ev.get("source")
+        src_label = "归档采集（archived）" if src_raw == "archived" else _clean(src_raw, 30)
         meta_bits = [f"证据来源标记 source={src_label}"]
         cli_ver = _clean(ev.get("cli_version"), 30)
         if cli_ver:
@@ -448,7 +455,8 @@ def render_runtime_facts(case_dir: str) -> tuple[str, bool, bool, bool]:
     # 5) 官方 format validate 归档（含与当前本地 PCB 的 sha256 核对事实）
     if fv is not None:
         res = fv.get("result") if isinstance(fv.get("result"), dict) else {}
-        arc_sha = str(fv.get("pcb_sha256") or "").strip().lower()
+        arc_sha_raw = fv.get("pcb_sha256")
+        arc_sha = arc_sha_raw.strip().lower() if isinstance(arc_sha_raw, str) else ""
         cur_path = _local_pcb_path(case_dir)
         cur_sha = ""
         if cur_path:

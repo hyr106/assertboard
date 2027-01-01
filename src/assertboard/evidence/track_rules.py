@@ -79,7 +79,7 @@ def track_rule_summary(board: PcbBoard) -> str:
         return f"- TRACK 规则需人工确认：{reason or 'PCB 未提取到直线走线'}"
     limits = "、".join(
         f"铜层 {layer_id} {minimum:g} mil（{mil_to_mm(minimum):.6g} mm）"
-        for layer_id, minimum in sorted(minima.items(), key=lambda item: str(item[0]))
+        for layer_id, minimum in sorted(minima.items(), key=lambda item: item[0])
     )
     return (f"- pcb_track_width 可用 use_project_rules=true 核对直线走线。"
             f"项目默认 TRACK 规则 {name} 的下限为 {limits}。TRACK 源数值单位为 mil，unit 仅控制显示。")
