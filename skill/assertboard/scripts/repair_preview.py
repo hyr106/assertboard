@@ -92,10 +92,40 @@ def preview_repairs(
             "error": f"修复提案预览失败: {type(exc).__name__}: {exc}",
         }
 
+    md_written: str | None = None
     if md_out is not None:
-        _write_text_atomic(str(md_out), render_markdown(study))
+        try:
+            _write_text_atomic(str(md_out), render_markdown(study))
+            md_written = str(md_out)
+        except Exception as exc:
+            return {
+                "case": str(case_dir),
+                "read_only": True,
+                "proposal_count": 0,
+                "by_level": {},
+                "applied_in_copy": [],
+                "regression_ok": False,
+                "before_summary": {},
+                "after_summary": {},
+                "regression": {
+                    "passed": False,
+                    "fixed": [],
+                    "still_violated": [],
+                    "unverified_after": [],
+                    "missing_after": [],
+                    "new_violation": [],
+                    "new_error": [],
+                    "verdict_changed": [],
+                },
+                "human_confirmation_templates": [],
+                "proposals": [],
+                "outputs": {"md": None},
+                "note": "修复提案 Markdown 写出失败；源工程未被修改。",
+                "error": f"报告写出失败: {type(exc).__name__}: {exc}",
+            }
 
-    proposals = study.get("proposals") or []
+    raw_proposals = study.get("proposals")
+    proposals = [p for p in raw_proposals if isinstance(p, dict)] if isinstance(raw_proposals, list) else []
     by_level: dict[str, int] = {}
     confirm_commands: list[dict[str, str]] = []
     for p in proposals:
@@ -147,7 +177,7 @@ def preview_repairs(
         },
         "human_confirmation_templates": confirm_commands,
         "proposals": filtered_proposals,
-        "outputs": {"md": str(md_out) if md_out else None},
+        "outputs": {"md": md_written},
         "note": "本脚本仅在临时目录的工程副本上评估回归结果，源工程零修改；若副本回归出现新增违反项（exit_code=3），必须先解决连带影响（如同步 BOM/重选立创编号）后再由人工确认写回。",
     }
 

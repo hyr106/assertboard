@@ -87,7 +87,11 @@ def _audit_case_assertions(case_dir: Path, assertions_path: Path) -> dict[str, A
 
     return {
         "assertions_file": str(assertions_path),
-        "count": len(raw.get("assertions", [])) if isinstance(raw, dict) else 0,
+        "count": (
+            len(raw["assertions"])
+            if isinstance(raw, dict) and isinstance(raw.get("assertions"), list)
+            else 0
+        ),
         "schema_errors": schema_errors,
         "blindspot_warnings": blindspots,
         "audit_ok": len(schema_errors) == 0,

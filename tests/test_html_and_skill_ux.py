@@ -617,6 +617,44 @@ class HtmlAndSkillUxTest(unittest.TestCase):
             chosen = mod._raw_filename_for("p/m", "D01", str(raw_dir), {})
             self.assertNotEqual(chosen, target.name)
 
+    def test_skill_preflight_and_repair_preview_handle_malformed_shapes_and_md_write_error(self):
+        import importlib.util
+        from unittest import mock
+
+        root = Path(__file__).resolve().parents[1]
+
+        def _load(name: str, rel: str):
+            spec = importlib.util.spec_from_file_location(name, root / rel)
+            assert spec and spec.loader
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod
+
+        pf = _load("ab_pf_r68", "skill/assertboard/scripts/preflight.py")
+        rp = _load("ab_rp_r68", "skill/assertboard/scripts/repair_preview.py")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bad_af = Path(tmp) / "bad_assertions.json"
+            bad_af.write_text('{"assertions": 123}', encoding="utf-8")
+            audit = pf._audit_case_assertions(Path(CASE_BREATH), bad_af)
+            self.assertEqual(audit["count"], 0)
+            self.assertFalse(audit["audit_ok"])
+
+            md_target = Path(tmp) / "repair.md"
+            fake_study = {"proposals": ["not-a-dict"], "regression": {"passed": True}}
+            with mock.patch.object(rp, "run_repair_study", return_value=fake_study), mock.patch.object(
+                rp, "_write_text_atomic", side_effect=OSError("disk full")
+            ):
+                res_err = rp.preview_repairs(Path(CASE_BREATH), md_out=md_target)
+            self.assertFalse(res_err["regression_ok"])
+            self.assertIn("报告写出失败", res_err["error"])
+            self.assertIsNone(res_err["outputs"]["md"])
+
+            with mock.patch.object(rp, "run_repair_study", return_value=fake_study):
+                res_ok = rp.preview_repairs(Path(CASE_BREATH))
+            self.assertEqual(res_ok["proposal_count"], 0)
+            self.assertTrue(res_ok["regression_ok"])
+
 
 if __name__ == "__main__":
     unittest.main()
