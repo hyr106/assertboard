@@ -30,10 +30,11 @@ class ViaLayers:
         unused_raw = getattr(via, "unused_inner_layers", None)
         if span is None or unused_raw is None:
             return None
-        try:
-            unused = set(unused_raw)
-        except TypeError:
+        if not isinstance(unused_raw, (list, tuple, set, frozenset)):
             return None
+        if any(type(layer) is not int or layer <= 0 for layer in unused_raw):
+            return None
+        unused = set(unused_raw)
         if span == OUTER_LAYERS:
             return self.active.difference(unused)
         if not self.ordered:
@@ -47,21 +48,26 @@ class ViaLayers:
 
 def load_via_layers(board: PcbBoard) -> ViaLayers:
     raw_active = getattr(board, "copper_layer_ids", None)
-    try:
-        active = set(raw_active) if raw_active is not None else set()
-    except TypeError:
+    if isinstance(raw_active, (list, tuple, set, frozenset)) and all(
+        type(layer) is int and layer > 0 for layer in raw_active
+    ):
+        active = set(raw_active)
+    else:
         active = set()
     inner = active - set(OUTER_LAYERS)
     ordered = ()
-    raw_order = getattr(board, "inner_copper_order", None) or ()
-    try:
-        raw_order_tuple = tuple(raw_order)
-    except TypeError:
-        raw_order_tuple = ()
+    raw_order = getattr(board, "inner_copper_order", None)
+    if raw_order is None:
+        raw_order = ()
     # The format stores the physical order in the sequence of enabled inner LAYER records.
-    if (set(OUTER_LAYERS).issubset(active) and len(raw_order_tuple) == len(inner)
-            and set(raw_order_tuple) == inner):
-        ordered = (TOP_LAYER_ID, *raw_order_tuple, BOTTOM_LAYER_ID)
+    if (
+        isinstance(raw_order, (list, tuple))
+        and all(type(layer) is int and layer > 0 for layer in raw_order)
+        and set(OUTER_LAYERS).issubset(active)
+        and len(raw_order) == len(inner)
+        and set(raw_order) == inner
+    ):
+        ordered = (TOP_LAYER_ID, *raw_order, BOTTOM_LAYER_ID)
 
     entries: dict[str, list[tuple[int, int] | None]] = {}
     parse_stats = getattr(board, "parse_stats", None)

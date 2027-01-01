@@ -313,6 +313,38 @@ class EvidenceHardeningTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "大小非法"):
             xlsx_reader._read_xml_member(neg_zf, "xl/worksheets/sheet1.xml")
 
+    def test_via_layers_rejects_bool_and_non_sequence_layer_ids(self):
+        board_ok = SimpleNamespace(
+            copper_layer_ids={1, 15, 2},
+            inner_copper_order=(15,),
+            parse_stats=SimpleNamespace(bad_records=0),
+            rules={},
+        )
+        vl = load_via_layers(board_ok)
+        # bool True equals 1 in Python sets and must not mask TOP_LAYER_ID=1
+        for bad_unused in ([True], [1.0], {1: "masked"}, "1", [0]):
+            with self.subTest(bad_unused=bad_unused):
+                via = SimpleNamespace(via_type="NORMAL", rule_name="", unused_inner_layers=bad_unused)
+                self.assertIsNone(vl.contact_layers(via))
+
+        board_bool_active = SimpleNamespace(
+            copper_layer_ids={True, 2},
+            inner_copper_order=(),
+            parse_stats=SimpleNamespace(bad_records=0),
+            rules={},
+        )
+        vl_bad = load_via_layers(board_bool_active)
+        self.assertEqual(vl_bad.active, set())
+        self.assertIsNone(vl_bad.drill_span(SimpleNamespace(via_type="NORMAL", rule_name="", unused_inner_layers=[])))
+
+        board_bool_order = SimpleNamespace(
+            copper_layer_ids={1, 15, 2},
+            inner_copper_order=(True,),
+            parse_stats=SimpleNamespace(bad_records=0),
+            rules={},
+        )
+        self.assertEqual(load_via_layers(board_bool_order).ordered, ())
+
 
 if __name__ == "__main__":
     unittest.main()
