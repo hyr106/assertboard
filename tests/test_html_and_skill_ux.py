@@ -926,6 +926,41 @@ class HtmlAndSkillUxTest(unittest.TestCase):
                 pf_txt = render_probe_text({"ok": bad_bool, "results": []})
                 self.assertIn("总体状态: NOT_READY", pf_txt)
 
+    def test_fetch_official_recursion_and_exp_upstream_duplicate_keys(self):
+        import contextlib
+        import importlib.util
+        import io
+        import json
+        import pathlib
+        import tempfile
+
+        tools_dir = pathlib.Path(__file__).resolve().parents[1] / "tools"
+
+        def _load_tool(name: str):
+            spec = importlib.util.spec_from_file_location(f"{name}_test", tools_dir / f"{name}.py")
+            assert spec and spec.loader
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod
+
+        fetch_mod = _load_tool("fetch_official_4layer")
+        with tempfile.TemporaryDirectory() as td:
+            arch = pathlib.Path(td) / "ev.json"
+            arch.write_text("[" * 1500 + "]" * 1500, encoding="utf-8")
+            old_arch = fetch_mod.ARCHIVE
+            fetch_mod.ARCHIVE = str(arch)
+            try:
+                buf = io.StringIO()
+                with contextlib.redirect_stderr(buf):
+                    rc = fetch_mod.verify(td)
+            finally:
+                fetch_mod.ARCHIVE = old_arch
+            self.assertEqual(rc, 2)
+
+        upstream_mod = _load_tool("exp_upstream_handoff")
+        with self.assertRaises(ValueError):
+            json.loads('{"a": 1, "a": 2}', object_pairs_hook=upstream_mod._unique_json_fields)
+
 
 if __name__ == "__main__":
     unittest.main()

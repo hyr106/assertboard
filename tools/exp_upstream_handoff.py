@@ -21,6 +21,15 @@ EPRJ3_REV = "acb1ed3a8c25cd4365cff95198885e46902b054d"
 FORMAT_REV = "fd1cfea3aa6c2bfcb98f13f3ea04a6ee94602704"
 
 
+def _unique_json_fields(pairs: list[tuple[str, object]]) -> dict:
+    out: dict = {}
+    for key, value in pairs:
+        if key in out:
+            raise ValueError(f"JSON 存在重复字段: {key!r}")
+        out[key] = value
+    return out
+
+
 def write_json(path: Path, data: dict) -> None:
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -56,7 +65,7 @@ def upstream(root: Path, workspace: Path, requirements: str, provider: str, mode
     if layout_probe.returncode:
         raise ValueError(layout_probe.stderr)
     docs = (root / "docs" / "ai-layout.md").read_text(encoding="utf-8").split("## 2. Supply geometry", 1)[1].split("## 3.", 1)[0]
-    geometry = json.loads(layout_probe.stdout)
+    geometry = json.loads(layout_probe.stdout, object_pairs_hook=_unique_json_fields)
     initial = (
         requirements + "\n\n请直接输出一个完整设计 JSON 对象。工具由调用方执行。"
         "你没有终端工具。请勿输出工具调用、命令、脚本或外部库路径。"

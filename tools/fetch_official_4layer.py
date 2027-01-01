@@ -120,7 +120,7 @@ def verify(project_dir: str) -> int:
     try:
         with open(ARCHIVE, encoding="utf-8-sig") as f:
             ev = json.load(f, object_pairs_hook=_unique_json_fields)
-    except (OSError, UnicodeDecodeError, ValueError) as exc:
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
         print(f"归档证据不可读或 JSON 异常：{ARCHIVE} ({exc})", file=sys.stderr)
         return 2
 
