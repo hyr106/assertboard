@@ -2680,6 +2680,26 @@ class EvidenceHardeningTest(unittest.TestCase):
                 )
                 self.assertEqual(res.verdict, Verdict.ERROR)
 
+    def test_topology_rejects_huge_budget_and_float_hops(self):
+        from assertboard.evidence.topology import Topology, find_path, reachable
+
+        topo = Topology()
+        for bad_budget in (10**400, 10**5000):
+            with self.subTest(budget="huge_int", bits=bad_budget.bit_length()):
+                with self.assertRaises(ValueError):
+                    find_path(topo, "A", "B", ["R"], budget=bad_budget)
+        for bad_hops in (1.9, 2.0, True, None, b"2"):
+            with self.subTest(hops=repr(bad_hops)):
+                with self.assertRaises(ValueError):
+                    find_path(topo, "A", "B", ["R"], min_hops=bad_hops)
+                with self.assertRaises(ValueError):
+                    find_path(topo, "A", "B", ["R"], max_hops=bad_hops)
+                with self.assertRaises(ValueError):
+                    reachable(topo, "A", ["R"], max_hops=bad_hops)
+        # 整数与整数字符串跳数仍保持可用。
+        self.assertFalse(find_path(topo, "A", "B", ["R"], min_hops="1", max_hops=2).found)
+        self.assertEqual(reachable(topo, "A", ["R"], max_hops="2"), {"A"})
+
 
 if __name__ == "__main__":
     unittest.main()

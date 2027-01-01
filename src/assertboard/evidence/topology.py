@@ -59,10 +59,14 @@ def _token_list(value: object) -> list[object]:
 
 
 def _hops(value: object, name: str) -> int:
-    if isinstance(value, bool):
-        raise ValueError(f"{name} 必须是整数，不能是布尔值")
+    if isinstance(value, bool) or isinstance(value, float):
+        raise ValueError(f"{name} 必须是整数，实际为 {_safe_text(value)!r}")
+    if isinstance(value, int):
+        return value
+    if not isinstance(value, str):
+        raise ValueError(f"{name} 必须是整数，实际为 {_safe_text(value)!r}")
     try:
-        return int(value)  # type: ignore[arg-type]
+        return int(value)
     except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError(f"{name} 必须是整数，实际为 {_safe_text(value)!r}") from exc
 
@@ -253,8 +257,13 @@ def find_path(
     exclude_nets 中的网络不可作为中间节点经过（用于排除电源/地这类
     「什么都能连上」的枢纽网络，否则会得到看似连通实则无意义的结论）。
     """
-    budget_f = budget if not isinstance(budget, bool) else None
-    if budget_f is None or not isinstance(budget_f, (int, float)) or not math.isfinite(budget_f) or budget_f <= 0:
+    if isinstance(budget, bool) or not isinstance(budget, (int, float)):
+        raise ValueError(f"budget 必须是有限正数，实际为 {_safe_text(budget)!r}")
+    try:
+        budget_finite = math.isfinite(budget)
+    except OverflowError:
+        budget_finite = False
+    if not budget_finite or budget <= 0:
         raise ValueError(f"budget 必须是有限正数，实际为 {_safe_text(budget)!r}")
     min_hops_i = _hops(min_hops, "min_hops")
     max_hops_i = _hops(max_hops, "max_hops")
