@@ -1728,6 +1728,17 @@ class TestRuntimeCliParsingRobustness(unittest.TestCase):
         self.assertFalse(ev.available)
         self.assertIn("工程目录不可读", ev.reason)
 
+    def test_last_json_rejects_duplicate_keys_and_invoke_requires_strict_bool_ok(self):
+        self.assertIsNone(rt._last_json('{"ok":true,"ok":false}\n'))
+        self.assertIsNone(rt._last_json('{"ok":true}\n{"ok":true,"ok":false}\n'))
+        with tempfile.TemporaryDirectory() as td:
+            with mock.patch.object(
+                rt, "_run", return_value=({"ok": "false", "value": {"x": 1}}, "")
+            ):
+                value, message = rt._invoke("sid", "1+1", td, "probe")
+            self.assertIsNone(value)
+            self.assertIn("ok=false", message)
+
 
 if __name__ == "__main__":
     unittest.main()

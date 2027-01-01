@@ -818,7 +818,9 @@ def _last_json(stdout: str | bytes | None) -> dict | None:
         if not (line.startswith("{") and line.endswith("}")):
             continue
         try:
-            payload = json.loads(line)
+            payload = json.loads(line, object_pairs_hook=_unique_json_fields)
+        except _DuplicateJsonKeyError:
+            return None
         except (ValueError, RecursionError):
             continue
         if isinstance(payload, dict):
@@ -900,7 +902,7 @@ class _AuditWriter:
             "attempt": self.attempt,
             "step": step_name,
             "command": list(command),
-            "ok": bool(payload.get("ok")) if isinstance(payload, dict) else False,
+            "ok": payload.get("ok") is True if isinstance(payload, dict) else False,
             "error": error,
             "duration_ms": duration_ms,
             "recorded_at": datetime.datetime.now().isoformat(timespec="seconds"),
@@ -943,7 +945,7 @@ def _invoke(
     _LAST_INVOKE_RAW = payload
     if payload is None:
         return None, err
-    if not payload.get("ok"):
+    if payload.get("ok") is not True:
         raw_err = payload.get("error")
         if isinstance(raw_err, dict):
             code = str(raw_err.get("code", "") or "").strip()
@@ -1140,7 +1142,7 @@ def _collect_once(
         if payload is None:
             step("open", False, err, open_af)
             return unavailable(f"打开工程副本失败：{err}", steps)
-        if not payload.get("ok"):
+        if payload.get("ok") is not True:
             raw_open_err = payload.get("error")
             e = (
                 raw_open_err
@@ -1425,12 +1427,16 @@ def save_archived(ev: RuntimeEvidence, path: str) -> None:
     _write_text_atomic(path, json.dumps(ev.to_dict(), ensure_ascii=False, indent=2))
 
 
+class _DuplicateJsonKeyError(ValueError):
+    """JSON 对象中存在重复键（在 _last_json 中立即失败而非回退到前序行）。"""
+
+
 def _unique_json_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     """拒绝归档证据 JSON 中的重复键，避免 {"available":false,"available":true} 覆盖失败状态。"""
     result: dict[str, Any] = {}
     for key, value in pairs:
         if key in result:
-            raise ValueError(f"JSON 存在重复字段: {key!r}")
+            raise _DuplicateJsonKeyError(f"JSON 存在重复字段: {key!r}")
         result[key] = value
     return result
 

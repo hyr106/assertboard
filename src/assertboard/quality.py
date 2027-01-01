@@ -49,6 +49,15 @@ def _safe_str(value: object) -> str:
     return text
 
 
+def _unique_json_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    out: dict[str, object] = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"JSON 存在重复字段: {_safe_str(k)!r}")
+        out[k] = v
+    return out
+
+
 def _is_real_defect_related(result) -> bool:
     vs = getattr(result, "violations", None)
     for v in (vs if isinstance(vs, (list, tuple)) else []):
@@ -150,7 +159,7 @@ def _load_assertion_set(src_path: str) -> dict:
         raise ValueError(f"断言集路径必须是非空字符串或路径对象，实际为 {type(src_path).__name__}")
     try:
         with open(src_path, encoding="utf-8-sig") as f:
-            data = json.load(f)
+            data = json.load(f, object_pairs_hook=_unique_json_fields)
     except FileNotFoundError:
         raise
     except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:

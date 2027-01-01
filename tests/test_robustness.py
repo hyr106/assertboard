@@ -662,6 +662,15 @@ class TestQualityMalformedSet(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "断言集不可读或不是合法 JSON"):
                         quality.evaluate_set("bad", str(path), "case", {}, {})
 
+    def test_duplicate_json_keys_in_assertion_set_rejected(self):
+        from assertboard import quality
+
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "dup.json"
+            p.write_text('{"assertions":[],"assertions":[]}', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "重复字段"):
+                quality._load_assertion_set(str(p))
+
     def test_control_layer_without_variant_dir_rejected(self):
         from assertboard import quality
 
