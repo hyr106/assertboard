@@ -261,6 +261,24 @@ class DiffSarifAndGateHtmlTest(unittest.TestCase):
             rep = evaluate_intent_coverage(str(tdir))
         self.assertEqual(rep["sections"][0]["assertion_ids"], ["A-01"])
 
+    def test_diff_and_gate_html_fail_closed_on_non_bool_passed(self):
+        for raw_passed in ("false", "true", 1, None):
+            diff_html = render_diff_html({"old": {}, "new": {}, "gate": {"passed": raw_passed}, "summary": {}, "buckets": {}})
+            gate_html = render_gate_html({"case": "demo", "gate": {"passed": raw_passed}})
+            self.assertIn("门禁阻断 · BLOCKED", diff_html)
+            self.assertNotIn("门禁通过 · PASSED", diff_html)
+            self.assertIn("门禁阻断 · BLOCKED", gate_html)
+            self.assertNotIn("门禁通过 · PASSED", gate_html)
+
+        self.assertIn(
+            "门禁通过 · PASSED",
+            render_diff_html({"old": {}, "new": {}, "gate": {"passed": True}, "summary": {}, "buckets": {}}),
+        )
+        self.assertIn(
+            "门禁通过 · PASSED",
+            render_gate_html({"case": "demo", "gate": {"passed": True}}),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

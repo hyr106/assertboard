@@ -616,3 +616,20 @@ class TestHandoff(unittest.TestCase):
         jobs.mkdir()
         with patch.object(Path, "iterdir", side_effect=PermissionError("denied")):
             self.assertIsNone(_find_previous_report(jobs / "job-b", "abc"))
+
+    def test_rejects_bytes_pathlike_and_blank_assertions_path(self):
+        class _BytesPath:
+            def __fspath__(self):
+                return b"assertions.json"
+
+        inbox = self.root / "inbox-bad-assertions"
+        inbox.mkdir()
+        out_watch = self.root / "jobs-bad-assertions"
+        for bad in (_BytesPath(), "   "):
+            with self.assertRaises(ValueError):
+                next(watch_handoffs(inbox, bad, out_watch, idle_timeout=0))  # type: ignore[arg-type]
+
+        for idx, bad in enumerate((_BytesPath(), "   ")):
+            gate = run_handoff(self.project, bad, self.root / f"handoff-bad-assertions-{idx}")  # type: ignore[arg-type]
+            self.assertEqual(gate["status"], "blocked")
+            self.assertEqual(gate["stage"], "input")

@@ -1491,7 +1491,7 @@ def render_diff_html(diff: dict[str, Any]) -> str:
     s = diff.get("summary") if isinstance(diff.get("summary"), dict) else {}
     buckets = diff.get("buckets") if isinstance(diff.get("buckets"), dict) else {}
 
-    passed = bool(gate.get("passed"))
+    passed = gate.get("passed") is True
     gate_cls = "gate-pass" if passed else "gate-fail"
     gate_label = "门禁通过 · PASSED" if passed else "门禁阻断 · BLOCKED"
 
@@ -1688,7 +1688,7 @@ def render_gate_html(
         raise ValueError("gate payload 必须是字典对象")
     gate = payload.get("gate") if isinstance(payload.get("gate"), dict) else {}
     rel = payload.get("release") if isinstance(payload.get("release"), dict) else {}
-    passed = bool(gate.get("passed"))
+    passed = gate.get("passed") is True
     gate_cls = "gate-pass" if passed else "gate-fail"
     gate_label = "门禁通过 · PASSED" if passed else "门禁阻断 · BLOCKED"
     gate_case_raw = _plain(payload.get("case") or "report")

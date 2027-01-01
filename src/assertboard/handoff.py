@@ -226,7 +226,7 @@ def run_handoff(
         if isinstance(assertions, bytes):
             contents = assertions
         elif isinstance(assertions, (str, os.PathLike)):
-            contents = Path(os.fspath(assertions)).read_bytes()
+            contents = _resolve_path(assertions, "断言集").read_bytes()
         else:
             raise ValueError(f"断言集必须是文件路径或 bytes，实际为 {type(assertions).__name__}")
         submitted.write_bytes(contents)
@@ -472,9 +472,7 @@ def watch_handoffs(
         raise ValueError("交接收件目录不存在")
     if output.is_relative_to(inbox):
         raise ValueError("作业输出根目录必须位于收件目录之外")
-    if not isinstance(assertions, (str, os.PathLike)) or not os.fspath(assertions).strip():
-        raise ValueError("交接断言集路径必须是非空路径字符串或 Path")
-    assertions_path = Path(os.fspath(assertions))
+    assertions_path = _resolve_path(assertions, "断言集")
     try:
         policy = assertions_path.read_bytes()
     except (OSError, ValueError) as exc:
