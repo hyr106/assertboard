@@ -466,6 +466,36 @@ class HtmlAndSkillUxTest(unittest.TestCase):
         self.assertEqual(res["gate"], "blocked")
         self.assertEqual(res["exit_code"], 2)
 
+    def test_renderers_fail_closed_on_non_bool_ok_and_passed_flags(self):
+        from assertboard.doctor import render_doctor_text
+        from assertboard.llm.preflight import render_probe_text
+        from assertboard.repair import render_markdown as render_repair_md
+
+        for raw in ("false", "true", 1, None):
+            probe_txt = render_probe_text({"results": [{"reviewer": "p/m", "ok": raw, "elapsed_ms": 10}]})
+            self.assertIn("失败", probe_txt)
+            self.assertNotIn("OK（", probe_txt)
+
+            rep_md = render_repair_md({"case": "demo", "proposals": [], "regression": {"passed": raw}})
+            self.assertIn("**回归未通过**", rep_md)
+            self.assertNotIn("**回归通过**", rep_md)
+
+            doc_txt = render_doctor_text({
+                "assertboard_version": "0.15.0",
+                "python": {"version": "3.12", "ok": raw},
+                "lceda_cli": {"checked": True, "available": True, "doctor_ok": raw, "path": "lceda-pro"},
+                "simulation": {"ngspice_available": raw, "ngspice_path": "ngspice"},
+            })
+            self.assertIn("需 >=3.9", doc_txt)
+            self.assertIn("doctor=未就绪", doc_txt)
+            self.assertIn("未检测到 ngspice", doc_txt)
+
+            doc_skip = render_doctor_text({
+                "assertboard_version": "0.15.0",
+                "lceda_cli": {"checked": raw, "available": raw},
+            })
+            self.assertIn("已跳过", doc_skip)
+
 
 if __name__ == "__main__":
     unittest.main()

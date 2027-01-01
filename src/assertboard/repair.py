@@ -1005,7 +1005,7 @@ def render_markdown(study: dict[str, Any]) -> str:
 
     lines.append("## 三、结论")
     lines.append("")
-    if reg.get("passed"):
+    if reg.get("passed") is True:
         lines.append("**回归通过**：无新增违反、无新增求值错误，且没有「修复后无法验证」的项。")
     else:
         lines.append(

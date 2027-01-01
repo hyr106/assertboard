@@ -509,7 +509,7 @@ def render_probe_text(report: dict[str, Any]) -> str:
         if not isinstance(item, dict):
             continue
         elapsed_disp = _pf_str(item.get("elapsed_ms", 0))
-        if item.get("ok"):
+        if item.get("ok") is True:
             detail = f"OK（{elapsed_disp} ms"
             reply = item.get("reply")
             if reply:

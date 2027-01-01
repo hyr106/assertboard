@@ -330,22 +330,22 @@ def render_doctor_text(diag: dict[str, Any]) -> str:
     lines.append(f"AssertBoard Doctor · v{_safe_text(diag.get('assertboard_version', ''))}")
     py = diag.get("python") or {}
     lines.append(
-        f"  Python          {_safe_text(py.get('version', ''))} ({'OK' if py.get('ok') else '需 >=3.9'})"
+        f"  Python          {_safe_text(py.get('version', ''))} ({'OK' if py.get('ok') is True else '需 >=3.9'})"
     )
     lines.append(f"  已注册断言类型  {_n(diag.get('assertion_kinds_count'))} 类（零第三方运行依赖）")
 
     eda = diag.get("lceda_cli") or {}
-    if not eda.get("checked"):
+    if eda.get("checked") is not True:
         lines.append(f"  嘉立创 CLI      已跳过（{_safe_text(eda.get('note', ''))}）")
-    elif not eda.get("available"):
+    elif eda.get("available") is not True:
         lines.append(f"  嘉立创 CLI      未检测到（{_safe_text(eda.get('note', ''))}）")
     else:
-        doc_state = "OK" if eda.get("doctor_ok") else "未就绪（离线/归档模式仍可用）"
+        doc_state = "OK" if eda.get("doctor_ok") is True else "未就绪（离线/归档模式仍可用）"
         ver = f" v{_safe_text(eda['version'])}" if eda.get("version") else ""
         lines.append(f"  嘉立创 CLI      已检测到{ver} | doctor={doc_state} | {_safe_text(eda.get('path'))}")
 
     sim = diag.get("simulation") or {}
-    if sim.get("ngspice_available"):
+    if sim.get("ngspice_available") is True:
         lines.append(f"  SPICE 仿真器    ngspice 可用 | {_safe_text(sim.get('ngspice_path', ''))}")
     else:
         lines.append("  SPICE 仿真器    未检测到 ngspice（离线 spice 快照解析与核对不受影响）")

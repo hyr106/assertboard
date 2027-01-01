@@ -690,7 +690,7 @@ def run_batches(
         manifest_path, records_dir, pf_path, verify_digest=verify_digest, repo_root=root_dir
     )
     already_ok_cases = {
-        t["case"] for t in pre_report.get("targets", []) if isinstance(t, dict) and t.get("ok")
+        t["case"] for t in pre_report.get("targets", []) if isinstance(t, dict) and t.get("ok") is True
     }
 
     try:
