@@ -588,5 +588,14 @@ class TestDoctorCaseGlobErrors(unittest.TestCase):
             self.assertTrue(rows[0]["valid_json"])
 
 
+class TestConnectivityOverflowAndFullArc(unittest.TestCase):
+    def test_point_to_segment_large_dot_and_full_circle_dot_arc(self):
+        from assertboard.evidence.connectivity import point_to_segment, sample_arc_segments
+        from assertboard.evidence.pcb import PcbArc
+
+        self.assertEqual(point_to_segment(1e308, 1e308, 0.0, 0.0, 1.6e308, 1.6e308), 0.0)
+        self.assertEqual(sample_arc_segments(PcbArc("SIG", 1, 6.0, 0.0, 0.0, 10.0, 0.0, 360.0, "DOT")), [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -103,7 +103,19 @@ def point_to_segment(px: float, py: float, x1: float, y1: float, x2: float, y2: 
     u2 = ux * ux + uy * uy
     dot = wx * ux + wy * uy
     if not math.isfinite(dot):
-        t = 1.0 if dot > 0 else 0.0
+        w_scale = max(abs(wx), abs(wy))
+        if not math.isfinite(w_scale) or w_scale == 0.0:
+            return math.nan
+        sdot = (wx / w_scale) * ux + (wy / w_scale) * uy
+        if not math.isfinite(sdot):
+            return math.nan
+        if sdot == 0.0:
+            t_raw = 0.0
+        else:
+            t_raw = (sdot / u2) * (w_scale / scale)
+            if not math.isfinite(t_raw):
+                t_raw = 1.0 if sdot > 0 else 0.0
+        t = max(0.0, min(1.0, t_raw))
     else:
         t = dot / scale / u2
         t = max(0.0, min(1.0, t))
@@ -214,6 +226,8 @@ def sample_arc_segments(arc: PcbArc, *, max_step_deg: float = 10.0) -> list[tupl
         if not (math.isfinite(dx) and math.isfinite(dy) and math.isfinite(chord)) or chord <= 1e-9:
             return []
         half_tan = math.tan(theta / 2.0)
+        if abs(abs(arc.angle_deg) - 360.0) <= 1e-6 or abs(abs(arc.angle_deg) - 720.0) <= 1e-6:
+            return []
         if abs(half_tan) <= 1e-12:
             return [(arc.x1, arc.y1, arc.x2, arc.y2)]
         # 用 x1 + (x2-x1)/2 避免 x1+x2 在超大坐标下溢出为 inf/NaN。

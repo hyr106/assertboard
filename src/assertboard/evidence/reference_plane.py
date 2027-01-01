@@ -728,7 +728,9 @@ def _segment_to_primitive_distance_mil(x1: float, y1: float, x2: float, y2: floa
     if _segment_hits_arc(x1, y1, x2, y2, prim):
         return 0.0
     dx, dy = x2 - x1, y2 - y1
-    l2 = dx * dx + dy * dy
+    ln = math.hypot(dx, dy)
+    if not math.isfinite(ln):
+        raise ValueError("线段长度溢出")
     cands = [
         _point_to_primitive_distance(x1, y1, prim),
         _point_to_primitive_distance(x2, y2, prim),
@@ -739,18 +741,22 @@ def _segment_to_primitive_distance_mil(x1: float, y1: float, x2: float, y2: floa
         for ang in (a0, a0 + sweep):
             qx, qy = cx + r * math.cos(ang), cy + r * math.sin(ang)
             cands.append(float(point_to_segment(qx, qy, x1, y1, x2, y2)))
-    if l2 > 1e-24:
-        ln = math.sqrt(l2)
-        nx, ny = -dy / ln, dx / ln
+    if ln > 1e-12:
+        ux, uy = dx / ln, dy / ln
+        nx, ny = -uy, ux
         for sign in (1.0, -1.0):
             qx, qy = cx + sign * r * nx, cy + sign * r * ny
-            t = ((qx - x1) * dx + (qy - y1) * dy) / l2
+            if not (math.isfinite(qx) and math.isfinite(qy)):
+                raise ValueError("线段到覆铜边界投影点溢出")
+            wx, wy = qx - x1, qy - y1
+            if not (math.isfinite(wx) and math.isfinite(wy)):
+                raise ValueError("线段到覆铜边界投影差值溢出")
+            t = (wx * ux + wy * uy) / ln
             if 0.0 <= t <= 1.0 and (prim[0] == "C" or _angle_on_arc(math.atan2(qy - cy, qx - cx), a0, sweep)):
-                cands.append(math.hypot(qx - (x1 + t * dx), qy - (y1 + t * dy)))
-    best = min(cands)
-    if not math.isfinite(best):
+                cands.append(math.hypot(wx - t * dx, wy - t * dy))
+    if any(not math.isfinite(c) for c in cands):
         raise ValueError("线段到覆铜边界距离非有限")
-    return best
+    return min(cands)
 
 
 def segment_to_pour_copper_distance_mil(x1_mil: float, y1_mil: float, x2_mil: float, y2_mil: float, path: list) -> float:

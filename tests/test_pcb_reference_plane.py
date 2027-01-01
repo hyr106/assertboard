@@ -360,3 +360,11 @@ class TestPcbReferencePlane(unittest.TestCase):
         self.assertTrue(_segment_hits_arc(-2e200, 0.0, 2e200, 0.0, ("C", 0.0, 0.0, 1e200)))
         self.assertFalse(_segment_hits_arc(-2e200, 2e200, 2e200, 2e200, ("C", 0.0, 0.0, 1e200)))
         self.assertTrue(_segment_hits_arc(0.0, 0.0, 2e200, 0.0, ("A", 0.0, 0.0, 1e200, -0.5, 1.0)))
+
+    def test_segment_to_circle_distance_avoids_length_squared_overflow(self):
+        import math
+        from assertboard.evidence.reference_plane import _segment_to_primitive_distance_mil
+
+        d = _segment_to_primitive_distance_mil(-2e200, 1.5e200, 2e200, 1.5e200, ("C", 0.0, 0.0, 1e200))
+        self.assertTrue(math.isfinite(d))
+        self.assertTrue(math.isclose(d, 5e199))
