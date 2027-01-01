@@ -26,7 +26,7 @@
 <!-- ASSERTBOARD:BASELINE:BEGIN -->
 | 断言类型 | 全量测试 | 可运行案例 |
 |---|---:|---:|
-| 144 类 | 1923 项 | 19 个 |
+| 144 类 | 1924 项 | 19 个 |
 
 | 案例 | 断言数 | PASS | FAIL | UNVERIFIABLE | ERROR | 退出码 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -277,7 +277,7 @@
 | 实质接入嘉立创 EDA CLI / `.eprj3` | ✅ | 案例 1 全流程由 `lceda-pro` CLI 自动化产出 |
 | PCB 层取证（板框/焊盘网络/铜连通性） | ✅ | 直接解析 `.epcb2`，不依赖 DRC 报告；69 类 PCB 断言已实现并通过反向用例验证 |
 | 运行时取证（`lceda-pro` CLI + `eda.sch_*` / `pcb_*` / `lib_*`） | ✅ | 144 类总断言中含 18 类运行时取证与生产数据/LED 矩阵/覆铜断言；默认读归档证据并校验工程文件清单哈希，不一致即 `UNVERIFIABLE`；最新已在 **`lceda-pro 4.1.128.eafc08c8`** 完成 `doctor`、`format validate`（33/33 测试）、`handoff` 及 6/8 层高速板现场取证刷新，见 [`docs/local-verification.md`](docs/local-verification.md) 与 [`docs/official-4layer/`](docs/official-4layer/report.md) |
-| ≥3 个可运行测试案例 | ✅ **19/19** | **19 个案例全部可运行**（`breath-led`、`i2c-pullup-min`、`i2c-address-shared`、`ldo-3v3-min`、官方四层徽章 `prompt-badge-4layer`、官方六层示例 `official-6layer-esp32p4`、`upstream-rc-filter`、6 层高速 `six-layer-hs`、8 层高速 `eight-layer-hs`、DFM/生产文件案例 `dfm-prod-min`、真实 M3 安装孔案例 `mounting-holes-m3`、纯网表原理图覆盖夹具 `schematic-blocks-min`、SMT Mark 点夹具 `smt-fiducial-min`、晶振净空夹具 `crystal-guard-min`、QFN 扇出过孔夹具 `qfn-fanout-min`、高压安规净距夹具 `hv-creepage-min`、差分等长夹具 `diff-pair-min`、8×32 LED 矩阵夹具 `led-matrix-min`、离线快照证据案例 `power-snapshot-min`）；全仓回归 **1923 项全绿**（本机 `lceda-pro` 在 PATH 时含 3 项格式交叉验证；无客户端时该 3 项自动跳过） |
+| ≥3 个可运行测试案例 | ✅ **19/19** | **19 个案例全部可运行**（`breath-led`、`i2c-pullup-min`、`i2c-address-shared`、`ldo-3v3-min`、官方四层徽章 `prompt-badge-4layer`、官方六层示例 `official-6layer-esp32p4`、`upstream-rc-filter`、6 层高速 `six-layer-hs`、8 层高速 `eight-layer-hs`、DFM/生产文件案例 `dfm-prod-min`、真实 M3 安装孔案例 `mounting-holes-m3`、纯网表原理图覆盖夹具 `schematic-blocks-min`、SMT Mark 点夹具 `smt-fiducial-min`、晶振净空夹具 `crystal-guard-min`、QFN 扇出过孔夹具 `qfn-fanout-min`、高压安规净距夹具 `hv-creepage-min`、差分等长夹具 `diff-pair-min`、8×32 LED 矩阵夹具 `led-matrix-min`、离线快照证据案例 `power-snapshot-min`）；全仓回归 **1924 项全绿**（本机 `lceda-pro` 在 PATH 时含 3 项格式交叉验证；无客户端时该 3 项自动跳过） |
 | 违反项定位到图页与坐标 | ✅ | 违反项含**图页名 + 图页坐标 + PCB 坐标（mm）**；带引脚的违反项取焊盘坐标；定位失败不改变判定（26 项测试） |
 | 统一参赛话题 | ✅ | 本文件顶部 |
 | AI Agent 赛道接入模型 | ✅ | **16 家全球/国内主流厂商零依赖兼容**（DeepSeek / OpenAI / Anthropic / Gemini / MiniMax / Moonshot / 阿里云百炼 / 智谱 GLM / 字节火山方舟 / 腾讯混元 / 阶跃星辰 / 硅基流动 / OpenRouter / xAI / ZeoAPI / 本地免 Key `ollama`）；**已真机实测留痕 5 家厂商 7 个模型**（低成本 `deepseek-chat` 跨双/六/八层 30/31，更换/并跑厂商零改代码） |
@@ -1564,7 +1564,7 @@ assertboard/
 │   ├── test_bom_footprint.py     BOM 封装一致性断言测试（28 项，含证据粒度）
 │   ├── test_case3_injection.py   案例 3 缺陷注入测试（24 项，含注入生效回读校验）
 │   ├── test_case4_injection.py   案例 4 缺陷注入测试（29 项，含类别级覆盖与 F26 崩溃回归）
-│   ├── test_robustness.py        取证鲁棒性测试（265 项，含网表损坏不崩溃、零器件不真空通过）
+│   ├── test_robustness.py        取证鲁棒性测试（266 项，含网表损坏不崩溃、零器件不真空通过）
 │   ├── test_format_crosscheck.py 官方 format validate 交叉验证测试（42 项，含真实 CLI 调用与降级路径）
 │   ├── test_crosscheck.py        多模型交叉验证测试（104 项，含三条硬规则的对抗用例）
 │   ├── test_crosscheck_guard.py    提示词版本 + 理由与结论矛盾标记测试（52 项，含否定语境与违反类语境不误报）

@@ -6614,6 +6614,26 @@ class TestNanGeometryGuards(unittest.TestCase):
             self.assertEqual(r.verdict, Verdict.FAIL, r.note)
             self.assertTrue(any("ZIP 损坏" in v.actual for v in r.violations), r.violations)
 
+    def test_engine_rejects_bytes_and_non_str_pathlike_inputs(self):
+        from assertboard.engine import build_context, load_assertions
+
+        class _BytesPath:
+            def __fspath__(self):
+                return b"assertions.json"
+
+        class _BadPath:
+            def __fspath__(self):
+                return 123
+
+        for bad in (_BytesPath(), _BadPath(), "   "):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    load_assertions(bad)  # type: ignore[arg-type]
+                with self.assertRaises(ValueError):
+                    build_context(bad)  # type: ignore[arg-type]
+                with self.assertRaises(ValueError):
+                    build_context(".", bad)  # type: ignore[arg-type]
+
 
 if __name__ == "__main__":
     unittest.main()

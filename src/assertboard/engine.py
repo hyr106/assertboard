@@ -66,14 +66,25 @@ def _unique_json_fields(pairs: list[tuple[str, object]]) -> dict:
     return result
 
 
+def _require_path_str(path: object, label: str) -> str:
+    if not isinstance(path, (str, os.PathLike)):
+        raise ValueError(f"{label}路径必须是非空字符串或路径对象，实际为 {type(path).__name__}")
+    try:
+        raw = os.fspath(path)
+    except TypeError as exc:
+        raise ValueError(f"{label}路径无效（{type(path).__name__}）") from exc
+    if not isinstance(raw, str) or not raw.strip():
+        raise ValueError(f"{label}路径必须是非空文本路径")
+    return raw
+
+
 def load_assertions(path: str) -> tuple[dict, list[Assertion]]:
     """加载断言集文件。返回 (case 元信息, 断言列表)。
 
     空断言集、非对象顶层、缺失/重复/空 ID 均直接报错，避免空报告或歧义 ID
     流入门禁/增量对比。
     """
-    if not isinstance(path, (str, os.PathLike)) or not str(path).strip():
-        raise ValueError(f"断言集路径必须是非空字符串或路径对象，实际为 {type(path).__name__}")
+    path = _require_path_str(path, "断言集")
     try:
         with open(path, encoding="utf-8-sig") as f:
             data = json.load(f, object_pairs_hook=_unique_json_fields)
@@ -169,16 +180,11 @@ def build_context(
     拆出来是为了让「只读提案」类模块（repair）能复用同一套路径解析与取证，
     避免各自实现一份而导致口径漂移。run_case 也走这里，行为不变。
     """
-    if not isinstance(case_dir, (str, os.PathLike)) or not str(case_dir).strip():
-        raise ValueError(f"案例目录路径必须是非空字符串或路径对象，实际为 {type(case_dir).__name__}")
-    case_dir = os.fspath(case_dir)
-    if assertion_file is not None and (
-        not isinstance(assertion_file, (str, os.PathLike)) or not str(assertion_file).strip()
-    ):
-        raise ValueError(f"断言集路径必须是非空字符串或路径对象，实际为 {type(assertion_file).__name__}")
+    case_dir = _require_path_str(case_dir, "案例目录")
+    if assertion_file is not None:
+        assertion_file = _require_path_str(assertion_file, "断言集")
     if assertion_file is None:
         assertion_file = os.path.join(case_dir, "assertions.json")
-    assertion_file = os.fspath(assertion_file)
 
     meta, assertions = load_assertions(assertion_file)
 
