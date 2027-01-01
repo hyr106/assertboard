@@ -284,7 +284,7 @@ class Context:
         """加载 PCB 工程文件。未提供或加载失败时返回 None（由求值器给出 UNVERIFIABLE）。"""
         if not self._pcb_loaded:
             self._pcb_loaded = True
-            if self.pcb_path and os.path.exists(self.pcb_path):
+            if self.pcb_path and os.path.isfile(self.pcb_path):
                 try:
                     self._pcb = load_pcb(self.pcb_path)
                 except Exception as exc:
@@ -1713,7 +1713,7 @@ def _need_pcb(a: Assertion, ctx: Context):
             if not ctx.pcb_path
             else f"PCB 文件无法解析: {ctx.pcb_path}"
         )
-        if ctx.pcb_path and not os.path.exists(ctx.pcb_path):
+        if ctx.pcb_path and not os.path.isfile(ctx.pcb_path):
             reason += "（文件不存在）"
         elif ctx.pcb_error:
             reason += f"（{ctx.pcb_error}）"

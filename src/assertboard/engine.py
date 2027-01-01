@@ -211,12 +211,12 @@ def build_context(
     sch_dir = _resolve(base, sch_raw) if sch_raw else ""
 
     if runtime_only:
-        if not netlist_path or not os.path.exists(netlist_path):
+        if not netlist_path or not os.path.isfile(netlist_path):
             netlist_path = ""
         if not export_dir or not os.path.isdir(export_dir):
             export_dir = ""
     else:
-        if not netlist_path or not os.path.exists(netlist_path):
+        if not netlist_path or not os.path.isfile(netlist_path):
             raise FileNotFoundError(
                 f"网表文件不存在: {netlist_path!r}（断言集 project.netlist={_safe_repr(project.get('netlist'))}）"
             )

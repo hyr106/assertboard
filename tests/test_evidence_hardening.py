@@ -867,6 +867,56 @@ class EvidenceHardeningTest(unittest.TestCase):
                     read_xlsx_rows(str(xp))
                 self.assertIn("DOCTYPE/ENTITY", str(cm.exception))
 
+    def test_engine_and_evaluators_reject_directory_spoofs_for_netlist_pcb_and_gerber(self):
+        import json
+        from pathlib import Path
+
+        from assertboard import engine
+        from assertboard.assertion import Assertion, Verdict
+        from assertboard.evaluators import Context, _need_pcb, evaluate
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            exp = root / "export"
+            exp.mkdir()
+            (exp / "board-gerber.zip").mkdir()
+            (exp / "board.net").mkdir()
+            (root / "board.epcb2").mkdir()
+
+            ctx = Context(
+                case_dir=str(root),
+                netlist_path="",
+                export_dir=str(exp),
+                pcb_path=str(root / "board.epcb2"),
+            )
+            a_gerber = Assertion.from_dict(
+                {"id": "G-DIR", "kind": "gerber_members_nonempty", "params": {"file": "board-gerber.zip"}}
+            )
+            r_gerber = evaluate(a_gerber, ctx)
+            self.assertEqual(r_gerber.verdict, Verdict.UNVERIFIABLE)
+            self.assertIn("不是普通文件", r_gerber.note)
+
+            board, r_pcb = _need_pcb(
+                Assertion.from_dict({"id": "P-DIR", "kind": "pcb_board_size", "params": {}}),
+                ctx,
+            )
+            self.assertIsNone(board)
+            self.assertEqual(r_pcb.verdict, Verdict.UNVERIFIABLE)
+
+            af = root / "assertions.json"
+            af.write_text(
+                json.dumps(
+                    {
+                        "case": "dir-spoof",
+                        "project": {"netlist": "export/board.net", "export_dir": "export"},
+                        "assertions": [{"id": "A1", "kind": "net_exists", "params": {"net": "GND"}}],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaises(FileNotFoundError):
+                engine.build_context(str(root), str(af))
+
 
 if __name__ == "__main__":
     unittest.main()

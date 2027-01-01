@@ -1593,8 +1593,8 @@ def eval_gerber_members_nonempty(a: Assertion, ctx: Context) -> Result:
         path = _resolve_export_path(ctx, file.strip())
         if path is None:
             return _error(a, f"params.file 必须位于导出目录内：{file}")
-        if not os.path.exists(path):
-            return _unverifiable(a, f"导出文件不存在：{file}")
+        if not os.path.isfile(path):
+            return _unverifiable(a, f"导出文件不存在或不是普通文件：{file}")
     else:
         hits = sorted(glob.glob(os.path.join(ctx.export_dir, "*-gerber.zip")))
         safe_hits: list[str] = []
