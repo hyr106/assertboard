@@ -686,20 +686,34 @@ class RuntimeEvidence:
                 )
             )
 
+        for str_key in (
+            "reason",
+            "note",
+            "source",
+            "cli",
+            "cli_version",
+            "session_id",
+            "project_dir",
+            "project_sha256",
+            "collected_at",
+        ):
+            if str_key in d and d[str_key] is not None and not isinstance(d[str_key], str):
+                raise ValueError(f"{str_key} 必须是字符串")
+
         return cls(
             available=d.get("available") is True,
-            reason=str(d.get("reason") or ""),
-            note=str(d.get("note") or ""),
-            source=str(d.get("source") or ""),
-            cli=str(d.get("cli") or ""),
-            cli_version=str(d.get("cli_version") or ""),
-            session_id=str(d.get("session_id") or ""),
-            project_dir=str(d.get("project_dir") or ""),
-            project_sha256=str(d.get("project_sha256") or ""),
+            reason=d.get("reason") or "",
+            note=d.get("note") or "",
+            source=d.get("source") or "",
+            cli=d.get("cli") or "",
+            cli_version=d.get("cli_version") or "",
+            session_id=d.get("session_id") or "",
+            project_dir=d.get("project_dir") or "",
+            project_sha256=d.get("project_sha256") or "",
             project_files=project_files,
             external_project=d.get("external_project") is True,
             upstream=_dict_field("upstream"),
-            collected_at=str(d.get("collected_at") or ""),
+            collected_at=d.get("collected_at") or "",
             env=_dict_field("env"),
             discovery=_dict_field("discovery"),
             sch=_dict_field("sch"),
@@ -948,11 +962,11 @@ def _invoke(
     if payload.get("ok") is not True:
         raw_err = payload.get("error")
         if isinstance(raw_err, dict):
-            code = str(raw_err.get("code", "") or "").strip()
-            message = str(raw_err.get("message", "") or "").strip()
+            code = _clean_str(raw_err.get("code", "")).strip()
+            message = _clean_str(raw_err.get("message", "")).strip()
         else:
             code = ""
-            message = str(raw_err or "").strip()
+            message = _clean_str(raw_err).strip()
         detail = " ".join(part for part in (code, message) if part)
         return None, f"invoke 返回 ok=false: {detail}".rstrip(": ")
     value = payload.get("value")
@@ -1150,15 +1164,15 @@ def _collect_once(
             e = (
                 raw_open_err
                 if isinstance(raw_open_err, dict)
-                else ({"message": str(raw_open_err)} if raw_open_err else {})
+                else ({"message": _clean_str(raw_open_err)} if raw_open_err else {})
             )
-            msg = f"{e.get('code', '')} {e.get('message', '')}".strip() or "open 未返回 ok=true"
+            msg = f"{_clean_str(e.get('code', ''))} {_clean_str(e.get('message', ''))}".strip() or "open 未返回 ok=true"
             step("open", False, msg, open_af)
             return unavailable(f"打开工程副本失败：{msg}", steps)
 
         value = payload.get("value")
         if isinstance(value, dict):
-            session_id = str(value.get("sessionId") or value.get("session") or "")
+            session_id = _clean_str(value.get("sessionId") or value.get("session") or "")
         elif isinstance(value, str):
             session_id = value
         if not session_id:
@@ -1193,7 +1207,7 @@ def _collect_once(
             return unavailable(f"环境探针失败：{err}", steps)
         ev.env = env_value
         env_meta = env_value.get("env")
-        ev.cli_version = str(env_meta.get("version") or "") if isinstance(env_meta, dict) else ""
+        ev.cli_version = _clean_str(env_meta.get("version") or "") if isinstance(env_meta, dict) else ""
 
         if env_value.get("ready") is not True:
             step("probe_env", False, f"工程树始终未就绪（重试 {env_value.get('attempts')} 次）", env_af)

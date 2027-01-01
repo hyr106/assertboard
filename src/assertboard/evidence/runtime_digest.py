@@ -46,7 +46,9 @@ def _clean(value: object, limit: int = 120) -> str:
 
 
 def _base_name(value: object) -> str:
-    s = str(value or "").strip().replace("\\", "/").split("/")[-1]
+    if not isinstance(value, str):
+        return ""
+    s = value.strip().replace("\\", "/").split("/")[-1]
     return _clean(s, 80)
 
 

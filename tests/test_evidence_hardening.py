@@ -736,6 +736,44 @@ class EvidenceHardeningTest(unittest.TestCase):
             self.assertTrue(has_any2)
             self.assertIn("运行时取证元信息", md_huge)
 
+    def test_runtime_from_dict_and_digest_base_name_reject_non_strings(self):
+        from unittest import mock
+
+        from assertboard.evidence import runtime as rt
+        from assertboard.evidence import runtime_digest
+
+        for key in (
+            "reason",
+            "note",
+            "source",
+            "cli",
+            "cli_version",
+            "session_id",
+            "project_dir",
+            "project_sha256",
+            "collected_at",
+        ):
+            with self.subTest(key=key):
+                with self.assertRaises(ValueError):
+                    rt.RuntimeEvidence.from_dict({key: ["bad"]})
+                ev_none = rt.RuntimeEvidence.from_dict({key: None})
+                self.assertEqual(getattr(ev_none, key), "")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(
+                rt,
+                "_run",
+                return_value=({"ok": False, "error": {"code": 10**5000, "message": 10**5000}}, ""),
+            ):
+                val, err = rt._invoke("sess", "void 0", tmp, "huge_err")
+        self.assertIsNone(val)
+        self.assertIn("ok=false", err)
+
+        self.assertEqual(runtime_digest._base_name(10**5000), "")
+        self.assertEqual(runtime_digest._base_name(["PCB1.epcb2"]), "")
+        self.assertEqual(runtime_digest._base_name(None), "")
+        self.assertEqual(runtime_digest._base_name("sub/PCB1.epcb2"), "PCB1.epcb2")
+
 
 if __name__ == "__main__":
     unittest.main()
