@@ -374,13 +374,13 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
     if moq_adjustments:
         evidence += "；" + "；".join(moq_adjustments)
     if missing_lcsc:
-        gaps.append("缺编号位号: " + ", ".join(missing_lcsc[:10]))
+        gaps.append("缺编号位号: " + ", ".join(missing_lcsc))
     if missing_in_snapshot:
-        gaps.append("快照未覆盖: " + ", ".join(missing_in_snapshot[:10]))
+        gaps.append("快照未覆盖: " + ", ".join(missing_in_snapshot))
     if invalid_records:
-        gaps.append("供应记录格式无效: " + "；".join(invalid_records[:10]))
+        gaps.append("供应记录格式无效: " + "；".join(invalid_records))
     if max_total_cost is not None and missing_price:
-        gaps.append("缺单价编号: " + ", ".join(missing_price[:10]))
+        gaps.append("缺单价编号: " + ", ".join(missing_price))
     gap_note = ("；" + "；".join(gaps)) if gaps else ""
 
     if violations:
@@ -509,10 +509,10 @@ def eval_component_derating(a: Assertion, ctx: Context) -> Result:
     )
     if violations:
         if unverified:
-            evidence += "；另有无法核对项：" + "；".join(unverified[:4])
+            evidence += "；另有无法核对项：" + "；".join(unverified)
         return _fail(a, violations, evidence)
     if unverified:
-        return _unverifiable(a, evidence + "：" + "；".join(unverified[:8]))
+        return _unverifiable(a, evidence + "：" + "；".join(unverified))
     return _ok(a, evidence)
 
 
@@ -739,10 +739,10 @@ def eval_spice_operating_point(a: Assertion, ctx: Context) -> Result:
     )
     if violations:
         if unverified:
-            evidence += "；另有无法核对项：" + "；".join(unverified[:8])
+            evidence += "；另有无法核对项：" + "；".join(unverified)
         return _fail(a, violations, evidence)
     if unverified:
-        return _unverifiable(a, evidence + "：" + "；".join(unverified[:8]))
+        return _unverifiable(a, evidence + "：" + "；".join(unverified))
     return _ok(a, evidence + "；" + "；".join(matched[:8]))
 
 

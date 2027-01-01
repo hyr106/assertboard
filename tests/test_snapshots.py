@@ -366,6 +366,16 @@ class TestLcscSupplyStatus(unittest.TestCase):
                     if expected == Verdict.FAIL:
                         self.assertEqual(r.violations[0].actual, "至少 6.00")
 
+        bank = _ctx([_comp(f"R{i}", f"C{i}") for i in range(100, 112)], self.dir)
+        for records, last in ((parts, "C111(R111)"),
+                              ({f"C{i}": other for i in range(100, 112)}, "C111"),
+                              ({f"C{i}": None for i in range(100, 112)}, "C111(R111)")):
+            with self.subTest(last=last):
+                self._snapshot(records)
+                result = evaluate(_a("lcsc_supply_status", {"max_total_cost": 5}), bank)
+                self.assertEqual(result.verdict, Verdict.UNVERIFIABLE)
+                self.assertIn(last, result.to_dict()["note"])
+
     def test_supply_cost_overflow_preserves_independent_stock_failure(self):
         ctx = _ctx([_comp("R1", "C1"), _comp("R2", "C1")], self.dir)
         self._snapshot({"C1": {"stock": 0, "lifecycle": "active", "unit_price": 1e308}})
@@ -1055,6 +1065,10 @@ class TestComponentDerating(unittest.TestCase):
         batch = evaluate(_a("component_derating", {"checks": checks}), bank)
         self.assertIn("违规 32", _txt(batch))
         self.assertEqual([v["designator"] for v in batch.to_dict()["violations"]], names)
+        for present, field in (([_comp("R1", "C2")], "note"), ([_comp("Q1", "C1")], "evidence")):
+            with self.subTest(field=field):
+                result = evaluate(_a("component_derating", {"checks": checks}), _ctx(present, self.dir))
+                self.assertIn("Q32", result.to_dict()[field])
 
         # 超过绝对最大额定值：detail 必须点明
         r_abs = evaluate(
@@ -1642,6 +1656,14 @@ class TestSpiceOperatingPoint(unittest.TestCase):
 
         _write_json(os.path.join(self.dir, "spice-operating-point.json"), {"nodes": {"vin": 5}})
         current = {"kind": "current", "name": "V1", "min": -0.1}
+        missing = [{"kind": "node", "name": f"rail{i}", "min": 1} for i in range(10)]
+        for extra in ([], [{"kind": "node", "name": "vin", "max": 4}]):
+            with self.subTest(extra=extra):
+                batch = evaluate(_a("spice_operating_point", {"checks": [*missing, current, *extra]}), ctx)
+                self.assertEqual(batch.verdict, Verdict.FAIL if extra else Verdict.UNVERIFIABLE)
+                self.assertIn("支路 V1", _txt(batch))
+                if not extra:
+                    self.assertIn("Source Current", annotation_for(batch.kind, batch.note, batch.evidence)[1])
         for expected, result in (
             ([".op", "snapshot"], r),
             (["Node Voltage", "nodes"], r2),
