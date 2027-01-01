@@ -6744,7 +6744,12 @@ def eval_pcb_via_in_pad_check(a: Assertion, ctx: Context) -> Result:
     smd_pads: list[tuple[Any, float]] = []
     uncertain: list[str] = []
     for p in board.pads:
-        if p.layer_id not in (1, 2) or p.designator in allow_des or p.net in allow_nets:
+        if p.designator in allow_des or p.net in allow_nets:
+            continue
+        if type(p.layer_id) is not int or p.layer_id <= 0:
+            uncertain.append(f"焊盘 {p.designator}.{p.pin} 层 ID 无效（{p.layer_id!r}），无法判定是否 SMD 盘中孔")
+            continue
+        if p.layer_id not in (1, 2):
             continue
         p_ang = _pad_angle_deg(p)
         if p_ang is None or not _finite_nums(
@@ -7048,12 +7053,15 @@ def eval_pcb_mounting_hole_clearance(a: Assertion, ctx: Context) -> Result:
         # 非豁免铺铜（POURED 裁剪后实际铜皮）：螺母/螺丝可刮伤外层铜皮，仅豁免 exempt_nets。
         # 半径 R 圆与铜皮孤岛重叠 <=> 圆心到铜皮边界距离 <= R（圆心在铜皮内距离记 0）。
         for pour in getattr(board, "pours", []) or []:
-            if pour.layer_id not in (1, 2):
-                continue
             p_net = str(pour.net or "").strip()
             if p_net in exempt_nets:
                 continue
             label = pour.name or pour.record_id or "?"
+            if type(pour.layer_id) is not int or pour.layer_id <= 0:
+                uncertain.append(f"非豁免铺铜 {label} 层 ID 无效（{pour.layer_id!r}），无法核对安装孔 {hlabel} 净空")
+                continue
+            if pour.layer_id not in (1, 2):
+                continue
             fp_map = board.filled_pours if isinstance(getattr(board, "filled_pours", None), dict) else {}
             fills = fp_map.get(pour.record_id) if pour.record_id else None
             if not getattr(pour, "has_fill_record", False) or not fills:
@@ -7132,7 +7140,7 @@ def eval_pcb_acid_trap_acute_angle(a: Assertion, ctx: Context) -> Result:
     for tr in board.tracks:
         if nets_filter is not None and tr.net not in nets_filter:
             continue
-        if not tr.source_layer_known or type(tr.layer_id) is not int:
+        if not tr.source_layer_known or type(tr.layer_id) is not int or tr.layer_id <= 0:
             unknown_tracks += 1
             continue
         if layer_filter is not None and tr.layer_id not in layer_filter:

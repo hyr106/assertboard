@@ -1368,6 +1368,60 @@ class EvidenceHardeningTest(unittest.TestCase):
                 )
                 self.assertEqual(res.verdict, Verdict.UNVERIFIABLE)
 
+    def test_via_in_pad_mounting_hole_pour_and_acid_trap_reject_invalid_layer(self):
+        from assertboard.assertion import Assertion, Verdict
+        from assertboard.evaluators import Context, evaluate
+        from assertboard.evidence.pcb import PcbBoard, PcbPad, PcbPour, PcbTrack, PcbVia
+
+        def _eval_board(board, assertion_dict):
+            ctx = Context(case_dir=".", netlist_path="", export_dir=".", pcb_path="mem.epcb2")
+            ctx._pcb = board
+            ctx._pcb_loaded = True
+            return evaluate(Assertion.from_dict(assertion_dict), ctx)
+
+        # 1) pcb_via_in_pad: bool/zero pad layer_id -> UNVERIFIABLE
+        for bad_lid in (True, 0, 1.0):
+            board_vip = PcbBoard(
+                path="mem.epcb2",
+                copper_layer_ids={1, 2},
+                pads=[
+                    PcbPad(designator="U1", pin="1", net="SIG", x_mil=0.0, y_mil=0.0, width_mil=20.0, height_mil=20.0, layer_id=bad_lid),  # type: ignore[arg-type]
+                    PcbPad(designator="U1", pin="2", net="GND", x_mil=200.0, y_mil=0.0, width_mil=20.0, height_mil=20.0, layer_id=1),
+                ],
+                vias=[PcbVia(net="GND", x_mil=500.0, y_mil=500.0, diameter_mil=20.0, hole_mil=10.0, via_type="NORMAL")],
+            )
+            with self.subTest(kind="via_in_pad", lid=repr(bad_lid)):
+                r = _eval_board(board_vip, {"id": "VIP-L", "kind": "pcb_via_in_pad_check", "params": {}})
+                self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
+        # 2) pcb_mounting_hole_clearance: bool/zero pour layer_id -> UNVERIFIABLE
+        for bad_lid in (True, 0, 2.0):
+            board_mh = PcbBoard(
+                path="mem.epcb2",
+                copper_layer_ids={1, 2},
+                outline_points=[(0.0, 0.0), (1000.0, 0.0), (1000.0, 1000.0), (0.0, 1000.0)],
+                pads=[PcbPad(designator="H1", pin="1", net="", x_mil=200.0, y_mil=200.0, width_mil=160.0, height_mil=160.0, hole_mil=126.0, layer_id=12)],
+                pours=[PcbPour(net="VCC", layer_id=bad_lid, record_id="P1", has_fill_record=False)],  # type: ignore[arg-type]
+            )
+            with self.subTest(kind="mounting_hole_pour", lid=repr(bad_lid)):
+                r = _eval_board(
+                    board_mh,
+                    {"id": "MH-L", "kind": "pcb_mounting_hole_clearance", "params": {"keepout_radius_mm": 3.0, "min_hole_mm": 2.5}},
+                )
+                self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
+        # 3) pcb_acid_trap_acute_angle: non-positive track layer_id -> UNVERIFIABLE
+        board_at = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1, 2},
+            tracks=[
+                PcbTrack(net="SIG", layer_id=0, width_mil=6.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0),
+                PcbTrack(net="SIG", layer_id=0, width_mil=6.0, x1=100.0, y1=0.0, x2=0.0, y2=10.0),
+            ],
+        )
+        r_at = _eval_board(board_at, {"id": "AT-L", "kind": "pcb_acid_trap_acute_angle", "params": {"min_angle_deg": 85.0}})
+        self.assertEqual(r_at.verdict, Verdict.UNVERIFIABLE)
+
 
 if __name__ == "__main__":
     unittest.main()
