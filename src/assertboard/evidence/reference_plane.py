@@ -565,9 +565,12 @@ def _ring_boundary_primitives(ring: list) -> list[tuple]:
                 raise ValueError("覆铜圆弧的起止点或扫角无效")
             sweep = math.radians(angle)
             offset = 0.5 / math.tan(sweep / 2.0)
-            cx = (point[0] + nxt[0]) / 2.0 - (nxt[1] - point[1]) * offset
-            cy = (point[1] + nxt[1]) / 2.0 + (nxt[0] - point[0]) * offset
-            radius = math.hypot(point[0] - cx, point[1] - cy)
+            cx = point[0] / 2.0 + nxt[0] / 2.0 - (nxt[1] - point[1]) * offset
+            cy = point[1] / 2.0 + nxt[1] / 2.0 + (nxt[0] - point[0]) * offset
+            rx, ry = point[0] - cx, point[1] - cy
+            if not (math.isfinite(cx) and math.isfinite(cy) and math.isfinite(rx) and math.isfinite(ry)):
+                raise ValueError("覆铜圆弧半径无效")
+            radius = math.hypot(rx, ry)
             if not (math.isfinite(radius) and radius > 0):
                 raise ValueError("覆铜圆弧半径无效")
             a0 = math.atan2(point[1] - cy, point[0] - cx)
@@ -580,22 +583,30 @@ def _ring_boundary_primitives(ring: list) -> list[tuple]:
 
 
 def _point_to_primitive_distance(px: float, py: float, prim: tuple) -> float:
+    from .connectivity import point_to_segment
+
     kind = prim[0]
     if kind == "L":
         _, x1, y1, x2, y2 = prim
-        dx, dy = x2 - x1, y2 - y1
-        l2 = dx * dx + dy * dy
-        t = 0.0 if l2 <= 0 else max(0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) / l2))
-        d = math.hypot(px - (x1 + t * dx), py - (y1 + t * dy))
+        d = point_to_segment(px, py, x1, y1, x2, y2)
+        return d if math.isfinite(d) else math.inf
     elif kind == "C":
         _, cx, cy, r = prim
-        return abs(math.hypot(px - cx, py - cy) - r)
+        dx, dy = px - cx, py - cy
+        if not (math.isfinite(dx) and math.isfinite(dy)):
+            return math.inf
+        d = abs(math.hypot(dx, dy) - r)
+        return d if math.isfinite(d) else math.inf
     else:
         _, cx, cy, r, a0, sweep = prim
         dx, dy = px - cx, py - cy
+        if not (math.isfinite(dx) and math.isfinite(dy)):
+            return math.inf
         d_center = math.hypot(dx, dy)
+        if not math.isfinite(d_center):
+            return math.inf
         if d_center <= 0:
-            return r
+            return r if math.isfinite(r) else math.inf
         ang = math.atan2(dy, dx)
         if sweep >= 0:
             rel = (ang - a0) % math.tau
@@ -604,11 +615,16 @@ def _point_to_primitive_distance(px: float, py: float, prim: tuple) -> float:
             rel = (a0 - ang) % math.tau
             on_arc = rel <= (-sweep) + 1e-7
         if on_arc:
-            return abs(d_center - r)
+            d = abs(d_center - r)
+            return d if math.isfinite(d) else math.inf
         p_s = (cx + r * math.cos(a0), cy + r * math.sin(a0))
         p_e = (cx + r * math.cos(a0 + sweep), cy + r * math.sin(a0 + sweep))
-        return min(math.hypot(px - p_s[0], py - p_s[1]), math.hypot(px - p_e[0], py - p_e[1]))
-    return d if math.isfinite(d) else math.inf
+        dsx, dsy = px - p_s[0], py - p_s[1]
+        dex, dey = px - p_e[0], py - p_e[1]
+        if not all(math.isfinite(v) for v in (dsx, dsy, dex, dey)):
+            return math.inf
+        d = min(math.hypot(dsx, dsy), math.hypot(dex, dey))
+        return d if math.isfinite(d) else math.inf
 
 
 def point_to_pour_copper_distance_mil(x_mil: float, y_mil: float, path: list) -> float:

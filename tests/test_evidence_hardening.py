@@ -1055,6 +1055,23 @@ class EvidenceHardeningTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 rp._primitive_to_primitive_distance_mil(a1, a2)
 
+    def test_point_to_primitive_distance_handles_huge_segment_and_circle_overflow(self):
+        import math
+
+        from assertboard.evidence import reference_plane as rp
+
+        # Huge segment at 1e200 previously hit l2=inf -> t=0.0 -> wrong 1e200; now exact 10.0
+        seg_200 = ("L", -1e200, 0.0, 1e200, 0.0)
+        self.assertAlmostEqual(rp._point_to_primitive_distance(0.0, 10.0, seg_200), 10.0, places=6)
+
+        # Overflowing diffs degrade to math.inf rather than NaN
+        seg_308 = ("L", -1e308, 0.0, 1e308, 0.0)
+        self.assertTrue(math.isinf(rp._point_to_primitive_distance(0.0, 10.0, seg_308)))
+        self.assertTrue(math.isinf(rp._point_to_primitive_distance(1e308, 0.0, ("C", -1e308, 0.0, 10.0))))
+        self.assertTrue(
+            math.isinf(rp._point_to_primitive_distance(1e308, 0.0, ("A", -1e308, 0.0, 10.0, 0.0, math.pi)))
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
