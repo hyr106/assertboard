@@ -2299,6 +2299,50 @@ class EvidenceHardeningTest(unittest.TestCase):
         )
         self.assertEqual(_eval_board(board_bool, len_ad_l1).verdict, Verdict.UNVERIFIABLE)
 
+    def test_diff_pair_length_match_rejects_bool_and_bad_layer_id(self):
+        from assertboard.assertion import Assertion, Verdict
+        from assertboard.evaluators import Context, evaluate
+        from assertboard.evidence.pcb import PcbArc, PcbBoard, PcbTrack
+
+        def _eval_board(board, assertion_dict):
+            ctx = Context(case_dir=".", netlist_path="", export_dir=".", pcb_path="mem.epcb2")
+            ctx._pcb = board
+            ctx._pcb_loaded = True
+            return evaluate(Assertion.from_dict(assertion_dict), ctx)
+
+        # Sub-case A: bool True on DP must NOT match layer_ids=[1]
+        board_a = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1},
+            tracks=[
+                PcbTrack(net="DP", layer_id=True, width_mil=5.0, x1=0.0, y1=0.0, x2=200.0, y2=0.0, record_id="TP"),  # type: ignore[arg-type]
+                PcbTrack(net="DN", layer_id=1, width_mil=5.0, x1=0.0, y1=20.0, x2=200.0, y2=20.0, record_id="TN"),
+            ],
+        )
+        res_a = _eval_board(
+            board_a,
+            {"id": "DP-BOOL-A", "kind": "pcb_diff_pair_length_match", "params": {"positive_net": "DP", "negative_net": "DN", "max_skew_mm": 0.5, "layer_ids": [1]}},
+        )
+        self.assertEqual(res_a.verdict, Verdict.UNVERIFIABLE)
+
+        # Sub-case B: without layer_ids, passing tracks on layer 1 + modeled arc with bool True -> UNVERIFIABLE
+        board_b = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1},
+            tracks=[
+                PcbTrack(net="DP", layer_id=1, width_mil=5.0, x1=0.0, y1=0.0, x2=200.0, y2=0.0, record_id="TP"),
+                PcbTrack(net="DN", layer_id=1, width_mil=5.0, x1=0.0, y1=20.0, x2=200.0, y2=20.0, record_id="TN"),
+            ],
+            arcs=[
+                PcbArc(net="DP", layer_id=True, width_mil=5.0, x1=200.0, y1=0.0, x2=210.0, y2=10.0, angle_deg=90.0, record_id="AP"),  # type: ignore[arg-type]
+            ],
+        )
+        res_b = _eval_board(
+            board_b,
+            {"id": "DP-BOOL-B", "kind": "pcb_diff_pair_length_match", "params": {"positive_net": "DP", "negative_net": "DN", "max_skew_mm": 0.5}},
+        )
+        self.assertEqual(res_b.verdict, Verdict.UNVERIFIABLE)
+
 
 if __name__ == "__main__":
     unittest.main()

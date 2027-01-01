@@ -3908,9 +3908,9 @@ def eval_pcb_diff_pair_length_match(a: Assertion, ctx: Context) -> Result:
         if rec.get("type") != "ARC" or rec.get("net") not in (pos_net, neg_net) or rec.get("modeled_arc"):
             continue
         lid = rec.get("layer_id")
-        if layer_filter and type(lid) is int and lid in board.copper_layer_ids and lid not in layer_filter:
+        if layer_filter and type(lid) is int and lid > 0 and lid in board.copper_layer_ids and lid not in layer_filter:
             continue
-        uncertain.append(f"网络 {rec.get('net')} 含未建模弧线走线（{rec.get('id') or '?'}），等长差未计入弧段")
+        uncertain.append(f"网络 {rec.get('net')} 含未建模弧线走线（{_safe_text(rec.get('id') or '?')}），等长差未计入弧段")
         break
 
     def _measure_net(net_name: str) -> tuple[float, int, int, tuple[float, float] | None]:
@@ -3919,48 +3919,62 @@ def eval_pcb_diff_pair_length_match(a: Assertion, ctx: Context) -> Result:
         arc_count = 0
         first_pt: tuple[float, float] | None = None
         for tr in board.tracks_of(net_name):
+            if tr.source_layer_known and (type(tr.layer_id) is not int or tr.layer_id <= 0):
+                uncertain.append(f"{net_name} 走线 {_safe_text(tr.record_id or '?')} 缺少有效铜层")
+                continue
             if layer_filter:
                 if not tr.source_layer_known:
-                    uncertain.append(f"{net_name} 走线 {tr.record_id or '?'} 缺少有效铜层")
+                    uncertain.append(f"{net_name} 走线 {_safe_text(tr.record_id or '?')} 缺少有效铜层")
                     continue
                 if tr.layer_id not in layer_filter:
                     continue
             vals = (tr.x1, tr.y1, tr.x2, tr.y2)
             if not tr.source_geometry_known or not _finite_nums(*vals):
-                uncertain.append(f"{net_name} 走线 {tr.record_id or '?'} 缺少有效端点几何")
+                uncertain.append(f"{net_name} 走线 {_safe_text(tr.record_id or '?')} 缺少有效端点几何")
                 continue
             seg = tr.length_mil
             if not math.isfinite(seg) or seg < 0:
-                uncertain.append(f"{net_name} 走线 {tr.record_id or '?'} 长度无效")
+                uncertain.append(f"{net_name} 走线 {_safe_text(tr.record_id or '?')} 长度无效")
                 continue
             new_total = total_mil + seg
             if not math.isfinite(new_total):
-                uncertain.append(f"{net_name} 走线累计长度溢出（{tr.record_id or '?'}）")
+                uncertain.append(f"{net_name} 走线累计长度溢出（{_safe_text(tr.record_id or '?')}）")
                 continue
             total_mil = new_total
             count += 1
             if first_pt is None:
-                first_pt = (_midpoint_mil(tr.x1, tr.x2), _midpoint_mil(tr.y1, tr.y2))
+                mid = (_midpoint_mil(tr.x1, tr.x2), _midpoint_mil(tr.y1, tr.y2))
+                if _finite_nums(*mid):
+                    first_pt = mid
         for arc in board.arcs_of(net_name):
+            if arc.source_layer_known and (type(arc.layer_id) is not int or arc.layer_id <= 0):
+                uncertain.append(f"{net_name} 弧线 {_safe_text(arc.record_id or '?')} 缺少有效铜层")
+                continue
             if layer_filter:
                 if not arc.source_layer_known:
-                    uncertain.append(f"{net_name} 弧线 {arc.record_id or '?'} 缺少有效铜层")
+                    uncertain.append(f"{net_name} 弧线 {_safe_text(arc.record_id or '?')} 缺少有效铜层")
                     continue
                 if arc.layer_id not in layer_filter:
                     continue
             seg = arc.length_mil
             if not arc.source_geometry_known or not math.isfinite(seg) or seg < 0:
-                uncertain.append(f"{net_name} 弧线 {arc.record_id or '?'} 缺少有效圆弧几何")
+                uncertain.append(f"{net_name} 弧线 {_safe_text(arc.record_id or '?')} 缺少有效圆弧几何")
                 continue
             new_total = total_mil + seg
             if not math.isfinite(new_total):
-                uncertain.append(f"{net_name} 圆弧累计长度溢出（{arc.record_id or '?'}）")
+                uncertain.append(f"{net_name} 圆弧累计长度溢出（{_safe_text(arc.record_id or '?')}）")
                 continue
             total_mil = new_total
             count += 1
             arc_count += 1
             if first_pt is None:
-                first_pt = arc.midpoint_mil
+                amid = arc.midpoint_mil
+                if _finite_nums(*amid):
+                    first_pt = amid
+                elif _finite_nums(arc.x1, arc.y1, arc.x2, arc.y2):
+                    cmid = (_midpoint_mil(arc.x1, arc.x2), _midpoint_mil(arc.y1, arc.y2))
+                    if _finite_nums(*cmid):
+                        first_pt = cmid
         return mil_to_mm(total_mil), count, arc_count, first_pt
 
     pos_mm, pos_cnt, pos_arcs, pos_anchor = _measure_net(pos_net)
@@ -3975,6 +3989,11 @@ def eval_pcb_diff_pair_length_match(a: Assertion, ctx: Context) -> Result:
         )
 
     skew_mm = abs(pos_mm - neg_mm)
+    if not _finite_nums(pos_mm, neg_mm, skew_mm):
+        return _unverifiable(
+            a,
+            f"PCB 差分走线等长（{pos_net} / {neg_net}）长度差非有限，无法核对",
+        )
     pos_note = f"{pos_cnt} 段（含 {pos_arcs} 弧）" if pos_arcs else f"{pos_cnt} 段"
     neg_note = f"{neg_cnt} 段（含 {neg_arcs} 弧）" if neg_arcs else f"{neg_cnt} 段"
     evidence = (
