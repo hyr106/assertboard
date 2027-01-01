@@ -140,6 +140,12 @@ def _id_list(ids: object, limit: int = 20) -> str:
     return shown
 
 
+def _safe_count(value: object) -> int:
+    if isinstance(value, bool):
+        return 0
+    return value if isinstance(value, int) else 0
+
+
 def build_pr_comment(report: dict, gate: dict, run_url: str = "") -> str:
     """生成 sticky PR 评论正文（纯函数，便于离线测试）。
 
@@ -177,11 +183,11 @@ def build_pr_comment(report: dict, gate: dict, run_url: str = "") -> str:
         lines.append(
             "| 断言汇总 | %d 条 · %d PASS / %d FAIL / %d UNVERIFIABLE / %d ERROR |"
             % (
-                int(summ.get("total", 0) or 0),
-                int(summ.get("pass", 0) or 0),
-                int(summ.get("fail", 0) or 0),
-                int(summ.get("unverifiable", 0) or 0),
-                int(summ.get("error", 0) or 0),
+                _safe_count(summ.get("total")),
+                _safe_count(summ.get("pass")),
+                _safe_count(summ.get("fail")),
+                _safe_count(summ.get("unverifiable")),
+                _safe_count(summ.get("error")),
             )
         )
     diff = gate.get("diff_summary") if isinstance(gate.get("diff_summary"), dict) else None
@@ -265,7 +271,8 @@ def upsert_pr_comment(api_url: str, repo: str, number: int, token: str, body: st
     for item in comments:
         if (
             isinstance(item, dict)
-            and PR_COMMENT_MARKER in (item.get("body") or "")
+            and isinstance(item.get("body"), str)
+            and PR_COMMENT_MARKER in item["body"]
             and isinstance(item.get("id"), int)
             and not isinstance(item.get("id"), bool)
         ):
@@ -295,7 +302,7 @@ def _maybe_post_pr_comment(args: argparse.Namespace, report_path: str, gate_json
     payload = _load_json(event_path) if event_path else None
     pr = payload.get("pull_request") if isinstance(payload, dict) and isinstance(payload.get("pull_request"), dict) else {}
     number = pr.get("number")
-    if not isinstance(number, int) or number <= 0:
+    if isinstance(number, bool) or not isinstance(number, int) or number <= 0:
         print("提示: 当前事件没有 pull_request 编号，跳过 PR 评论", file=sys.stderr)
         return "skipped"
 
@@ -319,9 +326,9 @@ def _maybe_post_pr_comment(args: argparse.Namespace, report_path: str, gate_json
             run_url = candidate
 
     report_obj = _load_json(report_path) or {}
-    body = build_pr_comment(report_obj, gate_obj, run_url)
     api_url = os.environ.get("GITHUB_API_URL", "https://api.github.com")
     try:
+        body = build_pr_comment(report_obj, gate_obj, run_url)
         action = upsert_pr_comment(api_url, repo, number, token, body)
     except Exception as exc:  # 评论失败绝不影响门禁结论与退出码
         print("警告: PR 评论写入失败（不影响门禁结果）: %s" % _inline(exc, 200), file=sys.stderr)

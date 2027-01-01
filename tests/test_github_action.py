@@ -645,6 +645,58 @@ class PrCommentTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "JSON 无效"):
                 mod._pr_request("GET", "https://api.github.com/test", "tok")
 
+    def test_pr_comment_rejects_bool_pr_number_and_tolerates_malformed_body_and_summary(self) -> None:
+        import argparse
+        import contextlib
+        import importlib.util
+        import io
+        from unittest import mock
+
+        spec = importlib.util.spec_from_file_location("ab_github_action_r69", HELPER_PATH)
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        # 1) summary 含非整数/布尔/列表值时不崩溃
+        body = mod.build_pr_comment(
+            {"case": "demo", "summary": {"total": "bad", "pass": True, "fail": [1]}},
+            {"case": "demo", "gate": {"passed": False}},
+        )
+        self.assertIn("0 条 · 0 PASS / 0 FAIL / 0 UNVERIFIABLE / 0 ERROR", body)
+
+        # 2) upsert_pr_comment 跳过非字符串 body（如 123）并更新真正的 sticky 评论
+        calls: list[tuple[str, str]] = []
+
+        def _fake_req(method, url, _token, _payload=None, timeout=30):
+            calls.append((method, url))
+            if method == "GET":
+                return [{"id": 1, "body": 123}, {"id": 2, "body": mod.PR_COMMENT_MARKER + " old"}]
+            return {"id": 2}
+
+        with mock.patch.object(mod, "_pr_request", side_effect=_fake_req):
+            action = mod.upsert_pr_comment("https://api.github.com", "o/r", 5, "tok", "new")
+        self.assertEqual(action, "updated")
+        self.assertEqual(calls[1][0], "PATCH")
+        self.assertTrue(calls[1][1].endswith("/comments/2"))
+
+        # 3) pull_request.number=true 被拒绝，不调用 upsert_pr_comment
+        with tempfile.TemporaryDirectory() as td:
+            ev_path = Path(td) / "event.json"
+            ev_path.write_text('{"pull_request":{"number":true}}', encoding="utf-8")
+            env = {
+                "GITHUB_EVENT_NAME": "pull_request",
+                "GITHUB_EVENT_PATH": str(ev_path),
+                "GITHUB_TOKEN": "tok",
+                "GITHUB_REPOSITORY": "o/r",
+            }
+            args = argparse.Namespace(pr_comment="auto")
+            with mock.patch.dict(os.environ, env, clear=False), mock.patch.object(
+                mod, "upsert_pr_comment"
+            ) as up, contextlib.redirect_stderr(io.StringIO()):
+                res = mod._maybe_post_pr_comment(args, "r.json", "g.json")
+        self.assertEqual(res, "skipped")
+        up.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()
