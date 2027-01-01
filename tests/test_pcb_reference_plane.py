@@ -103,6 +103,22 @@ class TestPcbReferencePlane(unittest.TestCase):
         self.assertIn(10.0, lengths)
         self.assertIn(20.0, lengths)
         self.assertIn(100.0, lengths)
+        for g in gaps:
+            self.assertTrue(math.isfinite(g.midpoint_mil[0]) and math.isfinite(g.midpoint_mil[1]))
+            if g.length_mil in (10.0, 20.0):
+                self.assertFalse(g.complete)
+            if g.length_mil == 100.0:
+                self.assertTrue(g.complete)
+
+        # Codex 交叉验证回归：极大坐标同网同层首尾相接不得静默判为 complete=True
+        t1 = PcbTrack("USB_DP", 1, 6, 1e16, 0.0, 1e16, 10.0, record_id="far1")
+        t2 = PcbTrack("USB_DP", 1, 6, 1e16, 10.0, 1e16, 20.0, record_id="far2")
+        pair_gaps = merge_connected_gaps([(t1, [(0.0, 10.0)]), (t2, [(0.0, 10.0)])])
+        self.assertTrue(pair_gaps)
+        if len(pair_gaps) > 1:
+            self.assertTrue(all(not g.complete for g in pair_gaps))
+        else:
+            self.assertEqual(pair_gaps[0].length_mil, 20.0)
 
     def test_filled_outline_passes_then_hole_fails_with_location(self):
         self.assertEqual(self.result().verdict, Verdict.PASS)

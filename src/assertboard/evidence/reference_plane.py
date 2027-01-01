@@ -355,6 +355,7 @@ def merge_connected_gaps(track_gaps: list[tuple[PcbTrack, list[Interval]]]) -> l
     adj: dict[tuple[int, int], list[tuple[int, int]]] = {(i, e): [] for i in range(len(pieces)) for e in (0, 1)}
     # Index only endpoints that actually reach a junction, including adjacent grid cells.
     cells = {}
+    incomplete_pieces: set[int] = set()
     for i, piece in enumerate(pieces):
         track = piece.track
         for end, point, touches in ((0, piece.p_start, piece.at_track_start),
@@ -365,8 +366,10 @@ def merge_connected_gaps(track_gaps: list[tuple[PcbTrack, list[Interval]]]) -> l
                 vx = point[0] / JUNCTION_TOL_MIL
                 vy = point[1] / JUNCTION_TOL_MIL
             except (OverflowError, ValueError, ZeroDivisionError):
+                incomplete_pieces.add(i)
                 continue
             if not (math.isfinite(vx) and math.isfinite(vy)) or abs(vx) > 1e15 or abs(vy) > 1e15:
+                incomplete_pieces.add(i)
                 continue
             x, y = math.floor(vx), math.floor(vy)
             for xx in range(x - 1, x + 2):
@@ -377,8 +380,14 @@ def merge_connected_gaps(track_gaps: list[tuple[PcbTrack, list[Interval]]]) -> l
                         try:
                             dist = math.dist(point, other_point)
                         except (OverflowError, ValueError):
+                            incomplete_pieces.add(i)
+                            incomplete_pieces.add(j)
                             continue
-                        if math.isfinite(dist) and dist <= JUNCTION_TOL_MIL:
+                        if not math.isfinite(dist):
+                            incomplete_pieces.add(i)
+                            incomplete_pieces.add(j)
+                            continue
+                        if dist <= JUNCTION_TOL_MIL:
                             adj[i, end].append((j, other_end))
                             adj[j, other_end].append((i, end))
             cells.setdefault((track.net, track.layer_id, x, y), []).append((i, end, point))
@@ -400,10 +409,11 @@ def merge_connected_gaps(track_gaps: list[tuple[PcbTrack, list[Interval]]]) -> l
                     if nxt not in visited_comp:
                         visited_comp.add(nxt)
                         stack.append(nxt)
+        comp_complete = not any(u in incomplete_pieces for u in comp)
         if len(comp) == 1:
             seg = pieces[comp[0]]
-            mid = ((seg.p_start[0] + seg.p_end[0]) / 2.0, (seg.p_start[1] + seg.p_end[1]) / 2.0)
-            merged.append(MergedReferenceGap(seg.length_mil, (seg,), mid))
+            mid = (seg.p_start[0] / 2.0 + seg.p_end[0] / 2.0, seg.p_start[1] / 2.0 + seg.p_end[1] / 2.0)
+            merged.append(MergedReferenceGap(seg.length_mil, (seg,), mid, complete=comp_complete))
             continue
 
         # An open chain or a ring has one continuation at most at each end.
@@ -420,6 +430,7 @@ def merge_connected_gaps(track_gaps: list[tuple[PcbTrack, list[Interval]]]) -> l
             merged.append(MergedReferenceGap(
                 math.fsum(seg.length_mil for seg, _ in chain),
                 tuple(seg for seg, _ in chain), _chain_midpoint(chain),
+                complete=comp_complete,
             ))
             continue
 
@@ -430,7 +441,7 @@ def merge_connected_gaps(track_gaps: list[tuple[PcbTrack, list[Interval]]]) -> l
         comp_sorted = sorted(comp)
         max_depth = min(len(comp_sorted), 16)
         remaining = 50000
-        complete = True
+        complete = comp_complete
 
         def dfs(
             u: int,
