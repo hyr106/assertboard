@@ -317,7 +317,11 @@ def arc_points(
     mx, my = x1 + dx / 2.0, y1 + dy / 2.0
     half = phi / 2.0
     tan_half = math.tan(half)
-    if abs(tan_half) <= 1e-12:
+    if (
+        abs(abs(angle_deg) - 360.0) <= 1e-6
+        or abs(abs(angle_deg) - 720.0) <= 1e-6
+        or abs(tan_half) <= 1e-12
+    ):
         return []
     # centre on perpendicular bisector; left normal for a CCW sweep
     nx, ny = -dy / chord, dx / chord
@@ -328,11 +332,16 @@ def arc_points(
         return []
     a0 = math.atan2(y1 - cy, x1 - cx)
     for i in range(n + 1):
-        ang = a0 + phi * i / n
-        px, py = cx + radius * math.cos(ang), cy + radius * math.sin(ang)
-        if not _finite(px, py):
-            return []
-        points.append((px, py))
+        if i == 0:
+            points.append((x1, y1))
+        elif i == n:
+            points.append((x2, y2))
+        else:
+            ang = a0 + phi * i / n
+            px, py = cx + radius * math.cos(ang), cy + radius * math.sin(ang)
+            if not _finite(px, py):
+                return []
+            points.append((px, py))
     return points
 
 

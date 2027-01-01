@@ -148,3 +148,19 @@ class TestIntentConstraints(unittest.TestCase):
         self.assertEqual(_pie_at("not_a_prod_kind", None), "")  # type: ignore[arg-type]
         _err_kp = _pie_at("key_part_present", {"parts": [{"designator": "R1", "zzz": "y", 1: "x"}]})  # type: ignore[dict-item]
         self.assertIn("不支持的字段", _err_kp)
+
+    def test_nominal_si_accepts_lowercase_r_for_ohm_only(self):
+        for value, numeric in [
+            ("100r", "100"),
+            ("4r7", "4.7"),
+            ("0.1r", "0.1"),
+            ("r22", "0.22"),
+            ("4r7Ω", "4.7"),
+        ]:
+            with self.subTest(value=value):
+                self.assertEqual(nominal_si(value, "ohm"), Decimal(numeric))
+        self.assertIsNone(nominal_si("100r", "F"))
+        self.assertIsNone(nominal_si("100r", "H"))
+        # m (毫) 与 M (兆) 仍须严格区分大小写
+        self.assertEqual(nominal_si("10m", "ohm"), Decimal("0.01"))
+        self.assertEqual(nominal_si("10M", "ohm"), Decimal("10000000"))

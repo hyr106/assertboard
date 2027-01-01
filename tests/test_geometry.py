@@ -306,6 +306,14 @@ class ExactClearanceEvaluatorTest(unittest.TestCase):
         r2 = evaluate(_a("pcb_via_pad_clearance", {"min_clearance_mm": 0.1}), _ctx(board=b2))
         self.assertEqual(r2.verdict, Verdict.PASS)
 
+    def test_arc_points_dot_pins_endpoints_and_rejects_near_full_turn(self):
+        pts = arc_points(0.0, 0.0, 10.0, 0.0, 180.0, "DOT", steps=4)
+        self.assertEqual(pts[0], (0.0, 0.0))
+        self.assertEqual(pts[-1], (10.0, 0.0))
+        for deg in (360.0, -360.0, 360.0 + 5e-7, -360.0 - 5e-7, 720.0, -720.0):
+            with self.subTest(deg=deg):
+                self.assertEqual(arc_points(0.0, 0.0, 10.0, 0.0, deg, "DOT"), [])
+
 
 if __name__ == "__main__":
     unittest.main()

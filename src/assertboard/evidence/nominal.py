@@ -20,6 +20,8 @@ def nominal_si(value: str, unit: str) -> Decimal | None:
         return None
     value = value.strip().replace("µ", "u").replace("μ", "u").replace("Ω", "Ω").replace("K", "k")
     value = re.sub(r"(?i:ohm)", "ohm", value)
+    if unit == "ohm":
+        value = value.replace("r", "R")
     if unit == "ohm" and re.fullmatch(r"(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)R", value):
         return Decimal(value[:-1])
     match = _STANDARD.fullmatch(value)
