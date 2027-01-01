@@ -391,9 +391,14 @@ def _render_pcb_svg(
             f'stroke="{col}" stroke-width="{w:.3f}" stroke-linecap="round" stroke-dasharray="0.6 0.25" opacity="0.86">{title}</line>'
         )
 
-    # 收集铜层清单（按物理叠层顺序：Top=1 -> Inner15.. -> Bottom=2）
+    # 收集铜层清单（按物理叠层顺序：Top=1 -> Inner15.. -> Bottom=2；严格排除 bool/非正/非整数）
     copper_layer_ids: list[int] = sorted(
-        {int(lid) for lid in (board.copper_layer_ids or set())} | set(by_layer.keys())
+        {
+            lid
+            for lid in (board.copper_layer_ids or set())
+            if isinstance(lid, int) and not isinstance(lid, bool) and lid > 0
+        }
+        | set(by_layer.keys())
     )
 
     def _layer_sort_key(lid: int) -> tuple[int, int]:

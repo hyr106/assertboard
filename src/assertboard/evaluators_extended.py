@@ -1299,12 +1299,15 @@ def eval_pcb_antenna_and_crystal_guard(a: Assertion, ctx: Context) -> Result:
         ):
             uncertain_geom.append(f"器件 {des} 焊盘几何非有限或为负，无法确定隔离区")
             continue
-        guarded += 1
         own_nets = {p.net for p in pads if p.net} | exempt_nets
         x0 = min(p.x_mil - p.width_mil / 2.0 for p in pads) - margin_mil
         x1 = max(p.x_mil + p.width_mil / 2.0 for p in pads) + margin_mil
         y0 = min(p.y_mil - p.height_mil / 2.0 for p in pads) - margin_mil
         y1 = max(p.y_mil + p.height_mil / 2.0 for p in pads) + margin_mil
+        if not _finite_nums(x0, x1, y0, y1):
+            uncertain_geom.append(f"器件 {des} 隔离区边界计算溢出，无法核对下方走线")
+            continue
+        guarded += 1
 
         def _seg_hits_box(
             sx1: float, sy1: float, sx2: float, sy2: float,

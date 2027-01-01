@@ -425,6 +425,19 @@ class TestAdvancedPcbAndOrphanKinds111To120(unittest.TestCase):
         r_ov = evaluate(_a("pcb_slot_and_board_cutout_clearance", params_ov), _ctx([], b_ov))
         self.assertEqual(r_ov.verdict, Verdict.UNVERIFIABLE, r_ov.evidence)
 
+    def test_antenna_crystal_guard_skips_overflowed_box_as_unverifiable(self):
+        # 焊盘中心 -1e308 且宽 1.7e308 时 x0 (-1e308 - 8.5e307) 溢出为 -inf，不得把无关走线误报为穿越隔离区 FAIL
+        board = PcbBoard(
+            path="ant_ov.epcb2",
+            pads=[PcbPad("Y1", "1", "XTAL", -1e308, 0.0, 1.7e308, 10.0, 1)],
+            tracks=[PcbTrack("OTHER", 1, 6.0, 0.0, 0.0, 100.0, 0.0, record_id="t1")],
+        )
+        r = evaluate(
+            _a("pcb_antenna_and_crystal_guard", {"designators": ["Y1"], "margin_mm": 1.0}),
+            _ctx([], board),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
+
 
 class TestRegistry140Kinds(unittest.TestCase):
     def test_exact_140_kinds_and_all_examples_valid(self):

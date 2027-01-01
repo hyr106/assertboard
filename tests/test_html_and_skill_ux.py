@@ -423,6 +423,23 @@ class HtmlAndSkillUxTest(unittest.TestCase):
             res2 = mod.preview_repairs(Path(CASE_BREATH))
         self.assertFalse(res2["regression_ok"])
 
+    def test_render_pcb_svg_filters_invalid_copper_layer_ids(self):
+        from assertboard.assertion import Report
+        from assertboard.evidence.pcb import PcbBoard, PcbTrack
+        from assertboard.html_report import _render_pcb_svg
+
+        board = PcbBoard(
+            path="layers.epcb2",
+            tracks=[PcbTrack("SIG", 2, 6.0, 0.0, 0.0, 100.0, 0.0, record_id="t1")],
+            copper_layer_ids={True, False, 0, -3, 1.5, "15", 2},  # type: ignore[arg-type]
+        )
+        report = Report(case="layers", generated_at="2027-01-01", results=[])
+        svg, meta = _render_pcb_svg(board, report)
+        self.assertTrue(svg)
+        self.assertTrue(meta["available"])
+        layer_ids = [item["id"] for item in meta["layer_entries"]]
+        self.assertEqual(layer_ids, [2])
+
 
 if __name__ == "__main__":
     unittest.main()
