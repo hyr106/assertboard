@@ -199,7 +199,7 @@ class PcbArc:
             chord = math.hypot(self.x2 - self.x1, self.y2 - self.y1)
             if not math.isfinite(chord) or chord <= 1e-9:
                 return math.nan
-            if str(self.arc_type).upper() == "CENT":
+            if _s(self.arc_type).upper() == "CENT":
                 # CENT: (x1, y1) 为圆心，(x2, y2) 为弧上起点，半径 = chord
                 res = chord * theta
             else:
@@ -417,7 +417,7 @@ class PcbBoard:
 
     def pad(self, designator: str, pin: str) -> PcbPad | None:
         for p in self.pads:
-            if p.designator == designator and p.pin == str(pin):
+            if p.designator == designator and p.pin == _s(pin):
                 return p
         return None
 
@@ -859,7 +859,7 @@ def load_pcb(path: str) -> PcbBoard:
     fill_versions: dict[str, int] = {}
     invalid_fill_ids: set[str] = set()
     for h, b in board_doc:
-        t = str(h.get("type", ""))
+        t = _s(h.get("type", ""))
         if t == "POURED":
             rid = _parse_id(h.get("id"))
             if len(rid) == 2 and rid[0] == "POURED" and rid[1]:

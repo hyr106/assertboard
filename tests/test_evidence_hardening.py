@@ -505,6 +505,63 @@ class EvidenceHardeningTest(unittest.TestCase):
                 self.assertEqual(res.verdict, Verdict.FAIL)
                 self.assertIn(expected, res.violations[0].actual)
 
+    def test_load_schematic_skips_esch2_dir_and_pcb_pad_handles_unprintable_pin(self):
+        from pathlib import Path
+
+        from assertboard.evidence.pcb import PcbArc, PcbBoard, PcbPad
+        from assertboard.evidence.schematic import SchematicParseError, load_schematic
+
+        class _BadStr:
+            def __str__(self):
+                raise RuntimeError("boom")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            decoy = root / "decoy.esch2"
+            decoy.mkdir()
+            with self.assertRaises(SchematicParseError):
+                load_schematic(str(root))
+
+            valid = root / "P1.esch2"
+            valid.write_text(
+                '{"type":"DOCHEAD"}||{"docType":1,"uuid":"p1"}|\n',
+                encoding="utf-8",
+            )
+            sch = load_schematic(str(root))
+            self.assertEqual(len(sch.pages), 1)
+            self.assertEqual(sch.pages[0].file, "P1.esch2")
+
+        board = PcbBoard(
+            path="mem.epcb2",
+            pads=[
+                PcbPad(
+                    designator="U1",
+                    pin="1",
+                    net="GND",
+                    x_mil=0.0,
+                    y_mil=0.0,
+                    width_mil=20.0,
+                    height_mil=20.0,
+                    layer_id=1,
+                )
+            ],
+        )
+        self.assertIsNone(board.pad("U1", _BadStr()))  # type: ignore[arg-type]
+        self.assertIsNotNone(board.pad("U1", "1"))
+
+        arc = PcbArc(
+            layer_id=1,
+            net="SIG",
+            x1=0.0,
+            y1=0.0,
+            x2=100.0,
+            y2=0.0,
+            angle_deg=90.0,
+            width_mil=6.0,
+            arc_type=_BadStr(),  # type: ignore[arg-type]
+        )
+        self.assertGreater(arc.length_mil, 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()

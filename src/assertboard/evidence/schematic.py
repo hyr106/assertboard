@@ -491,7 +491,13 @@ def load_schematic(sch_dir: str) -> Schematic:
         raise SchematicParseError(f"原理图目录不存在: {_safe_text(sch_dir_s)}")
 
     try:
-        files = sorted(f for f in os.listdir(sch_dir_s) if isinstance(f, str) and f.endswith(".esch2"))
+        files = sorted(
+            f
+            for f in os.listdir(sch_dir_s)
+            if isinstance(f, str)
+            and f.endswith(".esch2")
+            and os.path.isfile(os.path.join(sch_dir_s, f))
+        )
     except (OSError, TypeError, ValueError) as exc:
         raise SchematicParseError(f"原理图目录不可读: {_safe_text(sch_dir_s)}: {_safe_text(exc)}") from exc
     if not files:
