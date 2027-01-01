@@ -550,10 +550,14 @@ def eval_pcb_track_pad_clearance(a: Assertion, ctx: Context) -> Result:
         ):
             uncertain = True
             continue
-        if layer_filter and t.source_layer_known and t.layer_id not in layer_filter:
-            continue
-        if layer_filter and not t.source_layer_known:
+        if (
+            not t.source_layer_known
+            or type(t.layer_id) is not int
+            or t.layer_id <= 0
+        ):
             uncertain = True
+            continue
+        if layer_filter and t.layer_id not in layer_filter:
             continue
         half_w = max(t.width_mil, 0.0) / 2.0
         txmin, txmax = min(t.x1, t.x2), max(t.x1, t.x2)
@@ -564,6 +568,9 @@ def eval_pcb_track_pad_clearance(a: Assertion, ctx: Context) -> Result:
                 uncertain = True
                 continue
             if p.width_mil <= 0 or p.height_mil <= 0 or p.hole_mil < 0:
+                uncertain = True
+                continue
+            if type(p.layer_id) is not int or p.layer_id <= 0:
                 uncertain = True
                 continue
             pad_is_multi = p.layer_id == 12 or p.hole_mil > 0
@@ -618,10 +625,14 @@ def eval_pcb_track_pad_clearance(a: Assertion, ctx: Context) -> Result:
         ):
             uncertain = True
             continue
-        if layer_filter and getattr(arc, "source_layer_known", True) and arc.layer_id not in layer_filter:
-            continue
-        if layer_filter and not getattr(arc, "source_layer_known", True):
+        if (
+            not getattr(arc, "source_layer_known", True)
+            or type(arc.layer_id) is not int
+            or arc.layer_id <= 0
+        ):
             uncertain = True
+            continue
+        if layer_filter and arc.layer_id not in layer_filter:
             continue
         half_w = max(arc.width_mil, 0.0) / 2.0
         for p in pads:
@@ -630,6 +641,9 @@ def eval_pcb_track_pad_clearance(a: Assertion, ctx: Context) -> Result:
                 uncertain = True
                 continue
             if p.width_mil <= 0 or p.height_mil <= 0 or p.hole_mil < 0:
+                uncertain = True
+                continue
+            if type(p.layer_id) is not int or p.layer_id <= 0:
                 uncertain = True
                 continue
             pad_is_multi = p.layer_id == 12 or p.hole_mil > 0

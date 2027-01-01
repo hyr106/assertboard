@@ -1191,6 +1191,42 @@ class EvidenceHardeningTest(unittest.TestCase):
         self.assertEqual(r_va.verdict, Verdict.UNVERIFIABLE)
         self.assertIn("溢出", r_va.note)
 
+    def test_track_pad_clearance_rejects_unknown_or_bool_layer_without_filter(self):
+        from assertboard.assertion import Assertion, Verdict
+        from assertboard.evaluators import Context, evaluate
+        from assertboard.evidence.pcb import PcbArc, PcbBoard, PcbPad, PcbTrack
+
+        a = Assertion.from_dict(
+            {"id": "TP-1", "kind": "pcb_track_pad_clearance", "params": {"min_clearance_mm": 0.2}}
+        )
+        for label, tracks, arcs, pads in (
+            (
+                "unknown_track_layer",
+                [PcbTrack(net="SIG", layer_id=1, width_mil=6.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0, source_layer_known=False)],
+                [],
+                [PcbPad(designator="U1", pin="1", net="GND", x_mil=50.0, y_mil=200.0, width_mil=20.0, height_mil=20.0, layer_id=1)],
+            ),
+            (
+                "bool_arc_layer",
+                [],
+                [PcbArc(net="SIG", layer_id=True, width_mil=6.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0, angle_deg=90.0)],  # type: ignore[arg-type]
+                [PcbPad(designator="U1", pin="1", net="GND", x_mil=50.0, y_mil=200.0, width_mil=20.0, height_mil=20.0, layer_id=1)],
+            ),
+            (
+                "bool_pad_layer",
+                [PcbTrack(net="SIG", layer_id=1, width_mil=6.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0)],
+                [],
+                [PcbPad(designator="U1", pin="1", net="GND", x_mil=50.0, y_mil=200.0, width_mil=20.0, height_mil=20.0, layer_id=True)],  # type: ignore[arg-type]
+            ),
+        ):
+            board = PcbBoard(path="mem.epcb2", copper_layer_ids={1}, tracks=tracks, arcs=arcs, pads=pads)
+            ctx = Context(case_dir=".", netlist_path="", export_dir=".", pcb_path="mem.epcb2")
+            ctx._pcb = board
+            ctx._pcb_loaded = True
+            with self.subTest(label=label):
+                res = evaluate(a, ctx)
+                self.assertEqual(res.verdict, Verdict.UNVERIFIABLE)
+
 
 if __name__ == "__main__":
     unittest.main()
