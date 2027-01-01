@@ -2116,6 +2116,66 @@ class EvidenceHardeningTest(unittest.TestCase):
         )
         self.assertEqual(r_nl_bool.verdict, Verdict.UNVERIFIABLE)
 
+    def test_track_pair_clearance_rejects_bool_layer_id_on_tracks_and_arcs(self):
+        from assertboard.assertion import Assertion, Verdict
+        from assertboard.evaluators import Context, evaluate
+        from assertboard.evidence.pcb import PcbArc, PcbBoard, PcbTrack
+
+        def _eval_board(board, assertion_dict):
+            ctx = Context(case_dir=".", netlist_path="", export_dir=".", pcb_path="mem.epcb2")
+            ctx._pcb = board
+            ctx._pcb_loaded = True
+            return evaluate(Assertion.from_dict(assertion_dict), ctx)
+
+        # Sub-case A: bool True on net A must NOT be treated as copper layer 1
+        board_a = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1},
+            tracks=[
+                PcbTrack(net="A", layer_id=True, width_mil=10.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0, record_id="TA"),  # type: ignore[arg-type]
+                PcbTrack(net="B", layer_id=1, width_mil=10.0, x1=0.0, y1=200.0, x2=100.0, y2=200.0, record_id="TB"),
+            ],
+        )
+        res_a = _eval_board(
+            board_a,
+            {"id": "CLR-BOOL-A", "kind": "pcb_track_pair_clearance", "params": {"nets": ["A", "B"], "min_clearance_mm": 0.2, "layer_ids": [1]}},
+        )
+        self.assertEqual(res_a.verdict, Verdict.UNVERIFIABLE)
+
+        # Sub-case B: valid passing pair on layer 2 + corrupt bool layer track must NOT be silently dropped
+        board_b = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1, 2},
+            tracks=[
+                PcbTrack(net="A", layer_id=2, width_mil=10.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0, record_id="TA2"),
+                PcbTrack(net="B", layer_id=2, width_mil=10.0, x1=0.0, y1=200.0, x2=100.0, y2=200.0, record_id="TB2"),
+                PcbTrack(net="A", layer_id=True, width_mil=10.0, x1=0.0, y1=50.0, x2=100.0, y2=50.0, record_id="TABOOL"),  # type: ignore[arg-type]
+            ],
+        )
+        res_b = _eval_board(
+            board_b,
+            {"id": "CLR-BOOL-B", "kind": "pcb_track_pair_clearance", "params": {"nets": ["A", "B"], "min_clearance_mm": 0.2, "layer_ids": [2]}},
+        )
+        self.assertEqual(res_b.verdict, Verdict.UNVERIFIABLE)
+
+        # Sub-case C: valid passing pair on layer 2 + corrupt bool layer modeled arc must NOT be silently dropped
+        board_c = PcbBoard(
+            path="mem.epcb2",
+            copper_layer_ids={1, 2},
+            tracks=[
+                PcbTrack(net="A", layer_id=2, width_mil=10.0, x1=0.0, y1=0.0, x2=100.0, y2=0.0, record_id="TA2"),
+                PcbTrack(net="B", layer_id=2, width_mil=10.0, x1=0.0, y1=200.0, x2=100.0, y2=200.0, record_id="TB2"),
+            ],
+            arcs=[
+                PcbArc(net="A", layer_id=True, width_mil=10.0, x1=0.0, y1=50.0, x2=50.0, y2=100.0, angle_deg=90.0, record_id="AABOOL"),  # type: ignore[arg-type]
+            ],
+        )
+        res_c = _eval_board(
+            board_c,
+            {"id": "CLR-BOOL-C", "kind": "pcb_track_pair_clearance", "params": {"nets": ["A", "B"], "min_clearance_mm": 0.2, "layer_ids": [2]}},
+        )
+        self.assertEqual(res_c.verdict, Verdict.UNVERIFIABLE)
+
 
 if __name__ == "__main__":
     unittest.main()

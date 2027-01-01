@@ -2650,12 +2650,26 @@ def eval_pcb_track_pair_clearance(a: Assertion, ctx: Context) -> Result:
     for track in board.tracks:
         if track.net not in (left, right):
             continue
-        if selected and track.source_layer_known and track.layer_id not in selected:
+        if (
+            selected
+            and track.source_layer_known
+            and type(track.layer_id) is int
+            and track.layer_id > 0
+            and track.layer_id in board.copper_layer_ids
+            and track.layer_id not in selected
+        ):
             continue
         values = (track.x1, track.y1, track.x2, track.y2, track.width_mil)
-        if (not track.source_layer_known or track.layer_id not in board.copper_layer_ids
-                or not track.source_geometry_known or not _finite_nums(*values)
-                or track.width_mil <= 0 or (track.x1, track.y1) == (track.x2, track.y2)):
+        if (
+            not track.source_layer_known
+            or type(track.layer_id) is not int
+            or track.layer_id <= 0
+            or track.layer_id not in board.copper_layer_ids
+            or not track.source_geometry_known
+            or not _finite_nums(*values)
+            or track.width_mil <= 0
+            or (track.x1, track.y1) == (track.x2, track.y2)
+        ):
             unknown += 1
             continue
         tracks.setdefault(track.layer_id, {}).setdefault(track.net, []).append(track)
@@ -2677,13 +2691,16 @@ def eval_pcb_track_pair_clearance(a: Assertion, ctx: Context) -> Result:
                     unknown += 1
                     continue
                 gap = max(0.0, distance - first.width_mil / 2 - second.width_mil / 2)
+                if not math.isfinite(gap):
+                    unknown += 1
+                    continue
                 if gap < nearest:
                     nearest, closest = gap, (first, second)
         if nearest == math.inf:
             continue
         measured_layers.add(layer)
         measurements.append(
-            f"铜层 {layer} 最小 {mil_to_mm(nearest):.6g} mm（{len(left_traces) * len(right_traces)} 对）"
+            f"铜层 {_safe_param_repr(layer)} 最小 {mil_to_mm(nearest):.6g} mm（{len(left_traces) * len(right_traces)} 对）"
         )
         if nearest + 1e-6 < minimum_mil:
             first, second = closest
@@ -2691,7 +2708,11 @@ def eval_pcb_track_pair_clearance(a: Assertion, ctx: Context) -> Result:
                 net=f"{left} / {right}",
                 expected=f">= {minimum_mm:g} mm",
                 actual=f"{mil_to_mm(nearest):.6g} mm（{nearest:.6g} mil）",
-                detail=f"铜层 {layer}，图元 {first.record_id or '?'} / {second.record_id or '?'}，坐标为前一线段中点",
+                detail=(
+                    f"铜层 {_safe_param_repr(layer)}，"
+                    f"图元 {_safe_text(first.record_id or '?')} / {_safe_text(second.record_id or '?')}，"
+                    "坐标为前一线段中点"
+                ),
                 pcb_x_mm=f"{mil_to_mm(_midpoint_mil(first.x1, first.x2)):.4f}",
                 pcb_y_mm=f"{mil_to_mm(_midpoint_mil(first.y1, first.y2)):.4f}",
             ))
@@ -2711,17 +2732,27 @@ def eval_pcb_track_pair_clearance(a: Assertion, ctx: Context) -> Result:
     if any(
         not isinstance(item, dict) or (
             item.get("type") == "ARC" and item.get("net") in (left, right)
-            and (not selected or type(item.get("layer_id")) is not int
-                 or item["layer_id"] not in board.copper_layer_ids or item["layer_id"] in selected)
+            and (
+                not selected
+                or type(item.get("layer_id")) is not int
+                or item["layer_id"] <= 0
+                or item["layer_id"] not in board.copper_layer_ids
+                or item["layer_id"] in selected
+            )
         )
         for item in board.unmodeled_copper
     ):
         gaps.append("范围内含待复核的弧线走线或格式异常记录")
     modeled_arcs = []
     for arc in board.arcs_of(left) + board.arcs_of(right):
-        if selected and getattr(arc, "source_layer_known", True) \
-                and arc.layer_id in board.copper_layer_ids \
-                and arc.layer_id not in selected:
+        if (
+            selected
+            and getattr(arc, "source_layer_known", True)
+            and type(arc.layer_id) is int
+            and arc.layer_id > 0
+            and arc.layer_id in board.copper_layer_ids
+            and arc.layer_id not in selected
+        ):
             continue
         modeled_arcs.append(arc)
     if modeled_arcs:
