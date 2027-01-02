@@ -648,8 +648,9 @@ def _parse_path(path: list) -> tuple[list[tuple[float, float]], bool]:
             cmd = item.upper()
             if cmd in {"ARC", "CARC", "A"}:
                 has_arc = True
-                if cmd in {"ARC", "CARC"} and i + 3 < n and all(_finite_number(path[k]) for k in (i + 1, i + 2, i + 3)):
-                    pts.append((float(path[i + 2]), float(path[i + 3])))
+                if cmd in {"ARC", "CARC"}:
+                    if i + 3 < n and all(_finite_number(path[k]) for k in (i + 1, i + 2, i + 3)):
+                        pts.append((float(path[i + 2]), float(path[i + 3])))
                     i += 4
                     continue
             elif cmd == "C":
@@ -716,9 +717,7 @@ def _parse_silk_polyline(path: object) -> tuple[list[tuple[float, float]], bool]
             if cmd == "L":
                 if i + 2 < n and _finite_number(path[i + 1]) and _finite_number(path[i + 2]):
                     pts.append((float(path[i + 1]), float(path[i + 2])))
-                    i += 3
-                    continue
-                i += 1
+                i += 3
                 continue
             if cmd in {"ARC", "CARC", "A"}:
                 if i + 3 < n and all(_finite_number(path[k]) for k in (i + 1, i + 2, i + 3)):
@@ -729,9 +728,7 @@ def _parse_silk_polyline(path: object) -> tuple[list[tuple[float, float]], bool]
                         steps = max(4, min(96, int(math.ceil(abs(ang) / 5.0))))
                         seg = arc_points(pts[-1][0], pts[-1][1], ex, ey, ang, "DOT", steps=steps)
                         pts.extend(seg[1:] if len(seg) > 1 else [(ex, ey)])
-                    i += 4
-                    continue
-                i += 1
+                i += 4
                 continue
             i += 1
             continue

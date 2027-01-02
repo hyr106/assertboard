@@ -2981,6 +2981,19 @@ class EvidenceHardeningTest(unittest.TestCase):
                 self.assertEqual(pts_silk, [])
                 self.assertTrue(closed_silk)
 
+    def test_pcb_polyline_bad_command_args_do_not_shift_vertices(self):
+        from assertboard.evidence.pcb import _parse_polygons, _parse_silk_polyline
+
+        pts_poly, has_arc = _parse_polygons([["ARC", 90, 10, float("inf"), 20, 30]])
+        self.assertTrue(has_arc)
+        self.assertEqual(pts_poly, [[(20.0, 30.0)]])
+
+        pts_silk_l, _ = _parse_silk_polyline(["L", 10, float("inf"), "L", 20, 30])
+        self.assertEqual(pts_silk_l, [(20.0, 30.0)])
+
+        pts_silk_arc, _ = _parse_silk_polyline([0, 0, "ARC", float("inf"), 10, 10, "L", 20, 30])
+        self.assertEqual(pts_silk_arc, [(0.0, 0.0), (20.0, 30.0)])
+
 
 if __name__ == "__main__":
     unittest.main()
