@@ -2865,6 +2865,31 @@ class EvidenceHardeningTest(unittest.TestCase):
                         case_dir=bad,  # type: ignore[arg-type]
                     )
 
+    def test_doctor_probe_lceda_cli_parses_string_false_flags(self):
+        import json
+        from types import SimpleNamespace
+        from unittest import mock
+        from assertboard.doctor import _probe_lceda_cli
+
+        fake_out = json.dumps({
+            "ok": True,
+            "value": {
+                "connected": "false",
+                "versionMatch": "0",
+                "halfOfflineMode": "false",
+                "isHalfOfflineMode": True,
+            },
+        })
+        with mock.patch("assertboard.doctor.shutil.which", return_value="lceda-pro"):
+            with mock.patch(
+                "assertboard.doctor.subprocess.run",
+                return_value=SimpleNamespace(returncode=0, stdout=fake_out, stderr=""),
+            ):
+                info = _probe_lceda_cli(check_eda=True, timeout=5.0)
+        self.assertFalse(info["connected"])
+        self.assertFalse(info["version_match"])
+        self.assertTrue(info["half_offline"])
+
 
 if __name__ == "__main__":
     unittest.main()

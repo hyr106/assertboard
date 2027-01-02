@@ -51,6 +51,16 @@ def _unique_json_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return out
 
 
+def _bool_flag(value: object) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int):
+        return value != 0
+    if isinstance(value, str):
+        return value.strip().lower() in ("true", "1", "yes", "on")
+    return False
+
+
 def _probe_lceda_cli(*, check_eda: bool = True, timeout: float = 15.0) -> dict[str, Any]:
     if not check_eda:
         return {"checked": False, "available": False, "note": "已通过 --no-eda 跳过本机 CLI 探测"}
@@ -108,11 +118,14 @@ def _probe_lceda_cli(*, check_eda: bool = True, timeout: float = 15.0) -> dict[s
             if isinstance(ver, str):
                 info["version"] = ver.strip()
             if "connected" in data:
-                info["connected"] = bool(data.get("connected"))
+                info["connected"] = _bool_flag(data.get("connected"))
             if "versionMatch" in data:
-                info["version_match"] = bool(data.get("versionMatch"))
+                info["version_match"] = _bool_flag(data.get("versionMatch"))
             if "halfOfflineMode" in data or "isHalfOfflineMode" in data:
-                info["half_offline"] = bool(data.get("halfOfflineMode") or data.get("isHalfOfflineMode"))
+                info["half_offline"] = (
+                    _bool_flag(data.get("halfOfflineMode"))
+                    or _bool_flag(data.get("isHalfOfflineMode"))
+                )
         else:
             info["doctor_ok"] = d.returncode == 0
     except Exception as exc:
