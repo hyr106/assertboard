@@ -404,8 +404,8 @@ python -m assertboard spice tmp/spice-operating-point.json
 - `Source Current` 表中的电压源支路名写作 `v1#branch`；快照保留原始键名，断言 `checks`
   里写 `"name": "v1"` 或 `"name": "v1#branch"` 都能命中（支路查询对 `#branch` 后缀等价互通）。
 - `.op` 日志在 `Source Current` 表后紧跟 `Resistor models` / `Resistor` / `Vsource` 参数表；
-  解析器在已读到数据行后遇到空行或非数值行即结束当前表，不会把 `rsh`、`narrow`、`i`、`p`
-  等模型参数误当成支路电流。
+  首条测量前允许空行和分隔线。遇到模型标题等非数据行时，即使当前表为空也立即结束该表，
+  防止将 `rsh`、`narrow` 等模型参数误当成测量值。另一张表中的有效测量仍可核对。
 
 JSON 快照格式：
 

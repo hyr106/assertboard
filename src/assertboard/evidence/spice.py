@@ -169,9 +169,8 @@ def parse_ngspice_text(text: str) -> dict:
             raise SpiceError(f"非有限数值: {line.strip()}")
         m = _NODE_LINE_RE.match(line)
         if not m:
-            # 遇到任何非「名称+数值」行都结束当前表，防止串入器件模型参数
-            if mode_rows > 0 or not line[:1].isspace():
-                mode = ""
+            # 空表后也可能直接接缩进的模型标题，不能再把后面的参数当成测量值。
+            mode = ""
             continue
         name, num_text = m.group(1), m.group(2)
         try:

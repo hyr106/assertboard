@@ -1542,6 +1542,25 @@ class TestSpiceOperatingPoint(unittest.TestCase):
         self.assertEqual(r.violations[0].actual, "3.3000002 V")
         self.assertIn("3.3000001", r.violations[0].expected)
 
+    def test_empty_table_stops_before_indented_model_parameters(self):
+        tail = " Resistor models (Simple linear resistor)\n      model R\n\n        rsh 0\n"
+        for header, other, kind in (
+            ("Source Current", "Node Voltage\nvin 5\n", "current"),
+            ("Node Voltage", "Source Current\nv1#branch -0.1\n", "node"),
+        ):
+            with self.subTest(header=header):
+                empty = header + "\n------ -------\n\n" + tail
+                with self.assertRaises(sp.SpiceError):
+                    sp.parse_ngspice_text(empty)
+                path = Path(self.dir, "empty.log")
+                path.write_text(other + empty, encoding="utf-8")
+                check = _a("spice_operating_point", {
+                    "snapshot": path.name, "checks": [{"kind": kind, "name": "rsh", "max": 0}],
+                })
+                result = evaluate(check, _ctx([], self.dir))
+                self.assertEqual(result.verdict, Verdict.UNVERIFIABLE)
+                self.assertEqual(sp.parse_ngspice_text(empty + other), sp.parse_ngspice_text(other))
+
     def test_real_ngspice41_log_does_not_leak_model_parameter_tables(self):
         """真实 ngspice-41 -b 输出：Source 表后紧跟 Resistor models / Vsource 参数表。"""
         text = (
