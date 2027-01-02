@@ -43,13 +43,15 @@ _SOURCE_HEADER_RE = re.compile(r"^\s*Source\s+Current\s*$", re.I)
 _DASH_RE = re.compile(r"^[\s\-]+$")
 _SIM_RE = re.compile(r"^\*\*\s*(ngspice-[0-9A-Za-z_.+-]+)", re.I | re.M)
 # ngspice 对数字开头的网络名（如 3V3）会输出 V(3v3)，普通网络名输出裸名（如 vin）
+_SIGNAL_PREFIX = r"^\s*([Vv]\([^()\s]+\)|[A-Za-z0-9_][\w.:\-\[\]#/$]*)\s+"
 _NODE_LINE_RE = re.compile(
-    r"^\s*((?:[Vv]\([^()\s]+\))|(?:[A-Za-z0-9_][\w.:\-\[\]#/$]*))\s+([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*$"
+    _SIGNAL_PREFIX + r"([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*$"
 )
 _NONFINITE_LINE_RE = re.compile(
-    r"^\s*((?:[Vv]\([^()\s]+\))|(?:[A-Za-z0-9_][\w.:\-\[\]#/$]*))\s+([-+]?(?:nan|inf|infinity))\s*$",
+    _SIGNAL_PREFIX + r"([-+]?(?:nan|inf|infinity))\s*$",
     re.I,
 )
+_MEASUREMENT_PREFIX_RE = re.compile(_SIGNAL_PREFIX + r"(?:[-+]?(?:\d|\.\d)|\*{3,})")
 _V_WRAP_RE = re.compile(r"^[Vv]\(([^()\s]+)\)$")
 
 
@@ -169,6 +171,9 @@ def parse_ngspice_text(text: str) -> dict:
             raise SpiceError(f"非有限数值: {line.strip()}")
         m = _NODE_LINE_RE.match(line)
         if not m:
+            # 损坏的测量行不能截断表格，否则后面的冲突读数会被静默忽略。
+            if _MEASUREMENT_PREFIX_RE.match(line):
+                raise SpiceError(f"工作点测量行格式无效: {line.strip()[:160]}")
             # 空表后也可能直接接缩进的模型标题，不能再把后面的参数当成测量值。
             mode = ""
             continue

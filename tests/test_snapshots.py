@@ -1542,6 +1542,23 @@ class TestSpiceOperatingPoint(unittest.TestCase):
         self.assertEqual(r.violations[0].actual, "3.3000002 V")
         self.assertIn("3.3000001", r.violations[0].expected)
 
+    def test_damaged_measurement_cannot_hide_conflicting_rows(self):
+        path = Path(self.dir, "broken.log")
+        for header, kind, name, alias in (
+            ("Node Voltage", "node", "out", "V(OUT)"),
+            ("Source Current", "current", "v1", "V1#branch"),
+        ):
+            check = _a("spice_operating_point", {
+                "snapshot": path.name, "checks": [{"kind": kind, "name": name, "max": 1}],
+            })
+            for token in ("1.23e+", "-0,25", "*****", "2.0 extra"):
+                with self.subTest(header=header, token=token):
+                    text = f"{header}\n{name} 0.5\nbad {token}\n{alias} 5\n"
+                    path.write_text(text, encoding="utf-8")
+                    self.assertEqual(evaluate(check, _ctx([], self.dir)).verdict, Verdict.UNVERIFIABLE)
+                    with self.assertRaisesRegex(sp.SpiceError, "bad"):
+                        sp.parse_ngspice_text(text)
+
     def test_empty_table_stops_before_indented_model_parameters(self):
         tail = " Resistor models (Simple linear resistor)\n      model R\n\n        rsh 0\n"
         for header, other, kind in (
