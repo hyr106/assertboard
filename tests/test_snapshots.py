@@ -1937,6 +1937,26 @@ class TestSupplySnapshotProducer(unittest.TestCase):
             self.assertIn(val, sup.LIFECYCLE_VALUES)
             self.assertNotEqual(val, "active", unknown)
 
+    def test_html_underflow_cannot_be_exported_as_zero_price_or_zero_stock(self):
+        page = self._html({"productPriceList": [
+            {"ladder": 100, "currencyPrice": "TOKEN", "productPrice": "0.02"},
+            {"ladder": 1000, "currencyPrice": 0.01},
+        ]})
+        for token in ("1e-400", "-1e-400", json.dumps("0." + "0" * 400 + "1")):
+            with self.subTest(token=token):
+                item = sf.parse_lcsc_product_html(page.replace('"TOKEN"', token))
+                snap = sf.build_supply_snapshot([item])
+                json.dumps(snap, allow_nan=False)
+                part = snap["parts"]["C25804"]
+                self.assertEqual(part["stock"], 12672300)
+                self.assertNotIn("price_tiers", part)
+                self.assertNotIn("unit_price", part)
+        for token in ("0e-400", '"0.000"'):
+            item = sf.parse_lcsc_product_html(page.replace('"TOKEN"', token))
+            self.assertEqual(item["part"]["unit_price"], 0)
+        with self.assertRaisesRegex(sup.SnapshotError, "stockNumber"):
+            sf.parse_lcsc_product_html(self._html().replace("12672300", "1e-400"))
+
     def test_parse_html_to_valid_snapshot_with_tiers_and_moq(self):
         item = sf.parse_lcsc_product_html(self._html(), expected_lcsc="c25804")
         self.assertEqual(item["lcsc"], "C25804")

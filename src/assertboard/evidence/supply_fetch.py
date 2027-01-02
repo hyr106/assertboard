@@ -24,7 +24,13 @@ from html.parser import HTMLParser
 from typing import Any
 
 from ._snapshot_json import unique_fields
-from .supply import SnapshotError, currency_row_conflicts, load_supply_snapshot, validate_supply_snapshot
+from .supply import (
+    SnapshotError,
+    currency_row_conflicts,
+    load_supply_snapshot,
+    parse_supply_float,
+    validate_supply_snapshot,
+)
 
 LCSC_CODE_RE = re.compile(r"^C\d{1,12}$")
 MAX_HTML_BYTES = 16 * 1024 * 1024
@@ -105,7 +111,7 @@ def _extract_next_data(html: str) -> dict:
     if parser.collecting or not parser.payload:
         raise SnapshotError("HTML 中未找到完整的 __NEXT_DATA__ 脚本（可能是验证页/非 LCSC 商品页）")
     try:
-        data = json.loads("".join(parser.payload), object_pairs_hook=unique_fields)
+        data = json.loads("".join(parser.payload), object_pairs_hook=unique_fields, parse_float=parse_supply_float)
     except (ValueError, RecursionError) as exc:
         raise SnapshotError(f"__NEXT_DATA__ 不是合法 JSON: {exc}") from None
     if not isinstance(data, dict):
@@ -167,7 +173,7 @@ def _to_nonneg_price(value: Any) -> float | None:
         if not re.fullmatch(r"(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?", s):
             return None
         try:
-            value = float(s.replace(",", ""))
+            value = parse_supply_float(s.replace(",", ""))
         except ValueError:
             return None
     if isinstance(value, (int, float)):
