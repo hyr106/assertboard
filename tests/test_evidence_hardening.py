@@ -2963,6 +2963,22 @@ class EvidenceHardeningTest(unittest.TestCase):
             self.assertEqual(ctx.netlist_path, "")
             self.assertEqual(ctx.export_dir, "")
 
+    def test_pcb_parse_r_rejects_nonfinite_without_fallthrough(self):
+        from assertboard.evidence.pcb import _parse_polygons, _parse_silk_polyline
+
+        for bad in (
+            ["R", 1, 2, 3, float("inf")],
+            ["R", 1, 2, 10**400, 4],
+            ["R", 1, 2, True, 4],
+        ):
+            with self.subTest(bad=repr(bad)):
+                pts_poly, has_arc_poly = _parse_polygons([bad])
+                self.assertEqual(pts_poly, [[]])
+                self.assertTrue(has_arc_poly)
+                pts_silk, closed_silk = _parse_silk_polyline(bad)
+                self.assertEqual(pts_silk, [])
+                self.assertTrue(closed_silk)
+
 
 if __name__ == "__main__":
     unittest.main()

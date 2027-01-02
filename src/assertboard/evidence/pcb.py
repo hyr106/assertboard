@@ -620,7 +620,9 @@ def _parse_path(path: list) -> tuple[list[tuple[float, float]], bool]:
     first = path[0]
     if isinstance(first, str):
         tag = first.upper()
-        if tag == "R" and len(path) >= 5 and all(_finite_number(v) for v in path[1:5]):
+        if tag == "R" and len(path) >= 5:
+            if not all(_finite_number(v) for v in path[1:5]):
+                return [], True
             x, y, w, h = (float(v) for v in path[1:5])
             rot = float(path[5]) if len(path) >= 6 and _finite_number(path[5]) else 0.0
             radius = float(path[6]) if len(path) >= 7 and _finite_number(path[6]) else 0.0
@@ -678,7 +680,9 @@ def _parse_silk_polyline(path: object) -> tuple[list[tuple[float, float]], bool]
     first = path[0]
     if isinstance(first, str):
         tag = first.upper()
-        if tag == "R" and len(path) >= 5 and all(_finite_number(v) for v in path[1:5]):
+        if tag == "R" and len(path) >= 5:
+            if not all(_finite_number(v) for v in path[1:5]):
+                return [], True
             x, y, w, h = (float(v) for v in path[1:5])
             rot = float(path[5]) if len(path) >= 6 and _finite_number(path[5]) else 0.0
             pts = [(x, y), (x + w, y), (x + w, y - h), (x, y - h)]
