@@ -1083,6 +1083,61 @@ class TestComponentDerating(unittest.TestCase):
                 self.assertEqual(result.verdict, Verdict.UNVERIFIABLE)
                 self.assertIn("有限数值", _txt(result))
 
+    def test_datasheet_underflow_cannot_become_zero(self):
+        from assertboard.evidence.snapshot_digest import render_offline_snapshots_facts
+
+        ctx = _ctx([_comp("Q1", "C1")], self.dir)
+        derating = _a("component_derating", {
+            "checks": [{"designator": "Q1", "stress": "VDS", "applied": 20, "rated_key": "vds_max"}]
+        })
+        thermal = _a("thermal_margin", {"designator": "Q1", "power_w": 1, "ambient_c": 25})
+        snap_path = os.path.join(self.dir, "datasheet-snapshot.json")
+
+        for token in ("1e-400", "-1e-400", '{"value": 1e-400, "unit": "V"}'):
+            with self.subTest(token=token):
+                Path(snap_path).write_text(
+                    '{"schema":1,"parts":{"C1":{"fields":{"vds_max":' + token + '}},'
+                    '"C2":{"fields":{"r_theta_ja":145,"tj_max":150}}}}',
+                    encoding="utf-8",
+                )
+                with self.assertRaisesRegex(ds.DatasheetError, "有限数值"):
+                    ds.load_datasheet_snapshot(snap_path)
+                self.assertEqual(evaluate(derating, ctx).verdict, Verdict.UNVERIFIABLE)
+                other = evaluate(thermal, _ctx([_comp("Q1", "C2")], self.dir))
+                self.assertEqual(other.verdict, Verdict.FAIL, _txt(other))
+                facts = render_offline_snapshots_facts(self.dir)[0]
+                self.assertIn("C1 的手册记录格式无效", facts)
+                self.assertIn("145.0", facts)
+
+        for zero_token in ("0", "0.0", "0e-400"):
+            with self.subTest(zero_token=zero_token):
+                Path(snap_path).write_text(
+                    '{"schema":1,"parts":{"C1":{"fields":{"vds_max":' + zero_token + '}}}}',
+                    encoding="utf-8",
+                )
+                loaded = ds.load_datasheet_snapshot(snap_path)
+                self.assertEqual(loaded["parts"]["C1"]["fields"]["vds_max"]["value"], 0.0)
+
+        for raw_val, src_unit, dst_unit in (
+            (1e-322, "mV", "V"),
+            (1e-321, "mV", "V"),
+            (1e-318, "uA", "A"),
+            (-1e-322, "mW", "W"),
+        ):
+            with self.subTest(raw_val=raw_val, src_unit=src_unit):
+                val, err = ds.field_value_as({"value": raw_val, "unit": src_unit}, dst_unit)
+                self.assertIsNone(val)
+                self.assertIn("下溢", err)
+        self.assertEqual(ds.field_value_as({"value": 0, "unit": "mV"}, "V"), (0.0, ""))
+        self.assertEqual(ds.field_value_as({"value": 1e-9, "unit": "A"}, "A"), (1e-9, ""))
+
+        base = {"schema": 1, "parts": {"C1": {"fields": {"vds_max": {"value": 1e-322, "unit": "mV"}}}}}
+        incoming = {"fields": {"vds_max": {"value": 2e-322, "unit": "mV"}}}
+        with self.assertRaisesRegex(ds.DatasheetError, "已拒绝合并"):
+            ds.merge_datasheet_snapshot(base, "C1", incoming)
+        updated = ds.merge_datasheet_snapshot(base, "C1", incoming, overwrite_fields=True)
+        self.assertEqual(updated["parts"]["C1"]["fields"]["vds_max"]["value"], 2e-322)
+
     def test_pass_and_fail_inline_ratings(self):
         ctx = _ctx([_comp("Q1", "C1")], self.dir)
         # 24 ≤ 30 × 0.8 = 24：边界值必须通过

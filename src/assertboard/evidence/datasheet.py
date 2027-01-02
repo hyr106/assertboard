@@ -1494,6 +1494,14 @@ def parse_datasheet_fields(text: str, package: str | None = None) -> dict:
 # 数据手册快照（离线归档，供降额 / 热预算断言使用）
 # --------------------------------------------------------------------------
 
+def parse_datasheet_float(token: str) -> float:
+    """下溢与溢出一样交由逐料有限性校验处理，避免非零额定值或热阻被静默写成零。"""
+    value = float(token)
+    if value == 0 and any("1" <= c <= "9" for c in token.lower().partition("e")[0]):
+        return math.nan
+    return value
+
+
 def _finite(value: Any) -> bool:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return False
@@ -1608,7 +1616,7 @@ def load_datasheet_snapshot(path: str, *, isolate_bad_sources: bool = False) -> 
 
     try:
         with open(path, encoding="utf-8-sig") as f:
-            data = json.load(f, object_pairs_hook=unique_fields)
+            data = json.load(f, object_pairs_hook=unique_fields, parse_float=parse_datasheet_float)
     except FileNotFoundError:
         raise DatasheetError(f"快照文件不存在: {path}") from None
     except (OSError, UnicodeDecodeError) as exc:
@@ -1646,9 +1654,10 @@ def field_value_as(field: dict | None, expected_unit: str) -> tuple[float | None
         return None, f"字段单位 {unit or '(空)'} 与期望单位 {expected_unit} 量纲不兼容"
     # 以十进制移动单位前缀，避免微安等换算在降额边界引入额外舍入。
     # 合并与盲审也会单独调用这里，不继承调用方的金额显示精度。
-    val = float(DecimalContext(prec=40).multiply(Decimal(str(field["value"])), Decimal(str(factor))))
-    if not math.isfinite(val):
-        return None, "换算后数值非有限值"
+    raw_val = field["value"]
+    val = float(DecimalContext(prec=40).multiply(Decimal(str(raw_val)), Decimal(str(factor))))
+    if not math.isfinite(val) or (raw_val != 0 and val == 0.0):
+        return None, "换算后数值非有限值或下溢为零"
     return val, ""
 
 

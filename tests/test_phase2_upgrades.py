@@ -289,6 +289,18 @@ class TestHtmlReport(unittest.TestCase):
             card = _render_snapshot_section(_load_case_snapshots(tmp))
             self.assertIn("数据手册额定快照不可用", card)
             self.assertNotIn("98765", card)
+            manual.write_text(
+                '{"parts":{"C201":{"fields":{"vds_max":1e-400}},'
+                '"C202":{"fields":{"vds_max":{"value":1e-322,"unit":"mV"},'
+                '"tj_max":150}}}}',
+                encoding="utf-8",
+            )
+            card = _render_snapshot_section(_load_case_snapshots(tmp))
+            self.assertIn("C201", card)
+            self.assertIn("手册记录不可用", card)
+            self.assertIn("vds_max：不可换算", card)
+            self.assertNotIn("vds_max=0.0V", card)
+            self.assertIn("tj_max=150.0°C", card)
             supply = Path(tmp, "supply-snapshot.json")
             good = {"stock": 12000, "lifecycle": "active", "moq": 100,
                     "price_tiers": [{"qty": 100, "unit_price": 0.012}]}
