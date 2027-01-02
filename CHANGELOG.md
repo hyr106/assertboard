@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.16.0] - 2027-01-02
+
+- **双分支正式整合**：完成 `main`（145 提交）与 `codex/assertboard-acceptance`（67 提交）统一合并（`b14513e`），保留双方完整提交历史；统一基线为 **144 类断言 / 19 个可运行案例 / 2,067 项全绿回归测试 / 152/152 缺陷检出、0 误报**。
+- **离线供应、数据手册与 SPICE 快照全链路加固**：
+  - 公共层 `_snapshot_json.py`：拒绝任意层重复键（`unique_fields`）与空字节/异常 `PathLike`/非路径类型（`require_file_path`），并支持合法 `pathlib.Path`。
+  - 供应快照（`supply.py`、`supply_fetch.py`）：`parse_supply_float` 阻止 JSON 与 HTML 商品页价格/主库存下溢误写成零；拦截 `productModel` 非字符串值、币种矛盾与推荐商品误采，异常报价与库存独立隔离。
+  - 数据手册快照（`datasheet.py`）：`parse_datasheet_float` 与 `field_value_as` 阻止 JSON 读取与单位换算将非零极小值下溢为零；严格校验 `package`/`parsed.package`/`lcsc`/`source` 类型与 `pdf_sha256` 来源一致性；支持单料号错误隔离。
+  - SPICE 快照与求值（`spice.py`、`evaluators_snapshots.py`、`snapshot_digest.py`、`reasons.py`）：支持仅支路电流工作点；拒绝空工作点表吞入模型参数及损坏行遮蔽冲突；使用独立高精 `Decimal` 环境核算预算/降额/热余量；离线结果与盲审摘要隐藏本机绝对目录。
+- **单板交互式 HTML 报告升级（`src/assertboard/html_report.py`）**：默认快照面板统一沿用引擎校验；隔离异常 SPICE/手册/供应记录并展示复验提示；供应面板显示 MOQ 与完整阶梯价；手册面板支持规范单位换算、不可换算提示、可展开原文与完整 PDF SHA256；标注自定义手册来源，隐去绝对来源目录。
+- **PCB/原理图/生产/CLI/MCP 鲁棒性深化**：拦截截断与非有限 `R`/`CIRCLE`/`ARC`/`L` 路径参数穿透及顶点错位；旋转焊盘包围盒先缩放再相加、酸陷阱点积先归一化避免假溢出；补齐 `engine`/`schematic`/`production`/`doctor`/`generate` 空字节与异常 `PathLike` 防护及布尔标志严格解析。
+- **测试基线对齐**：更新 `tests/test_parser_and_evaluator_boundaries.py` 的 `AO3400A` MPN 测试夹具；修正 `tests/test_robustness.py` 3 项滞后的极端几何溢出断言预期。
+
 ## [0.15.0] - 2026-12-31
 
 - **修复 `render_gate_html` 阻断断言 ID 漏显 bug 并实现 `diff`/`gate` HTML 交互对齐**：此前单报告门禁视图只读 `gate.blocking_ids`（`gate_report()` 实际写入 `release.blocking_ids` 与顶层 `fail_ids`），导致有真实 FAIL 时仍显示「阻断断言：无」；现按 `gate.blocking_ids` → `release.blocking_ids` → `fail_ids` 准确回退展示。`render_diff_html` 新增严重度下拉框（`#dsev-filter`）与带 UTF-8 BOM 的筛选 CSV 导出（`exportDiffCsv`）；`render_gate_html` 新增判定标签（`ALL`/`FAIL`/`UNVERIFIABLE`/`ERROR`）、严重度筛选（`#gsev-filter`）、搜索框与筛选 CSV 导出（`exportGateCsv`）。JS 字符串全部在 f-string 外预计算，保持 Python 3.9/3.10 兼容。
