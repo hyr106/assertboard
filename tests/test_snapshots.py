@@ -1935,6 +1935,79 @@ class TestSnapshotKindsRegistry(unittest.TestCase):
         self.assertEqual(snapshot_intent_error("component_value", {"bogus": 1}), "")
         self.assertIn("params 须为对象", snapshot_intent_error("thermal_margin", []))
 
+    def test_snapshot_loaders_reject_bad_paths_and_accept_pathlib(self):
+        class RetInt:
+            def __fspath__(self):
+                return 123
+
+        class RetBytes:
+            def __fspath__(self):
+                return b"a.json"
+
+        class RaiseType:
+            def __fspath__(self):
+                raise TypeError("bad fspath")
+
+        class RaiseValue:
+            def __fspath__(self):
+                raise ValueError("bad fspath value")
+
+        bad_paths = (
+            "a\x00b.json",
+            "",
+            "   ",
+            None,
+            123,
+            True,
+            b"a.json",
+            RetInt(),
+            RetBytes(),
+            RaiseType(),
+            RaiseValue(),
+        )
+        loaders = (
+            ("supply", sup.load_supply_snapshot, sup.SnapshotError),
+            ("datasheet", ds.load_datasheet_snapshot, ds.DatasheetError),
+            ("pdf_extract", ds.extract_pdf_text, ds.DatasheetError),
+            ("pdf_sha256", ds._sha256_file, ds.DatasheetError),
+            ("spice", sp.load_operating_point, sp.SpiceError),
+        )
+        for label, loader, err_cls in loaders:
+            for bad in bad_paths:
+                with self.subTest(loader=label, bad=repr(bad)):
+                    with self.assertRaises(err_cls) as cm:
+                        loader(bad)
+                    self.assertNotIn("不是合法 JSON", str(cm.exception))
+                    self.assertIn("路径无效", str(cm.exception))
+
+        with tempfile.TemporaryDirectory() as td:
+            sup_path = Path(td) / "supply.json"
+            sup_path.write_text(json.dumps({
+                "schema": 1, "currency": "USD",
+                "parts": {"C1": {"stock": 5, "lifecycle": "active"}},
+            }), encoding="utf-8")
+            self.assertEqual(sup.load_supply_snapshot(sup_path)["parts"]["C1"]["stock"], 5)
+
+            ds_path = Path(td) / "datasheet.json"
+            ds_path.write_text(json.dumps({
+                "schema": 1,
+                "parts": {"C1": {"fields": {"vds_max": 30}}},
+            }), encoding="utf-8")
+            self.assertEqual(ds.load_datasheet_snapshot(ds_path)["parts"]["C1"]["fields"]["vds_max"]["value"], 30.0)
+
+            sp_json = Path(td) / "op.json"
+            sp_json.write_text(json.dumps({"schema": 1, "nodes": {"vout": 3.3}}), encoding="utf-8")
+            self.assertEqual(sp.load_operating_point(sp_json)["nodes"]["vout"], 3.3)
+
+            sp_txt = Path(td) / "op.out"
+            sp_txt.write_text("Node Voltage\n---- -------\nvout 3.3\n", encoding="utf-8")
+            self.assertEqual(sp.load_operating_point(sp_txt)["nodes"]["vout"], 3.3)
+
+            sp_bad_ext = Path(td) / "bad.json"
+            sp_bad_ext.write_text("not json", encoding="utf-8")
+            with self.assertRaisesRegex(sp.SpiceError, r"\.json"):
+                sp.load_operating_point(sp_bad_ext)
+
 
 class TestSupplySnapshotProducer(unittest.TestCase):
     """供应快照生产器：离线 HTML 解析、保守生命周期映射、显式联网与合并。"""

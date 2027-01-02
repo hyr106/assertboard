@@ -40,7 +40,7 @@ from decimal import Context as DecimalContext
 from decimal import Decimal
 from typing import Any
 
-from ._snapshot_json import supported_schema, unique_fields
+from ._snapshot_json import require_file_path, supported_schema, unique_fields
 
 
 class DatasheetError(ValueError):
@@ -867,19 +867,20 @@ def extract_pdf_text(path: str) -> dict:
     返回 ``{"pages_estimate": int, "streams": int, "text_streams": int,
     "chars": int, "text": str}``；失败抛 ``DatasheetError``。
     """
+    path_str = require_file_path(path, DatasheetError, "PDF 文件")
     try:
-        with open(path, "rb") as f:
+        with open(path_str, "rb") as f:
             data = f.read(MAX_PDF_BYTES + 1)
     except FileNotFoundError:
-        raise DatasheetError(f"PDF 文件不存在: {path}") from None
+        raise DatasheetError(f"PDF 文件不存在: {path_str}") from None
     except OSError as exc:
-        raise DatasheetError(f"PDF 文件不可读: {path}: {exc}") from None
+        raise DatasheetError(f"PDF 文件不可读: {path_str}: {exc}") from None
     if len(data) > MAX_PDF_BYTES:
-        raise DatasheetError(f"PDF 文件过大（超过 {MAX_PDF_BYTES // (1024 * 1024)} MB 上限）: {path}")
+        raise DatasheetError(f"PDF 文件过大（超过 {MAX_PDF_BYTES // (1024 * 1024)} MB 上限）: {path_str}")
     if b"%PDF-" not in data[:1024]:
-        raise DatasheetError(f"不是 PDF 文件（缺少 %PDF- 文件头）: {path}")
+        raise DatasheetError(f"不是 PDF 文件（缺少 %PDF- 文件头）: {path_str}")
     if b"/Encrypt" in data:
-        raise DatasheetError(f"PDF 已加密，无法提取文本: {path}")
+        raise DatasheetError(f"PDF 已加密，无法提取文本: {path_str}")
 
     try:
         doc = _PdfTextExtractor(data)
@@ -1614,15 +1615,18 @@ def load_datasheet_snapshot(path: str, *, isolate_bad_sources: bool = False) -> 
     """读取并校验 datasheet-snapshot.json。"""
     import json
 
+    path_str = require_file_path(path, DatasheetError, "快照文件")
     try:
-        with open(path, encoding="utf-8-sig") as f:
-            data = json.load(f, object_pairs_hook=unique_fields, parse_float=parse_datasheet_float)
+        with open(path_str, encoding="utf-8-sig") as f:
+            text = f.read()
     except FileNotFoundError:
-        raise DatasheetError(f"快照文件不存在: {path}") from None
+        raise DatasheetError(f"快照文件不存在: {path_str}") from None
     except (OSError, UnicodeDecodeError) as exc:
-        raise DatasheetError(f"快照文件不可读: {path}: {exc}") from None
+        raise DatasheetError(f"快照文件不可读: {path_str}: {exc}") from None
+    try:
+        data = json.loads(text, object_pairs_hook=unique_fields, parse_float=parse_datasheet_float)
     except (ValueError, RecursionError) as exc:
-        raise DatasheetError(f"快照不是合法 JSON: {path}: {exc}") from None
+        raise DatasheetError(f"快照不是合法 JSON: {path_str}: {exc}") from None
     return validate_datasheet_snapshot(data, isolate_bad_sources=isolate_bad_sources)
 
 
@@ -1662,13 +1666,14 @@ def field_value_as(field: dict | None, expected_unit: str) -> tuple[float | None
 
 
 def _sha256_file(path: str) -> str:
+    path_str = require_file_path(path, DatasheetError, "PDF 文件")
     h = hashlib.sha256()
     try:
-        with open(path, "rb") as f:
+        with open(path_str, "rb") as f:
             for chunk in iter(lambda: f.read(1024 * 1024), b""):
                 h.update(chunk)
     except OSError as exc:
-        raise DatasheetError(f"无法读取 PDF 计算 sha256: {path}: {exc}") from None
+        raise DatasheetError(f"无法读取 PDF 计算 sha256: {path_str}: {exc}") from None
     return h.hexdigest()
 
 

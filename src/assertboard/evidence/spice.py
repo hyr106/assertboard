@@ -31,7 +31,7 @@ import math
 import re
 from typing import Any
 
-from ._snapshot_json import supported_schema, unique_fields
+from ._snapshot_json import require_file_path, supported_schema, unique_fields
 
 
 class SpiceError(ValueError):
@@ -205,17 +205,18 @@ def parse_ngspice_text(text: str) -> dict:
 
 def load_operating_point(path: str, *, include_source: bool = False) -> dict:
     """读取 SPICE 工作点快照：按内容自动区分 JSON 与 ngspice 文本输出。"""
+    path_str = require_file_path(path, SpiceError, "快照文件")
     try:
-        with open(path, "rb") as f:
+        with open(path_str, "rb") as f:
             raw = f.read()
     except FileNotFoundError:
-        raise SpiceError(f"快照文件不存在: {path}") from None
+        raise SpiceError(f"快照文件不存在: {path_str}") from None
     except OSError as exc:
-        raise SpiceError(f"快照文件不可读: {path}: {exc}") from None
+        raise SpiceError(f"快照文件不可读: {path_str}: {exc}") from None
     try:
         text = raw.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
-        raise SpiceError(f"快照文件不是 UTF-8 文本: {path}: {exc}") from None
+        raise SpiceError(f"快照文件不是 UTF-8 文本: {path_str}: {exc}") from None
     stripped = text.lstrip()
     if stripped.startswith("{"):
         try:
@@ -223,13 +224,13 @@ def load_operating_point(path: str, *, include_source: bool = False) -> dict:
         except SpiceError:
             raise
         except (ValueError, RecursionError) as exc:
-            raise SpiceError(f"快照不是合法 JSON: {path}: {exc}") from None
+            raise SpiceError(f"快照不是合法 JSON: {path_str}: {exc}") from None
         result = validate_operating_point(data)
         if include_source and data.get("source"):
             result["source"] = data["source"]
         return result
-    if path.lower().endswith(".json"):
-        raise SpiceError(f"文件扩展名为 .json 但内容不是 JSON 对象: {path}")
+    if path_str.lower().endswith(".json"):
+        raise SpiceError(f"文件扩展名为 .json 但内容不是 JSON 对象: {path_str}")
     return parse_ngspice_text(text)
 
 

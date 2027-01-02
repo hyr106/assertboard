@@ -38,7 +38,7 @@ import json
 import math
 from typing import Any
 
-from ._snapshot_json import supported_schema, unique_fields
+from ._snapshot_json import require_file_path, supported_schema, unique_fields
 
 # 生命周期取值（统一小写比较）。eol / obsolete 表示停产或淘汰，nrnd 表示不推荐新设计。
 LIFECYCLE_VALUES = ("active", "nrnd", "eol", "obsolete", "discontinued", "unknown")
@@ -158,15 +158,18 @@ def validate_supply_snapshot(data: Any, *, rejected: dict[str, str] | None = Non
 def load_supply_snapshot(path: str, *, rejected: dict[str, str] | None = None,
                          bad_prices: dict[str, str] | None = None) -> dict:
     """读取并校验 supply-snapshot.json。"""
+    path_str = require_file_path(path, SnapshotError, "快照文件")
     try:
-        with open(path, encoding="utf-8-sig") as f:
-            data = json.load(f, object_pairs_hook=unique_fields, parse_float=parse_supply_float)
+        with open(path_str, encoding="utf-8-sig") as f:
+            text = f.read()
     except FileNotFoundError:
-        raise SnapshotError(f"快照文件不存在: {path}") from None
+        raise SnapshotError(f"快照文件不存在: {path_str}") from None
     except (OSError, UnicodeDecodeError) as exc:
-        raise SnapshotError(f"快照文件不可读: {path}: {exc}") from None
+        raise SnapshotError(f"快照文件不可读: {path_str}: {exc}") from None
+    try:
+        data = json.loads(text, object_pairs_hook=unique_fields, parse_float=parse_supply_float)
     except (ValueError, RecursionError) as exc:
-        raise SnapshotError(f"快照不是合法 JSON: {path}: {exc}") from None
+        raise SnapshotError(f"快照不是合法 JSON: {path_str}: {exc}") from None
     return validate_supply_snapshot(data, rejected=rejected, bad_prices=bad_prices)
 
 
