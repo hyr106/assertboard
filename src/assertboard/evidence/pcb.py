@@ -620,8 +620,8 @@ def _parse_path(path: list) -> tuple[list[tuple[float, float]], bool]:
     first = path[0]
     if isinstance(first, str):
         tag = first.upper()
-        if tag == "R" and len(path) >= 5:
-            if not all(_finite_number(v) for v in path[1:5]):
+        if tag == "R":
+            if len(path) < 5 or not all(_finite_number(v) for v in path[1:5]):
                 return [], True
             x, y, w, h = (float(v) for v in path[1:5])
             rot = float(path[5]) if len(path) >= 6 and _finite_number(path[5]) else 0.0
@@ -631,8 +631,8 @@ def _parse_path(path: list) -> tuple[list[tuple[float, float]], bool]:
                 return [], True
             has_arc = (radius != 0.0) or (rot != 0.0)
             return pts, has_arc
-        if tag == "CIRCLE" and len(path) >= 4:
-            if not all(_finite_number(v) for v in path[1:4]):
+        if tag == "CIRCLE":
+            if len(path) < 4 or not all(_finite_number(v) for v in path[1:4]):
                 return [], True
             cx, cy, r = float(path[1]), float(path[2]), abs(float(path[3]))
             pts = [(cx - r, cy - r), (cx + r, cy + r)]
@@ -680,8 +680,8 @@ def _parse_silk_polyline(path: object) -> tuple[list[tuple[float, float]], bool]
     first = path[0]
     if isinstance(first, str):
         tag = first.upper()
-        if tag == "R" and len(path) >= 5:
-            if not all(_finite_number(v) for v in path[1:5]):
+        if tag == "R":
+            if len(path) < 5 or not all(_finite_number(v) for v in path[1:5]):
                 return [], True
             x, y, w, h = (float(v) for v in path[1:5])
             rot = float(path[5]) if len(path) >= 6 and _finite_number(path[5]) else 0.0
@@ -694,8 +694,8 @@ def _parse_silk_polyline(path: object) -> tuple[list[tuple[float, float]], bool]
             if not all(math.isfinite(px) and math.isfinite(py) for px, py in pts):
                 return [], True
             return pts, True
-        if tag == "CIRCLE" and len(path) >= 4:
-            if not all(_finite_number(v) for v in path[1:4]):
+        if tag == "CIRCLE":
+            if len(path) < 4 or not all(_finite_number(v) for v in path[1:4]):
                 return [], True
             cx, cy, r = float(path[1]), float(path[2]), abs(float(path[3]))
             if r <= 0:

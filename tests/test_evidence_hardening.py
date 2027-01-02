@@ -2970,6 +2970,8 @@ class EvidenceHardeningTest(unittest.TestCase):
             ["R", 1, 2, 3, float("inf")],
             ["R", 1, 2, 10**400, 4],
             ["R", 1, 2, True, 4],
+            ["R", 1, 2, float("inf")],
+            ["CIRCLE", 1, float("inf")],
         ):
             with self.subTest(bad=repr(bad)):
                 pts_poly, has_arc_poly = _parse_polygons([bad])
