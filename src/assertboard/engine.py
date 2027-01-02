@@ -41,10 +41,13 @@ def _safe_repr(value: object) -> str:
 
 
 def _meta_path_text(value: object) -> str:
-    """工程路径元信息只接受字符串；非字符串畸形值降级为空串。"""
+    """工程路径元信息只接受字符串；非字符串畸形值或含空字节的值降级为空串。"""
     if not isinstance(value, str):
         return ""
-    return _safe_str(value).strip()
+    text = _safe_str(value).strip()
+    if "\x00" in text:
+        return ""
+    return text
 
 
 def _try_str(value: object) -> str:
@@ -71,10 +74,12 @@ def _require_path_str(path: object, label: str) -> str:
         raise ValueError(f"{label}路径必须是非空字符串或路径对象，实际为 {type(path).__name__}")
     try:
         raw = os.fspath(path)
-    except TypeError as exc:
+    except (TypeError, ValueError) as exc:
         raise ValueError(f"{label}路径无效（{type(path).__name__}）") from exc
     if not isinstance(raw, str) or not raw.strip():
         raise ValueError(f"{label}路径必须是非空文本路径")
+    if "\x00" in raw:
+        raise ValueError(f"{label}路径不能包含空字节")
     return raw
 
 
@@ -137,7 +142,7 @@ def _resolve(base: str, rel: str) -> str:
     3. 否则从 base 逐级向上找仓库根，拼接 rel
     4. 都失败则原样返回（由调用方报错）
     """
-    if not rel:
+    if not rel or "\x00" in base or "\x00" in rel:
         return ""
 
     rel_norm = rel.replace("\\", "/")

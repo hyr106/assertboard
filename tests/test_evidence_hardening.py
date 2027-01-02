@@ -2924,6 +2924,45 @@ class EvidenceHardeningTest(unittest.TestCase):
                 with self.assertRaises(SchematicParseError):
                     load_schematic(bad)  # type: ignore[arg-type]
 
+    def test_engine_rejects_nul_byte_paths_and_broken_pathlike(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from assertboard.engine import _resolve, build_context, load_assertions
+
+        class _ValueErrorPath:
+            def __fspath__(self):
+                raise ValueError("broken pathlike")
+
+        self.assertEqual(_resolve("dir", "a\x00b"), "")
+        self.assertEqual(_resolve("a\x00dir", "b"), "")
+        for bad in ("bad\x00assertions.json", _ValueErrorPath()):
+            with self.subTest(bad=repr(bad)):
+                with self.assertRaises(ValueError):
+                    load_assertions(bad)  # type: ignore[arg-type]
+                with self.assertRaises(ValueError):
+                    build_context(bad)  # type: ignore[arg-type]
+
+        with tempfile.TemporaryDirectory() as td:
+            ap = Path(td) / "assertions.json"
+            ap.write_text(
+                json.dumps({
+                    "project": {
+                        "runtime_only": True,
+                        "project_dir": "bad\x00proj",
+                        "netlist": "bad\x00net.net",
+                        "export_dir": "bad\x00export",
+                    },
+                    "assertions": [
+                        {"id": "A1", "kind": "manual_confirm", "params": {"note": "x"}},
+                    ],
+                }),
+                encoding="utf-8",
+            )
+            _meta, _assertions, ctx = build_context(td, str(ap))
+            self.assertEqual(ctx.netlist_path, "")
+            self.assertEqual(ctx.export_dir, "")
+
 
 if __name__ == "__main__":
     unittest.main()
