@@ -2008,6 +2008,37 @@ class TestSnapshotKindsRegistry(unittest.TestCase):
             with self.assertRaisesRegex(sp.SpiceError, r"\.json"):
                 sp.load_operating_point(sp_bad_ext)
 
+    def test_datasheet_builder_and_merger_reject_malformed_metadata(self):
+        with tempfile.TemporaryDirectory() as td:
+            pdf = Path(td) / "dummy.pdf"
+            pdf.write_bytes(b"%PDF-1.4\n")
+            parsed = {"fields": {"vds_max": {"value": 30, "unit": "V"}}, "conflicts": {}}
+            for bad_pkg in (123, False, ["0603"], {"name": "0603"}):
+                with self.subTest(package=bad_pkg):
+                    with self.assertRaisesRegex(ds.DatasheetError, "package"):
+                        ds.build_datasheet_part_entry(pdf, parsed, lcsc="C1", package=bad_pkg)
+                    with self.assertRaisesRegex(ds.DatasheetError, "package"):
+                        ds.build_datasheet_part_entry(pdf, dict(parsed, package=bad_pkg), lcsc="C1")
+            valid_entry, skipped = ds.build_datasheet_part_entry(pdf, dict(parsed, package=None), lcsc="C1")
+            self.assertEqual(skipped, [])
+            self.assertEqual(valid_entry["package"], "")
+
+            base = {"schema": 1, "parts": {"C1": {"fields": {"vds_max": 30}}}}
+            incoming = {"fields": {"vds_max": 20}}
+            for bad_lcsc in (None, 123, False, ["C2"], "", "   ", "C1 C2"):
+                with self.subTest(lcsc=bad_lcsc):
+                    with self.assertRaisesRegex(ds.DatasheetError, "立创编号"):
+                        ds.merge_datasheet_snapshot(base, bad_lcsc, incoming)
+            for bad_src in (123, False, ["pdf"], {}):
+                with self.subTest(source=bad_src):
+                    with self.assertRaisesRegex(ds.DatasheetError, "source"):
+                        ds.merge_datasheet_snapshot(base, "C2", incoming, source=bad_src)
+                    with self.assertRaisesRegex(ds.DatasheetError, "source"):
+                        ds.merge_datasheet_snapshot(None, "C2", incoming, source=bad_src)
+            merged_none_src = ds.merge_datasheet_snapshot(None, " c2 ", incoming, source=None)
+            self.assertEqual(merged_none_src["source"], "")
+            self.assertIn("C2", merged_none_src["parts"])
+
 
 class TestSupplySnapshotProducer(unittest.TestCase):
     """供应快照生产器：离线 HTML 解析、保守生命周期映射、显式联网与合并。"""

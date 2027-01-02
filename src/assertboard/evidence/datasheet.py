@@ -1714,12 +1714,21 @@ def build_datasheet_part_entry(
     if not fields:
         extra = f"（冲突已排除字段: {', '.join(skipped)}；如确认取首次值可显式加 --include-conflicted）" if skipped else ""
         raise DatasheetError(f"PDF 未抽取出可写入快照的额定/热参数字段{extra}，拒绝生成空快照")
-    pkg_label = package if package is not None else str(parsed.get("package") or "")
+    if package is not None:
+        if not isinstance(package, str):
+            raise DatasheetError(f"生成手册快照时 package 必须是字符串，实际 {type(package).__name__}")
+        pkg_label = package
+    else:
+        parsed_pkg = parsed.get("package")
+        if parsed_pkg is not None and not isinstance(parsed_pkg, str):
+            raise DatasheetError(f"parsed.package 必须是字符串，实际 {type(parsed_pkg).__name__}")
+        pkg_label = parsed_pkg or ""
+    path_str = require_file_path(pdf_path, DatasheetError, "PDF 文件")
     entry = {
         "mpn": mpn,
-        "pdf": str(pdf_path),
-        "pdf_sha256": _sha256_file(pdf_path),
-        "package": str(pkg_label or ""),
+        "pdf": path_str,
+        "pdf_sha256": _sha256_file(path_str),
+        "package": pkg_label,
         "fields": fields,
     }
     norm_entry = validate_datasheet_snapshot({"parts": {code: entry}})["parts"][code]
@@ -1741,7 +1750,11 @@ def merge_datasheet_snapshot(
     - 同编号已存在且非空型号或封装不一致 → 拒绝；
     - 同名字段换算后数值不同或自定义字段单位不同：默认拒绝并提示 `--overwrite-fields`。
     """
-    code = str(lcsc or "").strip().upper()
+    if not isinstance(lcsc, str) or not lcsc.strip() or any(ch.isspace() for ch in lcsc.strip()):
+        raise DatasheetError(f"合并手册快照需要有效的立创编号（不含空白），实际 {lcsc!r}")
+    if source is not None and not isinstance(source, str):
+        raise DatasheetError(f"合并手册快照时 source 必须是字符串，实际 {type(source).__name__}")
+    code = lcsc.strip().upper()
     new_entry = validate_datasheet_snapshot({"parts": {code: entry}})["parts"][code]
     now_iso = captured_at or datetime.now().astimezone().isoformat(timespec="seconds")
 
@@ -1749,7 +1762,7 @@ def merge_datasheet_snapshot(
         result = {
             "schema": 1,
             "captured_at": now_iso,
-            "source": source,
+            "source": source or "",
             "parts": {code: new_entry},
         }
         return validate_datasheet_snapshot(result)
