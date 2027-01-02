@@ -15,6 +15,7 @@ from __future__ import annotations
 import glob
 import html
 import json
+import ntpath
 import os
 from typing import Any
 
@@ -285,14 +286,21 @@ def _render_snapshot_section(snapshots: dict[str, dict[str, Any]]) -> str:
             '核对文件格式、重复信号和测量值后重新生成报告。</p></div>'
         )
     elif isinstance(spice, dict):
+        from .evidence.spice import signal_display_name
+
+        source = _plain(spice.get("source")).strip()
+        if ntpath.isabs(source) or ntpath.splitdrive(source)[0]:
+            source = ntpath.basename(source)
         nodes = spice.get("nodes") if isinstance(spice.get("nodes"), dict) else {}
         currents = spice.get("currents") if isinstance(spice.get("currents"), dict) else {}
         node_chips = "".join(
-            f'<span class="kv-chip"><code>V({_esc(k)})</code> = {_esc(v)} V</span>'
+            f'<span class="kv-chip" title="原始节点：{_esc(k)}">'
+            f'<code>V({_esc(signal_display_name("node", k))})</code> = {_esc(v)} V</span>'
             for k, v in sorted(nodes.items())
         )
         curr_chips = "".join(
-            f'<span class="kv-chip"><code>I({_esc(k)})</code> = {_esc(v)} A</span>'
+            f'<span class="kv-chip" title="原始支路：{_esc(k)}">'
+            f'<code>I({_esc(signal_display_name("current", k))})</code> = {_esc(v)} A</span>'
             for k, v in sorted(currents.items())
         )
         body = (
@@ -301,7 +309,7 @@ def _render_snapshot_section(snapshots: dict[str, dict[str, Any]]) -> str:
         ) or '<p class="sub">无节点或电流记录。</p>'
         blocks.append(
             '<div class="snapshot-sub"><h3>SPICE 工作点快照</h3>'
-            f'<p class="sub">来源：{_esc(_plain(spice.get("source")) or "spice-operating-point.json")}</p>{body}</div>'
+            f'<p class="sub">来源：{_esc(source or "spice-operating-point.json")}</p>{body}</div>'
         )
 
     if not blocks:

@@ -398,6 +398,7 @@ python -m assertboard spice tmp/spice-operating-point.json
 
 - 允许仅导出 `Source Current` 表。JSON 中 `nodes` 与 `currents` 可省略其一或写成空对象，至少保留一个有效测量值。仅有支路电流时，缺失的节点电压需人工确认，已经越界的电流仍会报告。显式写入的表必须是对象。
 - 单板 HTML 报告读取默认工作点文件时沿用引擎校验。若文件存在但含重复信号、非有限值或下溢为零的非零值，面板提示快照不可用并给出复验命令，不展示该文件中的测量值。
+- 工作点面板将节点 `V(3V3)` 和支路 `V_IN#branch` 分别显示为 `V(3V3)` 和 `I(V_IN)`，悬停可核对快照中的原始名称。来源为本机绝对路径或网络共享路径时只显示文件名，案例内相对路径照常显示。
 - `Source Current` 表中的电压源支路名写作 `v1#branch`；快照保留原始键名，断言 `checks`
   里写 `"name": "v1"` 或 `"name": "v1#branch"` 都能命中（支路查询对 `#branch` 后缀等价互通）。
 - `.op` 日志在 `Source Current` 表后紧跟 `Resistor models` / `Resistor` / `Vsource` 参数表；

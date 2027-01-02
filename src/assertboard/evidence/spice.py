@@ -59,12 +59,17 @@ def _norm_node_name(name: str) -> str:
     return m.group(1) if m else str(name or "").strip()
 
 
+def signal_display_name(kind: str, name: str) -> str:
+    """去掉一次仿真器的信号标记，保留电源编号和原始大小写。"""
+    key = name.strip()
+    if kind == "current":
+        return key[:-7].rstrip() if key.lower().endswith("#branch") else key
+    return _norm_node_name(key)
+
+
 def _signal_key(kind: str, name: str) -> str:
     """Use the same exact signal identity for duplicate checks and lookup."""
-    key = name.strip().lower()
-    if kind == "current":
-        return key.removesuffix("#branch").strip()
-    return _norm_node_name(key)
+    return signal_display_name(kind, name).lower()
 
 
 def _finite_number(value: Any) -> bool:

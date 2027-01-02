@@ -233,6 +233,18 @@ class TestHtmlReport(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp, "spice-operating-point.json")
+            for source in (r"C:\private-board\op.out", "/home/private-board/op.out",
+                           r"\\server\share\private-board\op.out"):
+                with self.subTest(source=source):
+                    path.write_text(json.dumps({"source": source, "nodes": {"V(3V3)": 3.3},
+                                                "currents": {"V_IN#BRANCH": -0.125}}), encoding="utf-8")
+                    card = _render_snapshot_section(_load_case_snapshots(tmp))
+                    self.assertNotIn("private-board", card)
+                    self.assertIn("来源：op.out", card)
+                    self.assertIn(">V(3V3)</code> = 3.3 V", card)
+                    self.assertIn(">I(V_IN)</code> = -0.125 A", card)
+                    self.assertIn("V_IN#BRANCH", card)
+                    self.assertNotIn("V(V(", card)
             for raw in ('{"nodes":{"vin":true}}', '{"nodes":{"vin":1e-500}}',
                         '{"nodes":{"vin":5,"VIN":99}}', '{"nodes":{"vin":5,"vin":99}}',
                         '{"nodes":{"vin":NaN}}', '{"currents":{"v1":1,"v1#branch":2}}'):
