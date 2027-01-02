@@ -270,9 +270,7 @@ class TestPcbNumericRobustness(unittest.TestCase):
 
         huge = 10**400
         self.assertFalse(_finite_number(huge))
-        rect_pts, rect_arc = _parse_path(["R", huge, 0, 10, 10])
-        self.assertFalse(rect_arc)
-        self.assertTrue(all(math.isfinite(x) and math.isfinite(y) for x, y in rect_pts))
+        self.assertEqual(_parse_path(["R", huge, 0, 10, 10]), ([], True))
         self.assertEqual(_parse_path(["CIRCLE", huge, 0, 1]), ([], True))
         self.assertEqual(_polygon_pad_extent({"path": [0, 0, huge, 2]}), (0.0, 0.0))
         self.assertEqual(_safe_float(huge, 7.5), 7.5)
@@ -2561,8 +2559,19 @@ class TestNanGeometryGuards(unittest.TestCase):
                 PcbTrack("SIG", 1, 10.0, 5e306, 0.0, 5e306, 5e306, record_id="t2"),
             ]
         )
+        # 方向向量先归一化后再点积，5e306 直角可精确算得 90°（不再因平方溢出判 UNVERIFIABLE）。
         self.assertEqual(
             E.evaluate(self._a("pcb_acid_trap_acute_angle", params), self._ctx(b_big)).verdict,
+            Verdict.PASS,
+        )
+        b_vec_overflow = self._blank_board(
+            tracks=[
+                PcbTrack("SIG", 1, 10.0, -1e308, 0.0, 1e308, 0.0, record_id="t1"),
+                PcbTrack("SIG", 1, 10.0, 1e308, 0.0, 1e308, 1e308, record_id="t2"),
+            ]
+        )
+        self.assertEqual(
+            E.evaluate(self._a("pcb_acid_trap_acute_angle", params), self._ctx(b_vec_overflow)).verdict,
             Verdict.UNVERIFIABLE,
         )
 
@@ -5212,7 +5221,7 @@ class TestNanGeometryGuards(unittest.TestCase):
                 "U2": PcbComponent("U2", 0.0, 0.0, 0.0, 1),
             },
             pads=[
-                PcbPad("U1", "1", "", 0.0, 0.0, 1.7e308, 1.7e308, 1, angle_deg=45.0),
+                PcbPad("U1", "1", "", 1.5e308, 0.0, 1.7e308, 1.7e308, 1, angle_deg=45.0),
                 PcbPad("U2", "1", "", 0.0, 0.0, 20.0, 20.0, 1),
             ],
         )
