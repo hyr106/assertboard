@@ -1651,9 +1651,21 @@ def snapshot_intent_error(kind: str, params: dict) -> str:
         for key in ("r_theta_ja", "tj_max"):
             if key in params and (not _finite_number(params[key]) or params[key] <= 0):
                 return f"{key} 须为有限正数"
-        for key in ("r_theta_key", "tj_max_key"):
+        from .evidence.datasheet import known_field_key
+
+        selected = set()
+        for key, quantity in (("r_theta_key", "r_theta_ja"), ("tj_max_key", "tj_max")):
             if key in params and (not isinstance(params[key], str) or not params[key].strip()):
                 return f"{key} 须为非空字符串"
+            if quantity in params:
+                continue  # Inline values take precedence over the corresponding lookup.
+            field = params.get(key, quantity).strip().lower()
+            known = known_field_key(field)
+            if known and known != quantity:
+                return f"{key} 指向 {known}，不能代替 {quantity}，请核对手册字段"
+            if field in selected:
+                return "r_theta_key 与 tj_max_key 不能使用同一手册字段"
+            selected.add(field)
         if "limit_ratio" in params:
             ratio = params["limit_ratio"]
             if not _finite_number(ratio) or not (0 < ratio <= 1):

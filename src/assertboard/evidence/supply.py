@@ -38,12 +38,22 @@ import json
 import math
 from typing import Any
 
+from ._snapshot_json import require_file_path, supported_schema, unique_fields
+
 # 生命周期取值（统一小写比较）。eol / obsolete 表示停产或淘汰，nrnd 表示不推荐新设计。
 LIFECYCLE_VALUES = ("active", "nrnd", "eol", "obsolete", "discontinued", "unknown")
 
 
 class SnapshotError(ValueError):
     """快照不可读或格式无效（由求值器转成 UNVERIFIABLE）。"""
+
+
+def parse_supply_float(token: str) -> float:
+    """下溢与溢出一样交给逐料有限性校验，避免整份库存证据失效。"""
+    value = float(token)
+    if value == 0 and any(c.isdecimal() and int(c) for c in token.lower().partition("e")[0]):
+        return math.nan
+    return value
 
 
 def _finite_number(value: Any) -> bool:
@@ -58,6 +68,8 @@ def _finite_number(value: Any) -> bool:
 def _validate_part(lcsc: str, part: Any) -> dict:
     if not isinstance(part, dict):
         raise SnapshotError(f"parts[{lcsc}] 必须是对象，实际为 {type(part).__name__}")
+    if part.get("mpn") is not None and not isinstance(part["mpn"], str):
+        raise SnapshotError(f"parts[{lcsc}].mpn 必须是字符串")
     stock = part.get("stock")
     if isinstance(stock, bool) or not isinstance(stock, int) or stock < 0:
         raise SnapshotError(f"parts[{lcsc}].stock 必须是非负整数，实际为 {stock!r}")
@@ -100,11 +112,12 @@ def _validate_part(lcsc: str, part: Any) -> dict:
     return part
 
 
-def validate_supply_snapshot(data: Any) -> dict:
-    """校验快照结构；合法返回原对象（含归一化后的编号索引），非法抛 SnapshotError。"""
+def validate_supply_snapshot(data: Any, *, rejected: dict[str, str] | None = None,
+                             bad_prices: dict[str, str] | None = None) -> dict:
+    """默认严格校验。求值与摘要传入空字典，分别收集整条记录和仅报价无效的错误。"""
     if not isinstance(data, dict):
         raise SnapshotError(f"快照顶层必须是 JSON 对象，实际为 {type(data).__name__}")
-    if data.get("schema") not in (None, 1):
+    if not supported_schema(data.get("schema")):
         raise SnapshotError(f"不支持的快照 schema={data.get('schema')!r}（仅支持 1）")
     for key in ("captured_at", "source", "currency"):
         if data.get(key) is not None and not isinstance(data[key], str):
@@ -113,6 +126,7 @@ def validate_supply_snapshot(data: Any) -> dict:
     if not isinstance(parts, dict) or not parts:
         raise SnapshotError("快照缺少非空的 parts 对象（键为立创编号，如 C3001172）")
     seen: dict[str, str] = {}
+    usable = {}
     for key, part in parts.items():
         if not isinstance(key, str) or not key.strip():
             raise SnapshotError("parts 的编号键必须是非空字符串")
@@ -120,22 +134,43 @@ def validate_supply_snapshot(data: Any) -> dict:
         if upper in seen:
             raise SnapshotError(f"parts 存在大小写重复的编号: {seen[upper]} / {key}")
         seen[upper] = key
-        _validate_part(key, part)
+        try:
+            usable[key] = _validate_part(key, part)
+        except SnapshotError as exc:
+            if rejected is None:
+                raise
+            if bad_prices is not None and isinstance(part, dict) and ("price_tiers" in part or "unit_price" in part):
+                # 不允许损坏的阶梯表退回单价。去掉全部报价后重验库存、型号和 MOQ。
+                without_prices = {k: v for k, v in part.items() if k not in ("unit_price", "price_tiers")}
+                try:
+                    usable[key] = _validate_part(key, without_prices)
+                except SnapshotError as remaining:
+                    rejected[upper] = str(remaining)
+                else:
+                    bad_prices[upper] = str(exc)
+                continue
+            rejected[upper] = str(exc)
+    if rejected or bad_prices:
+        return {**data, "parts": usable}
     return data
 
 
-def load_supply_snapshot(path: str) -> dict:
+def load_supply_snapshot(path: str, *, rejected: dict[str, str] | None = None,
+                         bad_prices: dict[str, str] | None = None) -> dict:
     """读取并校验 supply-snapshot.json。"""
+    path_str = require_file_path(path, SnapshotError, "快照文件")
     try:
-        with open(path, encoding="utf-8-sig") as f:
-            data = json.load(f)
+        with open(path_str, encoding="utf-8-sig") as f:
+            text = f.read()
     except FileNotFoundError:
-        raise SnapshotError(f"快照文件不存在: {path}") from None
+        raise SnapshotError(f"快照文件不存在: {path_str}") from None
     except (OSError, UnicodeDecodeError) as exc:
-        raise SnapshotError(f"快照文件不可读: {path}: {exc}") from None
+        raise SnapshotError(f"快照文件不可读: {path_str}: {exc}") from None
+    try:
+        data = json.loads(text, object_pairs_hook=unique_fields, parse_float=parse_supply_float)
     except (ValueError, RecursionError) as exc:
-        raise SnapshotError(f"快照不是合法 JSON: {path}: {exc}") from None
-    return validate_supply_snapshot(data)
+        raise SnapshotError(f"快照不是合法 JSON: {path_str}: {exc}") from None
+    return validate_supply_snapshot(data, rejected=rejected, bad_prices=bad_prices)
 
 
 def part_lookup(snapshot: dict, lcsc: str) -> dict | None:
@@ -148,6 +183,22 @@ def part_lookup(snapshot: dict, lcsc: str) -> dict | None:
         if isinstance(key, str) and key.strip().upper() == want:
             return part if isinstance(part, dict) else None
     return None
+
+
+def currency_row_conflicts(row: dict, currency: str) -> bool:
+    """商品页和离线记录的显式币种必须全部与计价币种一致。"""
+    return any(
+        key in row and (not isinstance(row[key], str) or row[key].strip().upper() != currency)
+        for key in ("currency", "currencyType")
+    )
+
+
+def has_currency_conflict(part: dict, currency: str, snapshot: dict | None = None) -> bool:
+    """核对快照、型号及价格档位，保留独立的库存和生命周期证据。"""
+    return any(
+        currency_row_conflicts(row, currency)
+        for row in (snapshot or {}, part, *(part.get("price_tiers") or []))
+    )
 
 
 def unit_price_at(part: dict, qty: int) -> float | None:

@@ -36,7 +36,11 @@ import math
 import re
 import zlib
 from datetime import datetime
+from decimal import Context as DecimalContext
+from decimal import Decimal
 from typing import Any
+
+from ._snapshot_json import require_file_path, supported_schema, unique_fields
 
 
 class DatasheetError(ValueError):
@@ -863,19 +867,20 @@ def extract_pdf_text(path: str) -> dict:
     返回 ``{"pages_estimate": int, "streams": int, "text_streams": int,
     "chars": int, "text": str}``；失败抛 ``DatasheetError``。
     """
+    path_str = require_file_path(path, DatasheetError, "PDF 文件")
     try:
-        with open(path, "rb") as f:
+        with open(path_str, "rb") as f:
             data = f.read(MAX_PDF_BYTES + 1)
     except FileNotFoundError:
-        raise DatasheetError(f"PDF 文件不存在: {path}") from None
+        raise DatasheetError(f"PDF 文件不存在: {path_str}") from None
     except OSError as exc:
-        raise DatasheetError(f"PDF 文件不可读: {path}: {exc}") from None
+        raise DatasheetError(f"PDF 文件不可读: {path_str}: {exc}") from None
     if len(data) > MAX_PDF_BYTES:
-        raise DatasheetError(f"PDF 文件过大（超过 {MAX_PDF_BYTES // (1024 * 1024)} MB 上限）: {path}")
+        raise DatasheetError(f"PDF 文件过大（超过 {MAX_PDF_BYTES // (1024 * 1024)} MB 上限）: {path_str}")
     if b"%PDF-" not in data[:1024]:
-        raise DatasheetError(f"不是 PDF 文件（缺少 %PDF- 文件头）: {path}")
+        raise DatasheetError(f"不是 PDF 文件（缺少 %PDF- 文件头）: {path_str}")
     if b"/Encrypt" in data:
-        raise DatasheetError(f"PDF 已加密，无法提取文本: {path}")
+        raise DatasheetError(f"PDF 已加密，无法提取文本: {path_str}")
 
     try:
         doc = _PdfTextExtractor(data)
@@ -1005,6 +1010,15 @@ def _compact_key(key: str) -> str:
     return re.sub(r"[^a-z0-9\u4e00-\u9fff]", "", text)
 
 
+def known_field_key(key: str) -> str:
+    """Identify a canonical quantity or exact alias without guessing custom fields."""
+    key = key.strip().lower()
+    if key in _FIELD_ALIASES:
+        return key
+    hit = _ALIAS_INDEX.get(_compact_key(key))
+    return hit[0] if hit else ""
+
+
 def _default_unit(canon: str) -> str:
     return _FIELD_ALIASES[canon][1] if canon in _FIELD_ALIASES else ""
 
@@ -1067,8 +1081,8 @@ def unit_factor(unit: str | None, expected_unit: str) -> float | None:
 
 
 def default_unit_for_key(key: str) -> str:
-    """规范字段对应的默认规范单位；未收录的自定义字段返回空串。"""
-    return _default_unit(str(key or "").strip().lower())
+    """规范字段及已知别名使用同一单位；未收录的自定义字段返回空串。"""
+    return _default_unit(known_field_key(str(key or "")))
 
 
 def _clean_raw_unit(u: str) -> str:
@@ -1481,15 +1495,87 @@ def parse_datasheet_fields(text: str, package: str | None = None) -> dict:
 # 数据手册快照（离线归档，供降额 / 热预算断言使用）
 # --------------------------------------------------------------------------
 
+def parse_datasheet_float(token: str) -> float:
+    """下溢与溢出一样交由逐料有限性校验处理，避免非零额定值或热阻被静默写成零。"""
+    value = float(token)
+    if value == 0 and any("1" <= c <= "9" for c in token.lower().partition("e")[0]):
+        return math.nan
+    return value
+
+
 def _finite(value: Any) -> bool:
-    return not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        # JSON 整数可能超出后续单位换算所能表示的浮点范围。
+        return False
 
 
-def validate_datasheet_snapshot(data: Any) -> dict:
+class _PdfSourceError(DatasheetError):
+    """区分来源错误，盲审仅展示类别，不回显输入内容。"""
+
+
+def _normalize_datasheet_part(lcsc: str, entry: Any) -> dict:
+    if not isinstance(entry, dict):
+        raise DatasheetError(f"parts[{lcsc}] 必须是对象")
+    fields = entry.get("fields")
+    if not isinstance(fields, dict) or not fields:
+        raise DatasheetError(f"parts[{lcsc}].fields 必须是非空对象（字段名 → 数值或 {{value, unit}}）")
+    norm_fields: dict[str, dict] = {}
+    for fname, fval in fields.items():
+        if not isinstance(fname, str) or not fname.strip():
+            raise DatasheetError(f"parts[{lcsc}].fields 的字段名必须是非空字符串")
+        field_key = fname.strip().lower()
+        if field_key in norm_fields:
+            raise DatasheetError(f"parts[{lcsc}].fields 存在归一后重复的字段: {fname!r}")
+        if _finite(fval):
+            norm_fields[field_key] = {"value": float(fval), "unit": ""}
+        elif isinstance(fval, dict) and _finite(fval.get("value")):
+            unit = fval.get("unit", "")
+            if not isinstance(unit, str):
+                raise DatasheetError(f"parts[{lcsc}].fields[{fname}].unit 必须是字符串")
+            line_txt = fval.get("line", "")
+            if line_txt is not None and not isinstance(line_txt, str):
+                raise DatasheetError(f"parts[{lcsc}].fields[{fname}].line 必须是字符串")
+            norm_fields[field_key] = {
+                "value": float(fval["value"]),
+                "unit": unit,
+                "line": (line_txt or "")[:300],
+            }
+        else:
+            raise DatasheetError(
+                f"parts[{lcsc}].fields[{fname}] 必须是有限数值或含有限 value 的对象"
+            )
+    pkg_val = entry.get("package", "")
+    if pkg_val is not None and not isinstance(pkg_val, str):
+        raise DatasheetError(f"parts[{lcsc}].package 必须是字符串")
+    mpn = entry.get("mpn")
+    if mpn is not None and not isinstance(mpn, str):
+        raise DatasheetError(f"parts[{lcsc}].mpn 必须是字符串")
+    pdf = entry.get("pdf")
+    digest = entry.get("pdf_sha256")
+    if pdf is not None and not isinstance(pdf, str):
+        raise _PdfSourceError(f"parts[{lcsc}].pdf 必须是字符串")
+    elif digest is not None and (
+        not isinstance(digest, str) or (digest and not re.fullmatch(r"[0-9A-Fa-f]{64}", digest.strip()))
+    ):
+        raise _PdfSourceError(f"parts[{lcsc}].pdf_sha256 必须是 64 位十六进制字符串或空串")
+    return {
+        "mpn": (mpn or "").strip(),
+        "pdf": pdf or "",
+        "pdf_sha256": (digest or "").strip().lower(),
+        "package": pkg_val or "",
+        "fields": norm_fields,
+    }
+
+
+def validate_datasheet_snapshot(data: Any, *, isolate_bad_sources: bool = False) -> dict:
     """校验 datasheet-snapshot.json：按立创编号归档手册字段值。"""
     if not isinstance(data, dict):
         raise DatasheetError(f"快照顶层必须是 JSON 对象，实际为 {type(data).__name__}")
-    if data.get("schema") not in (None, 1):
+    if not supported_schema(data.get("schema")):
         raise DatasheetError(f"不支持的快照 schema={data.get('schema')!r}（仅支持 1）")
     for key in ("captured_at", "source"):
         if data.get(key) is not None and not isinstance(data[key], str):
@@ -1506,43 +1592,17 @@ def validate_datasheet_snapshot(data: Any) -> dict:
         if upper in seen:
             raise DatasheetError(f"parts 存在大小写重复的编号: {seen[upper]} / {lcsc}")
         seen[upper] = lcsc
-        if not isinstance(entry, dict):
-            raise DatasheetError(f"parts[{lcsc}] 必须是对象")
-        fields = entry.get("fields")
-        if not isinstance(fields, dict) or not fields:
-            raise DatasheetError(f"parts[{lcsc}].fields 必须是非空对象（字段名 → 数值或 {{value, unit}}）")
-        norm_fields: dict[str, dict] = {}
-        for fname, fval in fields.items():
-            if not isinstance(fname, str) or not fname.strip():
-                raise DatasheetError(f"parts[{lcsc}].fields 的字段名必须是非空字符串")
-            if _finite(fval):
-                norm_fields[fname.strip().lower()] = {"value": float(fval), "unit": ""}
-            elif isinstance(fval, dict) and _finite(fval.get("value")):
-                unit = fval.get("unit", "")
-                if not isinstance(unit, str):
-                    raise DatasheetError(f"parts[{lcsc}].fields[{fname}].unit 必须是字符串")
-                line_txt = fval.get("line", "")
-                if line_txt is not None and not isinstance(line_txt, str):
-                    raise DatasheetError(f"parts[{lcsc}].fields[{fname}].line 必须是字符串")
-                norm_fields[fname.strip().lower()] = {
-                    "value": float(fval["value"]),
-                    "unit": unit,
-                    "line": (line_txt or "")[:300],
-                }
-            else:
-                raise DatasheetError(
-                    f"parts[{lcsc}].fields[{fname}] 必须是有限数值或含有限 value 的对象"
-                )
-        pkg_val = entry.get("package", "")
-        if pkg_val is not None and not isinstance(pkg_val, str):
-            raise DatasheetError(f"parts[{lcsc}].package 必须是字符串")
-        normalized[upper] = {
-            "mpn": str(entry.get("mpn") or ""),
-            "pdf": str(entry.get("pdf") or ""),
-            "pdf_sha256": str(entry.get("pdf_sha256") or ""),
-            "package": pkg_val or "",
-            "fields": norm_fields,
-        }
+        try:
+            normalized[upper] = _normalize_datasheet_part(lcsc, entry)
+        except DatasheetError as exc:
+            if not isolate_bad_sources:
+                raise
+            # 仅隔离单个编号内的错误。编号冲突和文档结构错误仍拒绝整份快照。
+            normalized[upper] = {
+                "source_error": str(exc),
+                "invalid_pdf": isinstance(exc, _PdfSourceError),
+                "fields": {},
+            }
     return {
         "schema": 1,
         "captured_at": str(data.get("captured_at") or ""),
@@ -1551,20 +1611,23 @@ def validate_datasheet_snapshot(data: Any) -> dict:
     }
 
 
-def load_datasheet_snapshot(path: str) -> dict:
+def load_datasheet_snapshot(path: str, *, isolate_bad_sources: bool = False) -> dict:
     """读取并校验 datasheet-snapshot.json。"""
     import json
 
+    path_str = require_file_path(path, DatasheetError, "快照文件")
     try:
-        with open(path, encoding="utf-8-sig") as f:
-            data = json.load(f)
+        with open(path_str, encoding="utf-8-sig") as f:
+            text = f.read()
     except FileNotFoundError:
-        raise DatasheetError(f"快照文件不存在: {path}") from None
+        raise DatasheetError(f"快照文件不存在: {path_str}") from None
     except (OSError, UnicodeDecodeError) as exc:
-        raise DatasheetError(f"快照文件不可读: {path}: {exc}") from None
-    except ValueError as exc:
-        raise DatasheetError(f"快照不是合法 JSON: {path}: {exc}") from None
-    return validate_datasheet_snapshot(data)
+        raise DatasheetError(f"快照文件不可读: {path_str}: {exc}") from None
+    try:
+        data = json.loads(text, object_pairs_hook=unique_fields, parse_float=parse_datasheet_float)
+    except (ValueError, RecursionError) as exc:
+        raise DatasheetError(f"快照不是合法 JSON: {path_str}: {exc}") from None
+    return validate_datasheet_snapshot(data, isolate_bad_sources=isolate_bad_sources)
 
 
 def lookup_field(snapshot: dict, lcsc: str, key: str) -> dict | None:
@@ -1593,20 +1656,24 @@ def field_value_as(field: dict | None, expected_unit: str) -> tuple[float | None
     factor = unit_factor(unit, expected_unit)
     if factor is None:
         return None, f"字段单位 {unit or '(空)'} 与期望单位 {expected_unit} 量纲不兼容"
-    val = float(field["value"]) * factor
-    if not math.isfinite(val):
-        return None, "换算后数值非有限值"
+    # 以十进制移动单位前缀，避免微安等换算在降额边界引入额外舍入。
+    # 合并与盲审也会单独调用这里，不继承调用方的金额显示精度。
+    raw_val = field["value"]
+    val = float(DecimalContext(prec=40).multiply(Decimal(str(raw_val)), Decimal(str(factor))))
+    if not math.isfinite(val) or (raw_val != 0 and val == 0.0):
+        return None, "换算后数值非有限值或下溢为零"
     return val, ""
 
 
 def _sha256_file(path: str) -> str:
+    path_str = require_file_path(path, DatasheetError, "PDF 文件")
     h = hashlib.sha256()
     try:
-        with open(path, "rb") as f:
+        with open(path_str, "rb") as f:
             for chunk in iter(lambda: f.read(1024 * 1024), b""):
                 h.update(chunk)
     except OSError as exc:
-        raise DatasheetError(f"无法读取 PDF 计算 sha256: {path}: {exc}") from None
+        raise DatasheetError(f"无法读取 PDF 计算 sha256: {path_str}: {exc}") from None
     return h.hexdigest()
 
 
@@ -1647,12 +1714,21 @@ def build_datasheet_part_entry(
     if not fields:
         extra = f"（冲突已排除字段: {', '.join(skipped)}；如确认取首次值可显式加 --include-conflicted）" if skipped else ""
         raise DatasheetError(f"PDF 未抽取出可写入快照的额定/热参数字段{extra}，拒绝生成空快照")
-    pkg_label = package if package is not None else str(parsed.get("package") or "")
+    if package is not None:
+        if not isinstance(package, str):
+            raise DatasheetError(f"生成手册快照时 package 必须是字符串，实际 {type(package).__name__}")
+        pkg_label = package
+    else:
+        parsed_pkg = parsed.get("package")
+        if parsed_pkg is not None and not isinstance(parsed_pkg, str):
+            raise DatasheetError(f"parsed.package 必须是字符串，实际 {type(parsed_pkg).__name__}")
+        pkg_label = parsed_pkg or ""
+    path_str = require_file_path(pdf_path, DatasheetError, "PDF 文件")
     entry = {
-        "mpn": str(mpn or ""),
-        "pdf": str(pdf_path),
-        "pdf_sha256": _sha256_file(pdf_path),
-        "package": str(pkg_label or ""),
+        "mpn": mpn,
+        "pdf": path_str,
+        "pdf_sha256": _sha256_file(path_str),
+        "package": pkg_label,
         "fields": fields,
     }
     norm_entry = validate_datasheet_snapshot({"parts": {code: entry}})["parts"][code]
@@ -1671,10 +1747,14 @@ def merge_datasheet_snapshot(
     """把单个型号的手册条目合并进 `datasheet-snapshot.json`（纯内存操作，调用方原子落盘）。
 
     - 合并前对 `base_snapshot` 与 `entry` 做完整校验；失败抛 `DatasheetError`，调用方原文件不受影响；
-    - 同编号已存在且封装与本次非空封装不一致 → 拒绝；
-    - 同名字段已存在且换算后数值不同：默认拒绝并提示 `--overwrite-fields`，不静默覆盖人工复核值。
+    - 同编号已存在且非空型号或封装不一致 → 拒绝；
+    - 同名字段换算后数值不同或自定义字段单位不同：默认拒绝并提示 `--overwrite-fields`。
     """
-    code = str(lcsc or "").strip().upper()
+    if not isinstance(lcsc, str) or not lcsc.strip() or any(ch.isspace() for ch in lcsc.strip()):
+        raise DatasheetError(f"合并手册快照需要有效的立创编号（不含空白），实际 {lcsc!r}")
+    if source is not None and not isinstance(source, str):
+        raise DatasheetError(f"合并手册快照时 source 必须是字符串，实际 {type(source).__name__}")
+    code = lcsc.strip().upper()
     new_entry = validate_datasheet_snapshot({"parts": {code: entry}})["parts"][code]
     now_iso = captured_at or datetime.now().astimezone().isoformat(timespec="seconds")
 
@@ -1682,7 +1762,7 @@ def merge_datasheet_snapshot(
         result = {
             "schema": 1,
             "captured_at": now_iso,
-            "source": source,
+            "source": source or "",
             "parts": {code: new_entry},
         }
         return validate_datasheet_snapshot(result)
@@ -1698,6 +1778,11 @@ def merge_datasheet_snapshot(
         return validate_datasheet_snapshot(result)
 
     old_entry = parts[code]
+    old_mpn, new_mpn = old_entry["mpn"], new_entry["mpn"]
+    if old_mpn and new_mpn and old_mpn != new_mpn:
+        raise DatasheetError(
+            f"{code} 在既有快照中的型号 {old_mpn} 与本次型号 {new_mpn} 不一致，拒绝合并，请核对立创编号和 MPN"
+        )
     old_pkg = str(old_entry.get("package") or "").strip()
     new_pkg = str(new_entry.get("package") or "").strip()
     if old_pkg and new_pkg and normalize_package_name(old_pkg) != normalize_package_name(new_pkg):
@@ -1705,17 +1790,21 @@ def merge_datasheet_snapshot(
             f"{code} 在既有快照中的封装为 {old_pkg}，与本次抽取封装 {new_pkg} 不一致，拒绝混入同一料号"
         )
     old_fields = old_entry["fields"]
+    retained = set(old_fields)
     for k, fv in new_entry["fields"].items():
         if k not in old_fields:
             old_fields[k] = fv
             continue
         ov = old_fields[k]
         exp_u = default_unit_for_key(k)
+        # 自定义字段的施加值按快照原单位解释，不能只比较数字，也不能猜测换算方向。
+        comparable = bool(exp_u) or ov["unit"].strip() == fv["unit"].strip()
         ov_val, ov_err = field_value_as(ov, exp_u)
         nv_val, nv_err = field_value_as(fv, exp_u)
         same = (
-            ov_err == "" and nv_err == "" and ov_val is not None and nv_val is not None
-            and math.isclose(ov_val, nv_val, rel_tol=1e-9, abs_tol=1e-12)
+            comparable and ov_err == "" and nv_err == "" and ov_val is not None and nv_val is not None
+            # 单位前缀已按十进制换算。合并复核记录不能用测量容差忽略限值修订。
+            and ov_val == nv_val
         )
         if same:
             continue  # 数值一致时保留原已审阅字段（含原出处说明）
@@ -1726,10 +1815,22 @@ def merge_datasheet_snapshot(
                 f"确认更新请显式加 --overwrite-fields"
             )
         old_fields[k] = fv
+        retained.remove(k)
 
+    # 每个料号只有一组 PDF 出处。未改值的字段还保留原文行，不能改挂到另一版手册。
+    if not retained:
+        for key in ("pdf", "pdf_sha256"):
+            old_entry[key] = new_entry[key]
+    elif len(retained) < len(old_fields):
+        old_hash = old_entry["pdf_sha256"]
+        new_hash = new_entry["pdf_sha256"]
+        if old_hash != new_hash or (not old_hash and old_entry["pdf"] != new_entry["pdf"]):
+            raise DatasheetError(
+                f"{code} 合并后将混用不同或无法核实的 PDF 来源，旧字段仍有 {', '.join(sorted(retained))}。"
+                "请用同一份手册补录，或将新版另存为独立快照后复核"
+            )
     if new_pkg:
         old_entry["package"] = new_pkg
-    for key in ("mpn", "pdf", "pdf_sha256"):
-        if new_entry.get(key):
-            old_entry[key] = new_entry[key]
+    if new_mpn:
+        old_entry["mpn"] = new_mpn
     return validate_datasheet_snapshot(result)

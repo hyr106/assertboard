@@ -185,7 +185,8 @@ class HighOrderEvaluatorBoundaryTest(unittest.TestCase):
     def test_derating_and_thermal_boundaries_and_package_mismatch(self):
         comps = {
             "g1": {
-                "props": {"Designator": "Q1", "Supplier Part": "C20917", "Supplier Footprint": "SOT-23"},
+                "props": {"Designator": "Q1", "Supplier Part": "C20917", "Supplier Footprint": "SOT-23",
+                          "Manufacturer Part": "AO3400A"},
                 "pinInfoMap": {},
             }
         }

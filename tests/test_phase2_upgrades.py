@@ -220,9 +220,109 @@ class TestHtmlReport(unittest.TestCase):
         report = run_case(case_psm)
         doc = render_html(report, case_dir=case_psm)
         self.assertIn("离线快照证据摘要", doc)
+        self.assertNotIn("与引擎判定同源", doc)
+        self.assertIn("默认快照", doc)
         self.assertIn("LCSC 供应快照", doc)
         self.assertIn("数据手册额定快照", doc)
         self.assertIn("SPICE 工作点快照", doc)
+        self.assertIn("spice/op.out", doc)
+        import tempfile
+        from pathlib import Path
+
+        from assertboard.html_report import _load_case_snapshots, _render_snapshot_section
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "spice-operating-point.json")
+            for source in (r"C:\private-board\op.out", "/home/private-board/op.out",
+                           r"\\server\share\private-board\op.out"):
+                with self.subTest(source=source):
+                    path.write_text(json.dumps({"source": source, "nodes": {"V(3V3)": 3.3},
+                                                "currents": {"V_IN#BRANCH": -0.125}}), encoding="utf-8")
+                    card = _render_snapshot_section(_load_case_snapshots(tmp))
+                    self.assertNotIn("private-board", card)
+                    self.assertIn("来源：op.out", card)
+                    self.assertIn(">V(3V3)</code> = 3.3 V", card)
+                    self.assertIn(">I(V_IN)</code> = -0.125 A", card)
+                    self.assertIn("V_IN#BRANCH", card)
+                    self.assertNotIn("V(V(", card)
+            for raw in ('{"nodes":{"vin":true}}', '{"nodes":{"vin":1e-500}}',
+                        '{"nodes":{"vin":5,"VIN":99}}', '{"nodes":{"vin":5,"vin":99}}',
+                        '{"nodes":{"vin":NaN}}', '{"currents":{"v1":1,"v1#branch":2}}'):
+                with self.subTest(raw=raw):
+                    path.write_text(raw, encoding="utf-8")
+                    card = _render_snapshot_section(_load_case_snapshots(tmp))
+                    self.assertIn("工作点快照不可用", card)
+                    self.assertNotIn("kv-chip", card)
+            path.write_text('{"currents":{"v1#branch":-0.25}}', encoding="utf-8")
+            card = _render_snapshot_section(_load_case_snapshots(tmp))
+            self.assertIn("-0.25 A", card)
+            self.assertNotIn("节点电压", card)
+            manual = Path(tmp, "datasheet-snapshot.json")
+            for bad in ({"pdf_sha256": "bad", "fields": {"vds_max": 98765}},
+                        {"fields": {"vds_max": 98765, " VDS_MAX ": 30}},
+                        {"mpn": False, "fields": {"vds_max": 98765}}):
+                with self.subTest(bad=bad):
+                    manual.write_text(json.dumps({"parts": {
+                        "C101": bad, "C102": {"fields": {"vds_max": {"value": 42, "unit": "V"}}}
+                    }}), encoding="utf-8")
+                    card = _render_snapshot_section(_load_case_snapshots(tmp))
+                    self.assertNotIn("98765", card)
+                    self.assertIn("C101", card)
+                    self.assertIn("手册记录不可用", card)
+                    self.assertIn("vds_max=42.0V", card)
+                    self.assertIn("-0.25 A", card)
+            manual.write_text(json.dumps({"parts": {"C103": {
+                "pdf_sha256": "b" * 64, "fields": {
+                    "pd_max": {"value": 500, "unit": "mW", "line": "P < 1 W & <script>"},
+                    "vds_max": {"value": 98765, "unit": "mA"},
+                    "tj_max": 150,
+                    "load_limit": {"value": 11, "unit": "mA"}
+                }}}}), encoding="utf-8")
+            card = _render_snapshot_section(_load_case_snapshots(tmp))
+            for marker in ("pd_max=0.5W", "500.0mW", "vds_max：不可换算", "tj_max=150.0°C",
+                           "load_limit=11.0mA", "P &lt; 1 W &amp; &lt;script&gt;", "b" * 64):
+                with self.subTest(marker=marker):
+                    self.assertIn(marker, card)
+            self.assertNotIn("vds_max=98765", card)
+            self.assertNotIn("<script>", card)
+            manual.write_text('{"parts":{"C1":{"fields":{"x":3,"x":98765}}}}', encoding="utf-8")
+            card = _render_snapshot_section(_load_case_snapshots(tmp))
+            self.assertIn("数据手册额定快照不可用", card)
+            self.assertNotIn("98765", card)
+            manual.write_text(
+                '{"parts":{"C201":{"fields":{"vds_max":1e-400}},'
+                '"C202":{"fields":{"vds_max":{"value":1e-322,"unit":"mV"},'
+                '"tj_max":150}}}}',
+                encoding="utf-8",
+            )
+            card = _render_snapshot_section(_load_case_snapshots(tmp))
+            self.assertIn("C201", card)
+            self.assertIn("手册记录不可用", card)
+            self.assertIn("vds_max：不可换算", card)
+            self.assertNotIn("vds_max=0.0V", card)
+            self.assertIn("tj_max=150.0°C", card)
+            supply = Path(tmp, "supply-snapshot.json")
+            good = {"stock": 12000, "lifecycle": "active", "moq": 100,
+                    "price_tiers": [{"qty": 100, "unit_price": 0.012}]}
+            for bad, message in (
+                (dict(good, stock=False, unit_price=98765), "供应记录不可用"),
+                (dict(good, unit_price=98765, price_tiers=[]), "报价格式无效"),
+                (dict(good, unit_price=98765, currency="EUR"), "币种冲突"),
+            ):
+                with self.subTest(message=message):
+                    supply.write_text(json.dumps({"currency": "USD", "parts": {
+                        " c1 ": bad, "C2": good}}), encoding="utf-8")
+                    card = _render_snapshot_section(_load_case_snapshots(tmp))
+                    self.assertIn(message, card)
+                    self.assertNotIn("98765", card)
+                    self.assertIn("12,000", card)
+                    self.assertIn("100 件起 0.012", card)
+                    self.assertIn("MOQ", card)
+                    self.assertIn("-0.25 A", card)
+            supply.write_text('{"parts":{"C1":{"stock":10,"stock":98765}}}', encoding="utf-8")
+            card = _render_snapshot_section(_load_case_snapshots(tmp))
+            self.assertIn("LCSC 供应快照不可用", card)
+            self.assertNotIn("98765", card)
         self.assertIn("C6186", doc)
         self.assertIn("AMS1117-3.3", doc)
         self.assertIn("3v3", doc)

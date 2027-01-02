@@ -20,15 +20,19 @@ import re
 import urllib.error
 import urllib.request
 from datetime import datetime
+from html.parser import HTMLParser
 from typing import Any
 
-from .supply import SnapshotError, load_supply_snapshot, validate_supply_snapshot
+from ._snapshot_json import unique_fields
+from .supply import (
+    SnapshotError,
+    currency_row_conflicts,
+    load_supply_snapshot,
+    parse_supply_float,
+    validate_supply_snapshot,
+)
 
 LCSC_CODE_RE = re.compile(r"^C\d{1,12}$")
-_NEXT_DATA_RE = re.compile(
-    r'<script\b[^>]*\bid=["\']__NEXT_DATA__["\'][^>]*>(.*?)</script>',
-    re.S | re.I,
-)
 MAX_HTML_BYTES = 16 * 1024 * 1024
 DEFAULT_PRODUCT_URL = "https://www.lcsc.com/product-detail/{code}.html"
 
@@ -66,37 +70,84 @@ def map_lcsc_lifecycle(raw: Any) -> str:
     return _LIFECYCLE_EXACT.get(key, "unknown")
 
 
+class _NextDataParser(HTMLParser):
+    """只接受一个带明确 id 的数据脚本，忽略注释、其他脚本和 data-id。"""
+
+    def __init__(self):
+        super().__init__()
+        self.collecting = False
+        self.payload: list[str] | None = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag != "script":
+            return
+        ids = [v for k, v in attrs if k == "id"]
+        if "__NEXT_DATA__" in ids:
+            if self.payload is not None or len(ids) != 1:
+                raise SnapshotError("商品页 __NEXT_DATA__ 脚本或 id 重复，无法确定来源")
+            self.collecting = True
+            self.payload = []
+
+    def handle_data(self, data):
+        if self.collecting and self.payload is not None:
+            self.payload.append(data)
+
+    def handle_endtag(self, tag):
+        if tag == "script":
+            self.collecting = False
+
+
 def _extract_next_data(html: str) -> dict:
     if not isinstance(html, str) or not html.strip():
         raise SnapshotError("商品页 HTML 为空")
-    m = _NEXT_DATA_RE.search(html)
-    if not m:
-        raise SnapshotError("HTML 中未找到 __NEXT_DATA__ 脚本（可能是验证页/非 LCSC 商品页）")
+    parser = _NextDataParser()
     try:
-        data = json.loads(m.group(1))
-    except ValueError as exc:
+        parser.feed(html)
+        parser.close()
+    except SnapshotError:
+        raise
+    except (AssertionError, ValueError) as exc:
+        raise SnapshotError(f"商品页 __NEXT_DATA__ HTML 解析失败: {exc}") from None
+    if parser.collecting or not parser.payload:
+        raise SnapshotError("HTML 中未找到完整的 __NEXT_DATA__ 脚本（可能是验证页/非 LCSC 商品页）")
+    try:
+        data = json.loads("".join(parser.payload), object_pairs_hook=unique_fields, parse_float=parse_supply_float)
+    except (ValueError, RecursionError) as exc:
         raise SnapshotError(f"__NEXT_DATA__ 不是合法 JSON: {exc}") from None
     if not isinstance(data, dict):
         raise SnapshotError("__NEXT_DATA__ 顶层不是 JSON 对象")
     return data
 
 
-def _find_product_nodes(obj: Any, depth: int = 0, out: list[dict] | None = None) -> list[dict]:
-    """递归定位同时含 productCode 与 productPriceList 的商品字典。"""
-    if out is None:
-        out = []
-    if depth > 12 or len(out) >= 16:
-        return out
-    if isinstance(obj, dict):
-        if "productCode" in obj and ("productPriceList" in obj or "stockNumber" in obj):
-            out.append(obj)
-            return out
-        for v in obj.values():
-            _find_product_nodes(v, depth + 1, out)
-    elif isinstance(obj, list):
-        for item in obj[:64]:
-            _find_product_nodes(item, depth + 1, out)
-    return out
+def _select_product(data: dict, expected: str | None) -> dict:
+    """优先核对主商品。兼容其他页面布局时必须能唯一定位所需编号。"""
+    props = data.get("props")
+    page = props.get("pageProps") if isinstance(props, dict) else None
+    if isinstance(page, dict) and "webData" in page:
+        main = page["webData"]
+        if not isinstance(main, dict) or "productCode" not in main:
+            raise SnapshotError("页面主商品 webData 无效或缺少 productCode，无法核实库存与价格来源")
+        code = normalize_lcsc_code(main["productCode"])
+        if expected and code != expected:
+            raise SnapshotError(f"页面主商品编号为 {code}，与要求的 {expected} 不一致")
+        return main
+
+    pending = [data]
+    chosen = None
+    while pending:
+        node = pending.pop()
+        if isinstance(node, list):
+            pending.extend(node)
+        elif isinstance(node, dict):
+            if "productCode" in node and ("productPriceList" in node or "stockNumber" in node):
+                if not expected or str(node["productCode"]).strip().upper() == expected:
+                    if chosen is not None:
+                        raise SnapshotError("页面存在多个候选商品，无法唯一确定库存与价格来源")
+                    chosen = node
+            pending.extend(node.values())
+    if chosen is None:
+        raise SnapshotError(f"页面 __NEXT_DATA__ 未找到匹配的商品结构化数据（{expected or '未指定编号'}）")
+    return chosen
 
 
 def _to_nonneg_int(value: Any) -> int | None:
@@ -107,7 +158,10 @@ def _to_nonneg_int(value: Any) -> int | None:
     if isinstance(value, float) and value.is_integer() and value >= 0:
         return int(value)
     if isinstance(value, str) and re.fullmatch(r"\s*\d+\s*", value):
-        return int(value.strip())
+        try:
+            return int(value.strip())
+        except ValueError:
+            return None
     return None
 
 
@@ -115,18 +169,51 @@ def _to_nonneg_price(value: Any) -> float | None:
     if isinstance(value, bool) or value is None:
         return None
     if isinstance(value, str):
-        s = value.strip().replace(",", "")
-        if not re.fullmatch(r"\d+(?:\.\d+)?", s):
+        s = value.strip()
+        if not re.fullmatch(r"(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?", s):
             return None
         try:
-            value = float(s)
+            value = parse_supply_float(s.replace(",", ""))
         except ValueError:
             return None
     if isinstance(value, (int, float)):
-        fv = float(value)
+        try:
+            fv = float(value)
+        except OverflowError:
+            return None
         if math.isfinite(fv) and fv >= 0:
             return fv
     return None
+
+
+def _price_tiers(rows: Any, currency: str) -> list[dict]:
+    """仅输出完整、无冲突的阶梯表，避免缺档后错误套用邻档价格。"""
+    if not isinstance(rows, list):
+        return []
+    prices: dict[int, float] = {}
+    keys = ("currencyPrice", "productPrice", "usdPrice") if currency == "USD" else ("currencyPrice", "productPrice")
+    for row in rows:
+        if not isinstance(row, dict):
+            return []
+        # 未标注的档位继承页面币种，显式声明不能在导出时被页面币种覆盖。
+        if currency_row_conflicts(row, currency):
+            return []
+        qty = _to_nonneg_int(row.get("ladder"))
+        if not qty:
+            return []
+        raw = next((row[k] for k in keys if row.get(k) is not None), None)
+        price = _to_nonneg_price(raw)
+        if price is None or (qty in prices and prices[qty] != price):
+            return []
+        prices[qty] = price
+    return [{"qty": qty, "unit_price": prices[qty]} for qty in sorted(prices)]
+
+
+def _require_currency(value: Any, source: str) -> str:
+    code = value.strip().upper() if isinstance(value, str) else ""
+    if code not in ("USD", "CNY", "HKD", "EUR", "JPY", "GBP"):
+        raise SnapshotError(f"{source} 币种缺失或不支持，无法确认单价币种")
+    return code
 
 
 def parse_lcsc_product_html(
@@ -138,62 +225,38 @@ def parse_lcsc_product_html(
     页面 `productCode` 与 `expected_lcsc` 不一致时同样拒绝（防张冠李戴）。
     """
     data = _extract_next_data(html)
-    nodes = _find_product_nodes(data)
-    if not nodes:
-        raise SnapshotError("HTML 的 __NEXT_DATA__ 中未找到商品结构化数据（productCode/productPriceList）")
-
     expected = normalize_lcsc_code(expected_lcsc) if expected_lcsc else None
-    chosen = nodes[0]
-    if expected:
-        matched = [n for n in nodes if str(n.get("productCode", "")).strip().upper() == expected]
-        if not matched:
-            got = str(chosen.get("productCode") or "未知")
-            raise SnapshotError(f"页面商品编号为 {got}，与要求的 {expected} 不一致（拒绝写入错误快照）")
-        chosen = matched[0]
+    chosen = _select_product(data, expected)
 
     lcsc = normalize_lcsc_code(str(chosen.get("productCode") or ""))
-    stock = _to_nonneg_int(chosen.get("stockNumber"))
+    model = chosen.get("productModel")
+    if model is not None and not isinstance(model, str):
+        raise SnapshotError(f"{lcsc}: productModel 必须是字符串，无法确认器件型号")
+    # 只有主库存缺失时才使用分仓记录。非法主库存不能被另一字段掩盖。
+    stock_key = "stockNumber" if chosen.get("stockNumber") is not None else "stockSz"
+    stock = _to_nonneg_int(chosen.get(stock_key))
     if stock is None:
-        stock = _to_nonneg_int(chosen.get("stockSz"))
-    if stock is None:
-        raise SnapshotError(f"{lcsc}: 页面未给出可用的 stockNumber/stockSz，拒绝伪造库存")
+        raise SnapshotError(f"{lcsc}: {stock_key} 缺失或不是非负整数，无法确认库存")
 
-    raw_currency = str(chosen.get("currencyType") or "").strip().upper()
-    currency = raw_currency if raw_currency in ("USD", "CNY", "HKD", "EUR", "JPY", "GBP") else (
-        "USD" if chosen.get("currencySymbol") == "$" else "CNY"
+    currency = _require_currency(chosen.get("currencyType"), f"{lcsc} 商品页 currencyType")
+
+    # 主商品自身的币种声明冲突时，各档价格都无法可靠归属，库存仍可独立取证。
+    tiers = [] if currency_row_conflicts(chosen, currency) else _price_tiers(
+        chosen.get("productPriceList"), currency
     )
 
-    tiers: list[dict] = []
-    seen_qty: set[int] = set()
-    raw_tiers = chosen.get("productPriceList")
-    if isinstance(raw_tiers, list):
-        for item in raw_tiers:
-            if not isinstance(item, dict):
-                continue
-            qty = _to_nonneg_int(item.get("ladder"))
-            if not qty or qty < 1 or qty in seen_qty:
-                continue
-            price = None
-            for key in ("currencyPrice", "productPrice", "usdPrice"):
-                price = _to_nonneg_price(item.get(key))
-                if price is not None:
-                    break
-            if price is None:
-                continue
-            seen_qty.add(qty)
-            tiers.append({"qty": qty, "unit_price": price})
-    tiers.sort(key=lambda t: t["qty"])
-
     part: dict[str, Any] = {
-        "mpn": str(chosen.get("productModel") or "").strip(),
+        "mpn": (model or "").strip(),
         "stock": stock,
         "lifecycle": map_lcsc_lifecycle(chosen.get("productCycle")),
     }
     if tiers:
         part["price_tiers"] = tiers
         part["unit_price"] = tiers[0]["unit_price"]
-    moq = _to_nonneg_int(chosen.get("minBuyNumber"))
-    if moq and moq >= 1:
+    if chosen.get("minBuyNumber") is not None:
+        moq = _to_nonneg_int(chosen["minBuyNumber"])
+        if not moq:
+            raise SnapshotError(f"{lcsc}: minBuyNumber 必须是正整数，无法确认最小起订量")
         part["moq"] = moq
     stock_sz = _to_nonneg_int(chosen.get("stockSz"))
     if stock_sz is not None:
@@ -259,31 +322,49 @@ def build_supply_snapshot(
 ) -> dict:
     """把若干 `parse_lcsc_product_html` 结果合并为一份经过严格校验的快照。
 
-    若提供 `merge_path`（已存在的快照文件），在其基础上按立创编号覆盖/新增，
-    其余型号保留；合并后货币必须一致。
+    同一批次仅合并内容一致的重复条目。提供 `merge_path` 时允许按编号刷新同型号数据，
+    其余型号保留，合并后货币必须一致。
     """
     if not parsed_items and not merge_path:
         raise SnapshotError("没有任何已解析的商品条目，拒绝生成空快照")
 
     if merge_path:
         base = load_supply_snapshot(merge_path)
-        currency = base["currency"]
+        currency = _require_currency(base.get("currency"), "原供应快照")
+        if currency_row_conflicts(base, currency):
+            raise SnapshotError("原供应快照 currencyType 与 currency 冲突或无效，拒绝合并")
         parts = dict(base["parts"])
     else:
-        base = None
-        currencies = {str(it["currency"]).upper() for it in parsed_items if it.get("currency")}
-        if len(currencies) > 1:
-            raise SnapshotError(f"商品页币种不一致: {sorted(currencies)}；一份快照只能使用单一币种")
-        currency = next(iter(currencies), "CNY")
+        currency = _require_currency(parsed_items[0].get("currency"), "商品页")
         parts = {}
 
+    existing = {key.strip().upper(): key for key in parts}
+    updates: dict[str, dict] = {}
     for it in parsed_items:
-        c = str(it.get("currency") or currency).upper()
+        c = _require_currency(it.get("currency"), str(it.get("lcsc") or "商品页"))
+        if currency_row_conflicts(it, c):
+            raise SnapshotError(f"{it.get('lcsc')} 条目币种 currencyType 与 currency 冲突或无效")
         if c != currency:
             raise SnapshotError(
                 f"{it.get('lcsc')} 币种 {c} 与快照币种 {currency} 不一致，不能混入同一快照"
             )
-        parts[it["lcsc"]] = dict(it["part"])
+        code = normalize_lcsc_code(it.get("lcsc"))
+        incoming = it.get("part")
+        validate_supply_snapshot({"parts": {code: incoming}})
+        if code in updates and updates[code] != incoming:
+            raise SnapshotError(f"{code} 同批商品页数据冲突，请核对库存、型号与价格后只保留一份")
+        updates[code] = dict(incoming)
+
+    for code, incoming in updates.items():
+        if code in existing:
+            previous = parts.pop(existing[code])
+            old_mpn = (previous.get("mpn") or "").strip()
+            new_mpn = (incoming.get("mpn") or "").strip()
+            if old_mpn and old_mpn != new_mpn:
+                raise SnapshotError(
+                    f"{code} 原快照型号 {old_mpn}，商品页型号 {new_mpn or '缺失'}，无法确认同一器件，拒绝合并"
+                )
+        parts[code] = incoming
 
     ts = captured_at or datetime.now().astimezone().isoformat(timespec="seconds")
     sources = sorted({str(it.get("source_url") or "") for it in parsed_items if it.get("source_url")})

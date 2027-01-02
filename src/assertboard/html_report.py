@@ -15,6 +15,7 @@ from __future__ import annotations
 import glob
 import html
 import json
+import ntpath
 import os
 from typing import Any
 
@@ -120,26 +121,72 @@ def _unique_json_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 
 def _load_case_snapshots(case_dir: str | None) -> dict[str, dict[str, Any]]:
-    """只读加载案例根目录下的离线快照 JSON（损坏/缺失一律静默跳过）。"""
+    """只读加载案例快照，沿用引擎的校验与异常记录隔离规则。"""
     out: dict[str, dict[str, Any]] = {}
     if not case_dir or not os.path.isdir(case_dir):
         return out
-    for key, fname in (
-        ("supply", "supply-snapshot.json"),
-        ("datasheet", "datasheet-snapshot.json"),
-        ("spice", "spice-operating-point.json"),
-    ):
-        path = os.path.join(case_dir, fname)
-        if not os.path.isfile(path):
-            continue
+    spice_path = os.path.join(case_dir, "spice-operating-point.json")
+    if os.path.isfile(spice_path):
+        from .evidence.spice import SpiceError, load_operating_point
+
         try:
-            with open(path, encoding="utf-8-sig") as f:
-                data = json.load(f, object_pairs_hook=_unique_json_fields)
-        except (OSError, UnicodeDecodeError, ValueError, RecursionError):
-            continue
-        if isinstance(data, dict):
-            out[key] = data
+            out["spice"] = load_operating_point(spice_path, include_source=True)
+        except SpiceError:
+            out["invalid_spice"] = {}
+    datasheet_path = os.path.join(case_dir, "datasheet-snapshot.json")
+    if os.path.isfile(datasheet_path):
+        from .evidence.datasheet import DatasheetError, load_datasheet_snapshot
+
+        try:
+            out["datasheet"] = load_datasheet_snapshot(datasheet_path, isolate_bad_sources=True)
+        except DatasheetError:
+            out["invalid_datasheet"] = {}
+    supply_path = os.path.join(case_dir, "supply-snapshot.json")
+    if os.path.isfile(supply_path):
+        from .evidence.supply import SnapshotError, load_supply_snapshot
+
+        rejected: dict[str, str] = {}
+        bad_prices: dict[str, str] = {}
+        try:
+            out["supply"] = load_supply_snapshot(supply_path, rejected=rejected, bad_prices=bad_prices)
+        except SnapshotError:
+            out["invalid_supply"] = {}
+        else:
+            out["rejected_parts"] = rejected
+            out["bad_prices"] = bad_prices
+            out["tier_details"] = {
+                code: "；".join(
+                    f"{tier['qty']} 件起 {tier['unit_price']}"
+                    for tier in sorted(part["price_tiers"], key=lambda t: t["qty"])
+                )
+                for code, part in out["supply"]["parts"].items() if part.get("price_tiers")
+            }
     return out
+
+
+def _datasheet_field_html(key: str, field: Any) -> str:
+    """展示求值单位，归档单位及原文留给读者展开复核。"""
+    from .evidence.datasheet import default_unit_for_key, field_value_as
+
+    if not isinstance(field, dict):
+        field = {"value": field}
+    raw_unit = _plain(field.get("unit")).strip()
+    unit = default_unit_for_key(key) or raw_unit
+    value, error = field_value_as(field, unit)
+    label = f"{key}：不可换算" if error else f"{key}={value}{unit}"
+    notes = []
+    if error or raw_unit != unit:
+        notes.append(f"归档值：{field.get('value')}{raw_unit or '（未标单位）'}")
+    if error:
+        notes.append(error)
+    if field.get("line"):
+        notes.append(f"原文：{field['line']}")
+    if not notes:
+        return f"<div>{_esc(label)}</div>"
+    return (
+        f'<details><summary>{_esc(label)}</summary>'
+        f'<div class="sub">{_esc("；".join(notes))}</div></details>'
+    )
 
 
 def _render_snapshot_section(snapshots: dict[str, dict[str, Any]]) -> str:
@@ -149,7 +196,15 @@ def _render_snapshot_section(snapshots: dict[str, dict[str, Any]]) -> str:
     blocks: list[str] = []
 
     supply = snapshots.get("supply")
-    if isinstance(supply, dict):
+    if "invalid_supply" in snapshots:
+        blocks.append(
+            '<div class="snapshot-sub"><h3>LCSC 供应快照不可用</h3>'
+            '<p class="sub">请核对 supply-snapshot.json 的文件格式、重复字段和立创编号后重新生成报告。</p></div>'
+        )
+    elif isinstance(supply, dict):
+        from .evidence.supply import has_currency_conflict
+
+        currency = (supply.get("currency") or "").strip().upper()
         parts = supply.get("parts") if isinstance(supply.get("parts"), dict) else {}
         rows = []
         for lcsc, info in sorted(parts.items()):
@@ -162,17 +217,28 @@ def _render_snapshot_section(snapshots: dict[str, dict[str, Any]]) -> str:
                 price_txt = f"{price}"
             else:
                 price_txt = _format_price_tiers(info.get("price_tiers"))
+            if lcsc.strip().upper() in snapshots.get("bad_prices", {}):
+                price_txt = "报价格式无效"
+            elif not currency:
+                price_txt = "未声明币种"
+            elif has_currency_conflict(info, currency, supply):
+                price_txt = "币种冲突或无效"
+            elif lcsc in snapshots.get("tier_details", {}):
+                price_txt = snapshots["tier_details"][lcsc]
             rows.append(
                 f"<tr><td><code>{_esc(lcsc)}</code></td>"
                 f"<td>{_esc(info.get('mpn') or '—')}</td>"
                 f"<td>{_esc(info.get('lifecycle') or '—')}</td>"
                 f"<td>{_esc(stock_txt)}</td>"
+                f"<td>{_esc(info.get('moq') or '—')}</td>"
                 f"<td>{_esc(price_txt)}</td></tr>"
             )
+        for lcsc in sorted(snapshots.get("rejected_parts", {})):
+            rows.append(f'<tr><td><code>{_esc(lcsc)}</code></td><td colspan="5">供应记录不可用，请复核该编号。</td></tr>')
         meta_bits = [b for b in (_plain(supply.get("currency")), _plain(supply.get("captured_at"))) if b]
         meta_txt = " · ".join(meta_bits)
         table = (
-            '<table class="mini-table"><thead><tr><th>立创编号</th><th>MPN</th><th>生命周期</th><th>库存</th><th>基础单价</th></tr></thead>'
+            '<table class="mini-table"><thead><tr><th>立创编号</th><th>MPN</th><th>生命周期</th><th>库存</th><th>MOQ</th><th>单价 / 阶梯价</th></tr></thead>'
             f"<tbody>{''.join(rows)}</tbody></table>"
             if rows
             else '<p class="sub">未包含器件明细。</p>'
@@ -183,31 +249,40 @@ def _render_snapshot_section(snapshots: dict[str, dict[str, Any]]) -> str:
         )
 
     ds = snapshots.get("datasheet")
-    if isinstance(ds, dict):
+    if "invalid_datasheet" in snapshots:
+        blocks.append(
+            '<div class="snapshot-sub"><h3>数据手册额定快照不可用</h3>'
+            '<p class="sub">请核对 datasheet-snapshot.json 的文件格式、重复字段和立创编号后重新生成报告。</p></div>'
+        )
+    elif isinstance(ds, dict):
         parts = ds.get("parts") if isinstance(ds.get("parts"), dict) else {}
         rows = []
         for lcsc, info in sorted(parts.items()):
             if not isinstance(info, dict):
                 continue
+            if info.get("source_error"):
+                reason = "核对 PDF 文件名与 SHA256 摘要" if info.get("invalid_pdf") else "核对型号、封装与字段格式"
+                rows.append(
+                    f"<tr><td><code>{_esc(lcsc)}</code></td>"
+                    f'<td colspan="4">手册记录不可用，请{reason}。</td></tr>'
+                )
+                continue
             fields = info.get("fields") if isinstance(info.get("fields"), dict) else {}
-            kv_items = []
-            for fk, fv in sorted(fields.items()):
-                if isinstance(fv, dict):
-                    val = fv.get("value")
-                    unit = fv.get("unit") or ""
-                    kv_items.append(f"{fk}={val}{unit}")
-                else:
-                    kv_items.append(f"{fk}={fv}")
-            sha = _plain(info.get("pdf_sha256"))[:12]
+            values = "".join(_datasheet_field_html(k, v) for k, v in sorted(fields.items()))
+            sha = _plain(info.get("pdf_sha256"))
+            digest = (
+                f'<details><summary><code>{_esc(sha[:12])}…</code></summary>'
+                f'<code style="overflow-wrap:anywhere">{_esc(sha)}</code></details>'
+                if sha else "—"
+            )
             rows.append(
                 f"<tr><td><code>{_esc(lcsc)}</code></td>"
                 f"<td>{_esc(info.get('mpn') or '—')}</td>"
                 f"<td>{_esc(info.get('package') or '—')}</td>"
-                f"<td>{_esc('；'.join(kv_items) or '—')}</td>"
-                f"<td><code>{_esc(sha or '—')}</code></td></tr>"
+                f"<td>{values or '—'}</td><td>{digest}</td></tr>"
             )
         table = (
-            '<table class="mini-table"><thead><tr><th>立创编号</th><th>MPN</th><th>封装</th><th>已抽取额定/热参数</th><th>PDF SHA</th></tr></thead>'
+            '<table class="mini-table"><thead><tr><th>立创编号</th><th>MPN</th><th>封装</th><th>额定值与热参数（展开复核）</th><th>PDF SHA256</th></tr></thead>'
             f"<tbody>{''.join(rows)}</tbody></table>"
             if rows
             else '<p class="sub">未包含器件明细。</p>'
@@ -218,15 +293,28 @@ def _render_snapshot_section(snapshots: dict[str, dict[str, Any]]) -> str:
         )
 
     spice = snapshots.get("spice")
-    if isinstance(spice, dict):
+    if "invalid_spice" in snapshots:
+        blocks.append(
+            '<div class="snapshot-sub"><h3>SPICE 工作点快照不可用</h3>'
+            '<p class="sub">请用 <code>assertboard spice spice-operating-point.json</code> '
+            '核对文件格式、重复信号和测量值后重新生成报告。</p></div>'
+        )
+    elif isinstance(spice, dict):
+        from .evidence.spice import signal_display_name
+
+        source = _plain(spice.get("source")).strip()
+        if ntpath.isabs(source) or ntpath.splitdrive(source)[0]:
+            source = ntpath.basename(source)
         nodes = spice.get("nodes") if isinstance(spice.get("nodes"), dict) else {}
         currents = spice.get("currents") if isinstance(spice.get("currents"), dict) else {}
         node_chips = "".join(
-            f'<span class="kv-chip"><code>V({_esc(k)})</code> = {_esc(v)} V</span>'
+            f'<span class="kv-chip" title="原始节点：{_esc(k)}">'
+            f'<code>V({_esc(signal_display_name("node", k))})</code> = {_esc(v)} V</span>'
             for k, v in sorted(nodes.items())
         )
         curr_chips = "".join(
-            f'<span class="kv-chip"><code>I({_esc(k)})</code> = {_esc(v)} A</span>'
+            f'<span class="kv-chip" title="原始支路：{_esc(k)}">'
+            f'<code>I({_esc(signal_display_name("current", k))})</code> = {_esc(v)} A</span>'
             for k, v in sorted(currents.items())
         )
         body = (
@@ -235,7 +323,7 @@ def _render_snapshot_section(snapshots: dict[str, dict[str, Any]]) -> str:
         ) or '<p class="sub">无节点或电流记录。</p>'
         blocks.append(
             '<div class="snapshot-sub"><h3>SPICE 工作点快照</h3>'
-            f'<p class="sub">来源：{_esc(_plain(spice.get("source")) or "spice-operating-point.json")}</p>{body}</div>'
+            f'<p class="sub">来源：{_esc(source or "spice-operating-point.json")}</p>{body}</div>'
         )
 
     if not blocks:
@@ -243,7 +331,7 @@ def _render_snapshot_section(snapshots: dict[str, dict[str, Any]]) -> str:
     return (
         '\n  <section class="card snapshot-card">\n'
         '    <div class="card-head"><div><h2>离线快照证据摘要</h2>'
-        '<p class="sub">以下数据取自案例目录内已归档的离线快照 JSON，与引擎判定同源。</p></div></div>\n'
+        '<p class="sub">本面板展示生成报告时案例目录中的默认快照。断言可指定其他文件或直接给出参数，复核时请查看各条断言的取值来源。</p></div></div>\n'
         f'    <div class="snapshot-grid">{"".join(blocks)}</div>\n'
         '  </section>\n'
     )

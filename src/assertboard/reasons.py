@@ -44,6 +44,44 @@ REASON_HINTS = {
 }
 
 
+def _unresolved_snapshot_device(kind: str, text: str) -> bool:
+    return kind in ("lcsc_supply_status", "component_derating", "thermal_margin") and any(
+        marker in text for marker in (
+            "网表里没有位号", "无法唯一定位器件", "尚未完成编号", "缺位号器件",
+        )
+    )
+
+
+def _snapshot_hint(kind: str, text: str) -> str:
+    """只匹配取证缺口明细，不能将汇总中的「快照未覆盖 0」当成缺料。"""
+    if kind == "spice_operating_point":
+        if "缺少 SPICE 工作点快照" in text:
+            return "从仿真器导出 .op 工作点结果，按断言的 snapshot 路径归档后复验"
+        if "SPICE 工作点快照" in text and "格式无效" in text:
+            return "核对 JSON 或 ngspice 单次工作点表中的重复信号和非有限值，用 assertboard spice <文件> 验证后复验"
+        hints = []
+        if "结果中无此节点" in text:
+            hints.append("核对节点名称，补导同一工作点的 Node Voltage 表或 JSON nodes 电压值")
+        if "结果中无此支路" in text:
+            hints.append("核对电压源编号与 #branch 后缀，补导同一工作点的 Source Current 表或 JSON currents 带符号电流值")
+        return "；".join(hints)
+    if kind not in ("lcsc_supply_status", "component_derating", "thermal_margin"):
+        return ""
+    hints = []
+    if "无法确认器件型号" in text:
+        hints.append("按立创编号核对网表 Manufacturer Part 与快照 mpn，确认型号一致后重新取证")
+    if kind == "lcsc_supply_status":
+        if "供应记录格式无效:" in text:
+            hints.append("按立创编号核对供应快照中标明的错误字段，重新采集该型号后复验")
+        if "快照未覆盖:" in text or "缺少离线供应快照" in text:
+            hints.append("按网表立创编号补采缺少的供应记录并归档到指定快照")
+        if "缺单价编号:" in text:
+            hints.append("为缺价编号补齐 unit_price 或完整的 price_tiers，核对起订量后重算预算")
+        if "未声明预算币种" in text or "阶梯价币种与快照不一致" in text:
+            hints.append("核对供应快照 currency 与各型号和阶梯价币种，使用同一币种的报价复验")
+    return "；".join(hints)
+
+
 def classify_unverifiable(kind: str, note: str = "", evidence: str = "") -> str:
     """把 UNVERIFIABLE 的自由文本归入稳定原因码。"""
     k = _safe_text(kind).strip()
@@ -52,6 +90,10 @@ def classify_unverifiable(kind: str, note: str = "", evidence: str = "") -> str:
 
     if "分歧" in text or "disagree" in low:
         return "MODEL_DISAGREEMENT"
+    if _unresolved_snapshot_device(k, text) or _snapshot_hint(k, text):
+        return "EVIDENCE_MISSING"
+    if k in ("component_derating", "thermal_margin") and "网表封装核对未通过" in text:
+        return "EVIDENCE_MISSING"
     # 几何线索要先于泛化的「缺失/不可用」判断：例如「铺铜几何数据缺失」
     # 的根因是几何证据不完整，而不是普通导出文件缺失。
     if any(w in text for w in ("铺铜", "铜皮", "几何", "零尺寸", "孔径/坐标未知", "层信息未知")):
@@ -90,6 +132,16 @@ def extract_remediation(note: str, code: str) -> str:
 def annotation_for(kind: str, note: str = "", evidence: str = "") -> tuple[str, str]:
     """返回 (原因码, 补齐建议)。"""
     code = classify_unverifiable(kind, note, evidence)
+    if code == "EVIDENCE_MISSING":
+        hint = _snapshot_hint(_safe_text(kind).strip(), f"{_safe_text(note)} {_safe_text(evidence)}")
+        if hint:
+            return code, hint
+    if code == "EVIDENCE_MISSING" and "网表封装核对未通过" in _safe_text(note):
+        return code, "核对网表的供应商封装、实际封装名和手册 package，确认对应封装的额定值与热参数后复验"
+    if code == "EVIDENCE_MISSING" and _unresolved_snapshot_device(
+        _safe_text(kind).strip(), f"{_safe_text(note)} {_safe_text(evidence)}"
+    ):
+        return code, "核对断言与原理图中的位号，确认每个位号只对应一个器件，重新导出网表后复验"
     return code, extract_remediation(note, code)
 
 
