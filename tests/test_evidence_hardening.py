@@ -2994,6 +2994,14 @@ class EvidenceHardeningTest(unittest.TestCase):
         pts_silk_arc, _ = _parse_silk_polyline([0, 0, "ARC", float("inf"), 10, 10, "L", 20, 30])
         self.assertEqual(pts_silk_arc, [(0.0, 0.0), (20.0, 30.0)])
 
+    def test_production_rejects_nul_byte_paths(self):
+        from assertboard.evidence.production import check_file_magic, inspect_gerber
+
+        for fn in (inspect_gerber, check_file_magic):
+            with self.subTest(fn=fn.__name__):
+                with self.assertRaisesRegex(ValueError, "空字节"):
+                    fn("a\x00b.zip")
+
 
 if __name__ == "__main__":
     unittest.main()

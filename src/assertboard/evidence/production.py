@@ -140,10 +140,12 @@ def _coerce_path(path: str, label: str) -> str:
         raise ValueError(f"{label}路径必须是非空字符串或路径对象，实际为 {type(path).__name__}")
     try:
         path_s = os.fspath(path)
-    except TypeError as exc:
+    except (TypeError, ValueError) as exc:
         raise ValueError(f"{label}路径对象无效: {exc}") from exc
     if not isinstance(path_s, str) or not path_s.strip():
         raise ValueError(f"{label}路径必须是非空文本路径，实际为 {type(path_s).__name__}")
+    if "\x00" in path_s:
+        raise ValueError(f"{label}路径不能包含空字节")
     return path_s
 
 
