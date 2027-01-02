@@ -2890,6 +2890,28 @@ class EvidenceHardeningTest(unittest.TestCase):
         self.assertFalse(info["version_match"])
         self.assertTrue(info["half_offline"])
 
+    def test_cli_study_to_record_and_runtime_external_reject_string_false(self):
+        from assertboard.cli import _strict_bool_flag, study_to_record
+
+        for falsy in (False, 0, "false", "0", "no", "off", None, []):
+            with self.subTest(falsy=repr(falsy)):
+                self.assertFalse(_strict_bool_flag(falsy))
+        for truthy in (True, 1, "true", "1", "yes", "on"):
+            with self.subTest(truthy=repr(truthy)):
+                self.assertTrue(_strict_bool_flag(truthy))
+        study = {
+            "mode": "dry-run",
+            "blind": "false",
+            "items": [],
+            "real_model_calls": 0,
+            "reviewers": [],
+            "case": "demo",
+            "generated_at": "2027-01-02T00:00:00Z",
+            "scope": "all",
+            "summary": {},
+        }
+        self.assertFalse(study_to_record(study)["blind"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1627,6 +1627,16 @@ def _cmd_quality(args: argparse.Namespace) -> int:
     return 0
 
 
+def _strict_bool_flag(value: object) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int):
+        return value != 0
+    if isinstance(value, str):
+        return value.strip().lower() in ("true", "1", "yes", "on")
+    return False
+
+
 def study_to_record(study: dict) -> dict:
     """把 ``run_crosscheck`` 的 study 结果转换为 ``--record`` 运行记录字典。
 
@@ -1634,7 +1644,7 @@ def study_to_record(study: dict) -> dict:
     """
     record = {
         "mode": study["mode"],
-        "blind": bool(study.get("blind")),
+        "blind": _strict_bool_flag(study.get("blind")),
         "prompt_version": study.get("prompt_version", ""),
         "prompt_sha256": study.get("prompt_sha256", ""),
         "digest_sha256": study.get("digest_sha256", ""),
@@ -2247,7 +2257,9 @@ def _cmd_runtime(args: argparse.Namespace) -> int:
     else:
         print("提示: 未找到网表文件，立创编号改由生产探针从网表摘要推导", file=sys.stderr)
 
-    external = bool(args.external_project or meta_project.get("external_project"))
+    external = _strict_bool_flag(args.external_project) or _strict_bool_flag(
+        meta_project.get("external_project")
+    )
     upstream_raw = meta_project.get("upstream")
     upstream = dict(upstream_raw) if isinstance(upstream_raw, dict) else {}
     if args.upstream_repo:
