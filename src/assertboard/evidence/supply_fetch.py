@@ -229,6 +229,9 @@ def parse_lcsc_product_html(
     chosen = _select_product(data, expected)
 
     lcsc = normalize_lcsc_code(str(chosen.get("productCode") or ""))
+    model = chosen.get("productModel")
+    if model is not None and not isinstance(model, str):
+        raise SnapshotError(f"{lcsc}: productModel 必须是字符串，无法确认器件型号")
     # 只有主库存缺失时才使用分仓记录。非法主库存不能被另一字段掩盖。
     stock_key = "stockNumber" if chosen.get("stockNumber") is not None else "stockSz"
     stock = _to_nonneg_int(chosen.get(stock_key))
@@ -243,7 +246,7 @@ def parse_lcsc_product_html(
     )
 
     part: dict[str, Any] = {
-        "mpn": str(chosen.get("productModel") or "").strip(),
+        "mpn": (model or "").strip(),
         "stock": stock,
         "lifecycle": map_lcsc_lifecycle(chosen.get("productCycle")),
     }

@@ -1937,6 +1937,24 @@ class TestSupplySnapshotProducer(unittest.TestCase):
             self.assertIn(val, sup.LIFECYCLE_VALUES)
             self.assertNotEqual(val, "active", unknown)
 
+    def test_html_malformed_model_cannot_replace_a_verified_snapshot(self):
+        out = Path(self.dir, "supply.json")
+        original = sf.build_supply_snapshot([sf.parse_lcsc_product_html(self._html())])
+        saved = json.dumps(original).encode()
+        for model in (False, 0, [], {}, 123, ["R1"], {"mpn": "R1"}):
+            with self.subTest(model=model):
+                out.write_bytes(saved)
+                page = self._write_html("bad.html", self._html({"productModel": model}))
+                with contextlib.redirect_stderr(io.StringIO()) as err, contextlib.redirect_stdout(io.StringIO()):
+                    rc = cli_main(["supply", "--html", page, "--json", str(out)])
+                self.assertEqual(rc, 2)
+                self.assertIn("C25804", err.getvalue())
+                self.assertIn("productModel", err.getvalue())
+                self.assertEqual(out.read_bytes(), saved)
+        for model, expected in ((None, ""), (" 00123 ", "00123")):
+            item = sf.parse_lcsc_product_html(self._html({"productModel": model}))
+            self.assertEqual(item["part"]["mpn"], expected)
+
     def test_html_underflow_cannot_be_exported_as_zero_price_or_zero_stock(self):
         page = self._html({"productPriceList": [
             {"ladder": 100, "currencyPrice": "TOKEN", "productPrice": "0.02"},

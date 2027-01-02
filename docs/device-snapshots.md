@@ -147,6 +147,7 @@ python -m assertboard supply --html C6186.html --merge --json supply-snapshot.js
   `stock` 优先取 `stockNumber`，仅缺字段或值为 `null` 时回退到 `stockSz`。明确的零库存保留为零。
   库存必须是非负整数，已声明的非空 `minBuyNumber` 必须是正整数。数据无效时拒绝写入，避免虚报库存或低估采购量。
   页面 `productCode` 与请求编号不符时拒绝写入，防张冠李戴。
+  `productModel` 缺失或为 `null` 时不提供型号证据。其余值必须是字符串，数字型号请保留引号与前导零。类型错误时 CLI 返回 2，已有快照保持原样。
   商品页须有唯一且完整的 `id="__NEXT_DATA__"` 脚本。注释和 `data-id` 不作为来源。
   脚本重复、同一脚本重复声明 id 或 JSON 任意层出现重复字段时，拒绝写入并保留原快照。
   页面提供 `props.pageProps.webData` 时，只接受该主商品。字段为空、结构错误、缺少 `productCode` 或编号与请求不符时拒绝采集，即使推荐商品中有唯一的同编号记录也不采用。
