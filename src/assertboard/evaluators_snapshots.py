@@ -21,6 +21,7 @@
 from __future__ import annotations
 
 import math
+import ntpath
 import os
 from decimal import Context as DecimalContext
 from decimal import Decimal, localcontext
@@ -75,11 +76,24 @@ def _snapshot_path(ctx: Context, params: dict, key: str, default: str) -> str:
     return rel if os.path.isabs(rel) else os.path.join(ctx.case_dir, rel)
 
 
+def _snapshot_label(path: str) -> str:
+    """仅缩短报告中的本机和共享目录，保持实际读取路径不变。"""
+    path = path.strip()
+    if path.startswith(("/", "\\")) or ntpath.splitdrive(path)[0]:
+        return ntpath.basename(path) or "（外部文件）"
+    return path
+
+
+def _snapshot_error(exc: Exception, path: str) -> str:
+    # 加载器会附带实际路径，系统异常还可能包含同一路径的 repr。
+    label = _snapshot_label(path)
+    return str(exc).replace(repr(path), repr(label)).replace(path, label)
+
+
 def _custom_datasheet_note(path: str) -> str:
     if path == DEFAULT_DATASHEET_SNAPSHOT:
         return ""
-    name = os.path.basename(path) if os.path.isabs(path) else path
-    return f"；指定手册快照：{name}"
+    return f"；指定手册快照：{_snapshot_label(path)}"
 
 
 def _device_index(ctx: Context) -> dict[str, list[Component]]:
@@ -207,7 +221,7 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
         return nl_error
 
     params = a.params
-    snapshot_rel = params.get("snapshot", DEFAULT_SUPPLY_SNAPSHOT)
+    snapshot_rel = _snapshot_label(params.get("snapshot", DEFAULT_SUPPLY_SNAPSHOT))
     snapshot_path = _snapshot_path(ctx, params, "snapshot", DEFAULT_SUPPLY_SNAPSHOT)
     if not os.path.isfile(snapshot_path):
         return _unverifiable(
@@ -220,7 +234,7 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
     try:
         snapshot = load_supply_snapshot(snapshot_path, rejected=rejected, bad_prices=bad_prices)
     except SnapshotError as exc:
-        return _unverifiable(a, f"供应快照 {snapshot_rel} 格式无效：{exc}")
+        return _unverifiable(a, f"供应快照 {snapshot_rel} 格式无效：{_snapshot_error(exc, snapshot_path)}")
 
     boards = params.get("boards", 1)
     ignore = {str(x) for x in (params.get("ignore_designators") or [])}
@@ -370,7 +384,7 @@ def eval_lcsc_supply_status(a: Assertion, ctx: Context) -> Result:
     if snapshot.get("captured_at"):
         meta_bits.append(f"截取 {snapshot['captured_at']}")
     if snapshot.get("source"):
-        meta_bits.append(f"来源 {snapshot['source']}")
+        meta_bits.append(f"来源 {_snapshot_label(snapshot['source'])}")
     meta = ("（" + "，".join(meta_bits) + "）") if meta_bits else ""
     evidence = (
         f"供应快照 {snapshot_rel}{meta}：核对 {len(by_lcsc)} 个唯一编号 / "
@@ -424,7 +438,7 @@ def eval_component_derating(a: Assertion, ctx: Context) -> Result:
 
     params = a.params
     checks = params["checks"]
-    snapshot_rel = params.get("snapshot", DEFAULT_DATASHEET_SNAPSHOT)
+    snapshot_rel = _snapshot_label(params.get("snapshot", DEFAULT_DATASHEET_SNAPSHOT))
     snapshot_path = _snapshot_path(ctx, params, "snapshot", DEFAULT_DATASHEET_SNAPSHOT)
     needs_snapshot = any("rated" not in c or c.get("rated") is None for c in checks)
     snapshot: dict | None = None
@@ -436,7 +450,7 @@ def eval_component_derating(a: Assertion, ctx: Context) -> Result:
             try:
                 snapshot = load_datasheet_snapshot(snapshot_path, isolate_bad_sources=True)
             except DatasheetError as exc:
-                snapshot_problem = f"数据手册快照 {snapshot_rel} 格式无效：{exc}"
+                snapshot_problem = f"数据手册快照 {snapshot_rel} 格式无效：{_snapshot_error(exc, snapshot_path)}"
 
     violations: list[Violation] = []
     unverified: list[str] = []
@@ -515,7 +529,7 @@ def eval_component_derating(a: Assertion, ctx: Context) -> Result:
         f"无法核对 {len(unverified)}"
     )
     if snapshot is not None:
-        evidence += _custom_datasheet_note(snapshot_rel)
+        evidence += _custom_datasheet_note(params.get("snapshot", DEFAULT_DATASHEET_SNAPSHOT))
     if violations:
         if unverified:
             evidence += "；另有无法核对项：" + "；".join(unverified)
@@ -572,7 +586,7 @@ def eval_thermal_margin(a: Assertion, ctx: Context) -> Result:
     power = float(params["power_w"])
     ambient = float(params["ambient_c"])
     ratio = float(params.get("limit_ratio", 0.8))
-    snapshot_rel = params.get("snapshot", DEFAULT_DATASHEET_SNAPSHOT)
+    snapshot_rel = _snapshot_label(params.get("snapshot", DEFAULT_DATASHEET_SNAPSHOT))
 
     r_theta = params.get("r_theta_ja")
     tj_max = params.get("tj_max")
@@ -595,8 +609,8 @@ def eval_thermal_margin(a: Assertion, ctx: Context) -> Result:
         try:
             snapshot = load_datasheet_snapshot(snapshot_path, isolate_bad_sources=True)
         except DatasheetError as exc:
-            return _unverifiable(a, f"数据手册快照 {snapshot_rel} 格式无效：{exc}")
-        file_note = _custom_datasheet_note(snapshot_rel)
+            return _unverifiable(a, f"数据手册快照 {snapshot_rel} 格式无效：{_snapshot_error(exc, snapshot_path)}")
+        file_note = _custom_datasheet_note(params.get("snapshot", DEFAULT_DATASHEET_SNAPSHOT))
         identity_problem = _snapshot_identity_problem(comp, snapshot, lcsc)
         if identity_problem:
             return _unverifiable(a, identity_problem + file_note)
@@ -689,7 +703,7 @@ def eval_spice_operating_point(a: Assertion, ctx: Context) -> Result:
         return _error(a, problem)
 
     params = a.params
-    snapshot_rel = params.get("snapshot", DEFAULT_SPICE_SNAPSHOT)
+    snapshot_rel = _snapshot_label(params.get("snapshot", DEFAULT_SPICE_SNAPSHOT))
     snapshot_path = _snapshot_path(ctx, params, "snapshot", DEFAULT_SPICE_SNAPSHOT)
     if not os.path.isfile(snapshot_path):
         return _unverifiable(
@@ -700,7 +714,7 @@ def eval_spice_operating_point(a: Assertion, ctx: Context) -> Result:
     try:
         result = load_operating_point(snapshot_path)
     except SpiceError as exc:
-        return _unverifiable(a, f"SPICE 工作点快照 {snapshot_rel} 格式无效：{exc}")
+        return _unverifiable(a, f"SPICE 工作点快照 {snapshot_rel} 格式无效：{_snapshot_error(exc, snapshot_path)}")
 
     violations: list[Violation] = []
     unverified: list[str] = []
@@ -743,7 +757,7 @@ def eval_spice_operating_point(a: Assertion, ctx: Context) -> Result:
     if result.get("simulator"):
         meta_bits.append(str(result["simulator"]))
     if result.get("netlist"):
-        meta_bits.append(f"netlist={result['netlist']}")
+        meta_bits.append(f"netlist={_snapshot_label(result['netlist'])}")
     meta = ("（" + "，".join(meta_bits) + "）") if meta_bits else ""
     evidence = (
         f"SPICE 工作点 {snapshot_rel}{meta}：核对 {len(params['checks'])} 项，"

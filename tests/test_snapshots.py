@@ -523,6 +523,37 @@ class TestLcscSupplyStatus(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
         self.assertIn("格式无效", _txt(r))
 
+        private = Path(self.dir, "private-archive")
+        private.mkdir()
+        custom = private / "review.json"
+        for kind, params in (
+            ("lcsc_supply_status", {}),
+            ("component_derating", {"checks": [{"designator": "R1", "stress": "P", "applied": 1,
+                                               "rated_key": "pd_max"}]}),
+            ("thermal_margin", {"designator": "R1", "ambient_c": 25, "power_w": 1}),
+            ("spice_operating_point", {"checks": [{"kind": "node", "name": "vin", "min": 1}]}),
+        ):
+            for filename in ("missing.json", "review.json"):
+                with self.subTest(kind=kind, filename=filename):
+                    custom.write_text("{bad", encoding="utf-8")
+                    result = evaluate(_a(kind, dict(params, snapshot=str(private / filename))), ctx)
+                    self.assertEqual(result.verdict, Verdict.UNVERIFIABLE)
+                    self.assertIn(filename, _txt(result))
+                    self.assertNotIn("private-archive", _txt(result))
+        for kind, data, params in (
+            ("lcsc_supply_status", _supply_snapshot({"C1": {"stock": 2, "lifecycle": "active"}},
+                                                     source=r"D:\private-archive\source.csv"), {}),
+            ("spice_operating_point", {"nodes": {"vin": 5}, "netlist": "/home/private-archive/source.cir"},
+             {"checks": [{"kind": "node", "name": "vin", "min": 1}]}),
+        ):
+            with self.subTest(kind=kind):
+                _write_json(str(custom), data)
+                result = evaluate(_a(kind, dict(params, snapshot=str(custom))), ctx)
+                self.assertEqual(result.verdict, Verdict.PASS)
+                self.assertIn("source.", _txt(result))
+                self.assertIn("review.json", _txt(result))
+                self.assertNotIn("private-archive", _txt(result))
+
         from assertboard.evidence.snapshot_digest import render_offline_snapshots_facts
 
         mixed = _ctx([_comp("R1", "C1"), _comp("R2", "C2")], self.dir)
