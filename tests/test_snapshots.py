@@ -337,6 +337,22 @@ class TestLcscSupplyStatus(unittest.TestCase):
             self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
             self.assertIn("重复", _txt(r))
 
+    def test_underflowing_prices_are_not_free_and_keep_stock_evidence(self):
+        ctx = _ctx([_comp("R1", "C1")], self.dir)
+        path = Path(self.dir, "supply-snapshot.json")
+        budget = _a("lcsc_supply_status", {"max_total_cost": 1})
+        for price in ({"unit_price": "TOKEN"}, {"price_tiers": [{"qty": 1, "unit_price": "TOKEN"}]}):
+            for token, expected in (("1e-400", Verdict.UNVERIFIABLE), ("-1e-400", Verdict.UNVERIFIABLE),
+                                    ("0.0e-400", Verdict.PASS), ("1e-10", Verdict.PASS)):
+                with self.subTest(price=price, token=token):
+                    part = {"stock": 5, "lifecycle": "active", **price}
+                    raw = json.dumps(_supply_snapshot({"C1": part})).replace('"TOKEN"', token)
+                    path.write_text(raw, encoding="utf-8")
+                    self.assertEqual(evaluate(budget, ctx).verdict, expected)
+                    self.assertEqual(evaluate(_a("lcsc_supply_status", {}), ctx).verdict, Verdict.PASS)
+                    path.write_text(raw.replace('"stock": 5', '"stock": 0'), encoding="utf-8")
+                    self.assertEqual(evaluate(budget, ctx).verdict, Verdict.FAIL)
+
     def test_supply_partial_budget_is_only_a_lower_bound(self):
         ctx = _ctx([_comp("R1", "C1"), _comp("R2", "C2")], self.dir)
         parts = {"C1": {"stock": 3, "lifecycle": "active", "unit_price": 6}}

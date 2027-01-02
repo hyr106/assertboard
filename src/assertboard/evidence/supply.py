@@ -48,6 +48,14 @@ class SnapshotError(ValueError):
     """快照不可读或格式无效（由求值器转成 UNVERIFIABLE）。"""
 
 
+def _supply_float(token: str) -> float:
+    """下溢与溢出一样交给逐料有限性校验，避免整份库存证据失效。"""
+    value = float(token)
+    if value == 0 and any(c in "123456789" for c in token.lower().partition("e")[0]):
+        return math.nan
+    return value
+
+
 def _finite_number(value: Any) -> bool:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return False
@@ -152,7 +160,7 @@ def load_supply_snapshot(path: str, *, rejected: dict[str, str] | None = None,
     """读取并校验 supply-snapshot.json。"""
     try:
         with open(path, encoding="utf-8-sig") as f:
-            data = json.load(f, object_pairs_hook=unique_fields)
+            data = json.load(f, object_pairs_hook=unique_fields, parse_float=_supply_float)
     except FileNotFoundError:
         raise SnapshotError(f"快照文件不存在: {path}") from None
     except (OSError, UnicodeDecodeError) as exc:
