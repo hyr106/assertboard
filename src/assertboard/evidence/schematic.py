@@ -54,7 +54,7 @@ def _is_path(value: object) -> bool:
         return False
     try:
         raw = os.fspath(value)
-    except TypeError:
+    except (TypeError, ValueError):
         return False
     return isinstance(raw, str) and bool(raw.strip())
 
@@ -498,8 +498,12 @@ def load_schematic(sch_dir: str) -> Schematic:
     """
     if not _is_path(sch_dir):
         raise SchematicParseError(f"原理图目录路径必须是非空字符串或路径对象，实际为 {type(sch_dir).__name__}")
-    sch_dir_s = os.fspath(sch_dir)
-    if not os.path.isdir(sch_dir_s):
+    try:
+        sch_dir_s = os.fspath(sch_dir)
+        exists = os.path.isdir(sch_dir_s)
+    except (OSError, TypeError, ValueError) as exc:
+        raise SchematicParseError(f"原理图目录路径无效: {_safe_text(sch_dir)}: {_safe_text(exc)}") from exc
+    if not exists:
         raise SchematicParseError(f"原理图目录不存在: {_safe_text(sch_dir_s)}")
 
     try:

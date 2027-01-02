@@ -2912,6 +2912,18 @@ class EvidenceHardeningTest(unittest.TestCase):
         }
         self.assertFalse(study_to_record(study)["blind"])
 
+    def test_load_schematic_rejects_nul_byte_and_valueerror_pathlike(self):
+        from assertboard.evidence.schematic import SchematicParseError, load_schematic
+
+        class _ValueErrorPath:
+            def __fspath__(self):
+                raise ValueError("bad pathlike")
+
+        for bad in ("bad\x00dir", _ValueErrorPath(), "", "   "):
+            with self.subTest(bad=repr(bad)):
+                with self.assertRaises(SchematicParseError):
+                    load_schematic(bad)  # type: ignore[arg-type]
+
 
 if __name__ == "__main__":
     unittest.main()
